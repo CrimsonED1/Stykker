@@ -58,6 +58,15 @@ string url = $"http://127.0.0.1:{port}/hub";   // immer die Zentrale mit ihrer L
 // Die gemeinsame Kopplung aller Module (docs/plan-stykkernode.md). --pairing-file nimmt eine andere Ablage (Versuche).
 string pairingFile = args.SkipWhile(a => a != "--pairing-file").Skip(1).FirstOrDefault() ?? PairingStore.DefaultFile();
 var pairing = new PairingService(new PairingStore(pairingFile));
+// Der Ausweis des Hub-Fensters, bei jedem Start neu (HubWindowKey, /hub/window)
+string windowKey;
+try { windowKey = HubWindowKey.Create(pairingFile, port); }
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+{
+    // Ohne Datei kommt das Fenster nicht an sein Gerät; LLM zeigt dann seine Anmeldeseite. Der Hub läuft trotzdem.
+    Console.Error.WriteLine($"[hub] window key: {ex.Message}");
+    windowKey = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+}
 // Die Module aus stykker.json. --hub-config nimmt eine andere Datei (Probeläufe). Ohne Datei gilt die Vorgabe.
 string? hubConfig = args.SkipWhile(a => a != "--hub-config").Skip(1).FirstOrDefault();
 // Ein Ziel darf nur dieser PC sein: seine IPv4-Adressen werden hier gelesen (ServiceTargetRule)
@@ -84,8 +93,8 @@ string designSystem = DesignSystemHost.Resolve(args, "STYKKERHUB_DESIGN_SYSTEM")
 var onlyModules = args.SkipWhile(a => a != "--modules").Skip(1).FirstOrDefault()?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 bool Wanted(string id) => !args.Contains("--no-modules") && (onlyModules == null || onlyModules.Contains(id));
 var moduleList = new List<IStykkerModule>();
-if (Wanted("sys")) moduleList.Add(new StykkerSys.Web.SysModule(Console.WriteLine));
-if (Wanted("display") && OperatingSystem.IsWindows()) moduleList.Add(new StykkerDisplay.Module.DisplayModule(Console.WriteLine));
+if (Wanted("sys")) moduleList.Add(new StykkerSys.Web.SysModule(Console.WriteLine, takeOver: !args.Contains("--no-takeover")));
+if (Wanted("display") && OperatingSystem.IsWindows()) moduleList.Add(new StykkerDisplay.Module.DisplayModule(Console.WriteLine, takeOver: !args.Contains("--no-takeover")));
 if (Wanted("meshshare"))
     moduleList.Add(new StykkerMeshShare.Server.MeshShareModule(StykkerMeshShare.Server.MeshSetup.From(args, "--mesh-"), port, designSystem,
         takeOver: !args.Contains("--no-takeover"), Console.WriteLine));
@@ -153,26 +162,38 @@ IResult WebFile(string name, string contentType)
     var file = app.Environment.WebRootFileProvider.GetFileInfo(name);
     return file.Exists ? Results.Stream(file.CreateReadStream(), contentType) : Results.NotFound();
 }
-app.MapGet("/hub", (HttpContext context) =>
+app.MapGet("/hub", () => WebFile("hub.html", "text/html; charset=utf-8"));
+// Das Hub-Fenster meldet sich an: StykkerLLM prüft auf seinem eigenen Port auch auf diesem PC ein Gerät (eine fremde
+// Webseite im Browser soll dort nichts auslösen); ohne Gerät zeigte LLM im Frame seine Anmeldeseite mit Code. Das
+// Fenster bringt den Schlüssel aus hub-window.<port>.key mit (HubWindowKey) und bekommt ein Gerät „This PC (hub)“
+// (Admin in LLM). Es gibt höchstens eines: ein neues ersetzt die alten. Ein Browser ohne Schlüssel bekommt keines.
+app.MapGet("/hub/window", (HttpContext context) =>
 {
-    // Diese Maschine kommt in die Zentrale ohne Anmeldung, StykkerLLM aber prüft auf seinem eigenen Port auch hier ein
-    // Gerät (eine fremde Webseite im Browser soll dort nichts auslösen). Ohne gültiges Cookie zeigte LLM im Frame
-    // seine Anmeldeseite mit Code. Darum bekommt der Browser bzw. das Fenster an diesem PC beim ersten Öffnen ein
-    // eigenes Gerät (Admin in LLM), wie mit „Continue in this browser“ in LLM. Das Cookie gilt für alle Ports dieses Namens.
-    if (PairingGate.IsLocal(context) && !context.Request.Headers.ContainsKey("X-Forwarded-For")
-        && pairing.RoleOf(context.Request.Cookies[PairingGate.CookieName], "llm") == null)
+    var target = "/hub?window=1" + (context.Request.Query.ContainsKey("shell") ? "&shell=1" : "");
+    if (!PairingGate.IsLocal(context) || !HubWindowKey.Matches(context.Request.Query["key"], windowKey))
+        return Results.Redirect(target);
+    try
     {
-        var (token, _) = pairing.AddLocalDevice("This PC (hub)", "127.0.0.1", "llm");
-        context.Response.Cookies.Append(PairingGate.CookieName, token, new CookieOptions
+        if (pairing.RoleOf(context.Request.Cookies[PairingGate.CookieName], "llm") == null)
         {
-            HttpOnly = true,
-            SameSite = SameSiteMode.Lax,
-            Secure = context.Request.IsHttps,
-            MaxAge = TimeSpan.FromDays(730),
-            Path = "/",
-        });
+            foreach (var old in pairing.Devices.Where(d => d.Name == HubWindowKey.DeviceName).ToList())
+                pairing.RemoveDevice(old.Id);
+            var (token, _) = pairing.AddLocalDevice(HubWindowKey.DeviceName, "127.0.0.1", "llm");
+            context.Response.Cookies.Append(PairingGate.CookieName, token, new CookieOptions
+            {
+                HttpOnly = true,
+                SameSite = SameSiteMode.Lax,
+                Secure = context.Request.IsHttps,
+                MaxAge = TimeSpan.FromDays(730),
+                Path = "/",
+            });
+        }
     }
-    return WebFile("hub.html", "text/html; charset=utf-8");
+    catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"[hub] window device: {ex.Message}");
+    }
+    return Results.Redirect(target);
 });
 app.MapGet("/manifest.webmanifest", () => WebFile("manifest.webmanifest", "application/manifest+json"));
 app.MapGet("/api/hub", async (HttpContext context) =>

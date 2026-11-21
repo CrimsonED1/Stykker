@@ -1,6 +1,6 @@
 # Plan: Alle Stykker-Werkzeuge als Module im Hub
 
-Stand 2026-11-21 · Entwurf, nichts gebaut · gehört zu [plan-stykkernode.md](plan-stykkernode.md) (Kopplung, Zentrale,
+Stand 2026-11-21 · umgesetzt (M1–M7, Stand unten) · gehört zu [plan-stykkernode.md](plan-stykkernode.md) (Kopplung, Zentrale,
 Knoten) · Mockup: [design/mockup-hub-module.html](design/mockup-hub-module.html)
 
 ## 1. Wunsch
@@ -100,8 +100,8 @@ public interface IStykkerModule
 | Modul | Pfad | Zusätzliche Ports | Kachel | Aktionen |
 |---|---|---|---|---|
 | SYS | `/sys` | – | CPU, GPU, Speicher; Prozesse, nicht reagierend, größter Verbraucher | – |
-| LLM | `/llm` | Proxy 17500, Suche UDP 17501, Hosts | Modell, tok/s, VRAM | Modell entladen |
-| MeshShare | `/mesh` | 17404 (Abgleich TCP, Suche UDP), 17444 | Abgleich, PCs online | Sync an/aus |
+| LLM | eigener Port 17401 | Proxy 17500, Suche UDP 17501, Hosts | Modell, tok/s, VRAM | Modell entladen |
+| MeshShare | `/meshshare` | 17404 (Abgleich TCP, Suche UDP), 17444 | Abgleich, PCs online | Sync an/aus |
 | Display | `/display` | – | welche Monitore an | ein Schalter je Monitor |
 | CMD | `/cmd` | – | später | später |
 
@@ -138,8 +138,7 @@ HTTP-Vertrag (`/api/module` mit `contract: 1`), bekommt er Kachel und Aktionen w
 - **Ein Modul neu laden geht nur mit dem ganzen Hub.** Einstellungen, die ohne Neustart wirken sollen, muss das Modul
   selbst neu lesen.
 - **Ein Update betrifft alles:** neue Version = Hub neu starten.
-- **Lizenzen:** LLM ist BUSL-1.1, Hub Apache-2.0. Eine Auslieferung, die beides enthält, ist für dich kein Problem;
-  für eine öffentliche Ausgabe muss `THIRD-PARTY`/README sagen, welcher Teil welche Lizenz hat.
+- **Lizenzen:** seit L0 (unten) alles BUSL-1.1; offen nur der QR-Encoder in `shared/` (früher als Apache-2.0 entschieden).
 
 ## 4. Schritte
 
@@ -275,10 +274,7 @@ Gerät im Netz.
 
 ### Was als Nächstes kommt
 
-- **M4 MeshShare** braucht vorher eine eigene Planung: der Abgleich zwischen PCs nutzt Pfade unter `/mesh/…` auf 17404
-  (Kollision mit einem Präfix `/mesh/`, darum Modul-Id `meshshare`), hat eine eigene Zugangsprüfung (`NetworkAccess`)
-  und Hintergrunddienste. Im Hub braucht es einen zweiten Listener auf 17404 und eine Prüfung mit einem zweiten PC.
-- **M5 LLM** wie geplant mit eigener Planung.
+- **M4 MeshShare** und **M5 LLM** sind umgesetzt (eigene Pläne: [plan-meshshare-modul.md](plan-meshshare-modul.md), M5 unten).
 - **Settings je Modul:** noch kein Modul hat eine eigene Einstellungsseite; der Knopf fehlt darum.
 
 ## 6. Was sich nicht ändert
@@ -358,7 +354,8 @@ unter Apache-2.0 veröffentlicht wurde, bleibt unter Apache-2.0 (eine Lizenz lä
 `StykkerHub.exe` hat das Tray des Hubs (Entscheidung D): X legt das Fenster ins Tray, der Hub läuft weiter; im Tray
 „Open StykkerHub“, „Displays ▸“ (je Monitor mit Haken, schaltet über die Aktion des Display-Moduls) und „Shut down“.
 Beenden fragt den Server über `POST /api/hub/shutdown` (nur diese Maschine, eigene Herkunft), die Module enden geordnet;
-erst nach 15 s und nur einen selbst gestarteten Server hart. Vorher beendete das Schließen des Fensters den Server mit
+einen selbst gestarteten Server erst hart, wenn sein Prozess nach 45 s noch läuft (nicht der Port zählt: der schließt
+zuerst, die Module enden danach). Vorher beendete das Schließen des Fensters den Server mit
 `Kill`, ohne dass MeshShare seinen Index speichern konnte.
 
 Geprüft: Build ohne Warnungen; Probelauf mit MeshShare (Temp-Ordner): fremde Herkunft 403, eigene beendet mit Code 0,
@@ -369,3 +366,20 @@ Geprüft: Build ohne Warnungen; Probelauf mit MeshShare (Temp-Ordner): fremde He
 Im Hub laufen SYS, Display, MeshShare und LLM in einem Prozess; der Starter steht als Dienst daneben und startet nur noch
 den Hub. Offen: „Settings“ je Modul (noch kein Modul hat eine eigene Einstellungsseite), StykkerCMD (noch ohne Web),
 das LLM-BIN (`BIN\StykkerLLM` war vom anderen PC gesperrt), ein echtes Handy und ein Viewer im Netz.
+
+### Nach der Prüfung durch zwei Agents (2026-11-21)
+
+- **Gerät für LLM nur noch fürs Hub-Fenster:** Vorher legte jeder Aufruf von `/hub` ohne Cookie ein neues Gerät
+  „This PC (hub)“ an (Admin in LLM) – auch für jede fremde Webseite im Browser. Jetzt legt der Server bei jedem Start
+  `hub-window.<port>.key` neben `pairing.dat` (`HubWindowKey`); nur das Fenster liest die Datei und öffnet
+  `/hub/window?key=…`, das ein Gerät anlegt (ein neues ersetzt die alten) und auf `/hub?window=1` weiterleitet. Ein
+  Browser bekommt keines; LLM zeigt dort seine Anmeldeseite.
+- **Tray „Open“ bei offenem Fenster** holt es nach vorn (vorher staute sich der Auftrag, bis das Fenster zu war).
+- **Beenden:** das Fenster wartet aufs Ende des Server-Prozesses statt auf den Port (siehe „Fenster und Tray“).
+- **Ablösen ohne Programmnamen:** Die Zentrale setzt `Local\Stykker.Quit.<id>`; Server und Fenster von SYS, MeshShare
+  und LLM hören darauf (`StandaloneApps.ListenForQuit`) und beenden sich sauber. Hält nach 10 s noch ein Prozess den
+  Port des Werkzeugs, wird genau dieser beendet (`PortOwner`). Display beendet nichts mehr (kein Port), es wartet nur
+  und meldet. Hat schon eine andere Zentrale das Modul (Probelauf neben der echten), wird nichts abgelöst.
+- **`--no-takeover`** wirkt jetzt auch für SYS und Display.
+- Klein: Display merkt einen Wunsch erst nach dem Schalten (der letzte Monitor blieb sonst als „aus“ gemerkt); der
+  Frame der Zentrale hat `sandbox` ohne `allow-top-navigation` (ein Dienst im Frame kann die Zentrale nicht wegleiten).

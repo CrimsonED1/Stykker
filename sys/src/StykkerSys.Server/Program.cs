@@ -121,5 +121,9 @@ if (OperatingSystem.IsWindows() && !args.Contains("--no-tray") && TrayIcon.Possi
     if (!tray.TryShow($"StykkerSYS – {url}", out var trayError)) Console.Error.WriteLine($"[tray] {trayError}");
 }
 
+// Die Zentrale löst die App ab (StandaloneApps.Close): auf ihre Bitte sauber beenden.
+using var quitListener = OperatingSystem.IsWindows()
+    ? StandaloneApps.ListenForQuit("sys", () => app.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication())
+    : null;
 await app.WaitForShutdownAsync();
 if (tray != null && OperatingSystem.IsWindows()) tray.Dispose();

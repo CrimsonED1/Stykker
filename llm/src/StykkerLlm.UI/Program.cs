@@ -87,9 +87,23 @@ internal static class Program
         // Der Start läuft erst, wenn das Fenster steht – sonst gäbe es niemanden, der das Startbild weiterschaltet
         window.RegisterWindowCreatedHandler((_, _) => Boot(window, paths, platform, opt, hold, closeToTray));
 
+        // Die Stykker-Zentrale übernimmt LLM als Modul (StandaloneApps.Close in Stykker.Shared): auf das Ereignis hin
+        // beenden, ohne zu fragen. Sonst startete das Fenster womöglich wieder einen eigenen Server neben der Zentrale.
+        using var hubQuit = OperatingSystem.IsWindows() ? new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\Stykker.Quit.llm") : null;
+        var hubQuitWait = hubQuit == null ? null : ThreadPool.RegisterWaitForSingleObject(hubQuit, (_, _) =>
+        {
+            AppLog.Write("window: the Stykker hub takes over, closing");
+            Try(() => window.Invoke(() =>
+            {
+                if (closeToTray != null && OperatingSystem.IsWindows()) closeToTray.QuitNow();
+                else window.Close();
+            }));
+        }, null, Timeout.Infinite, executeOnlyOnce: true);
+
         window.LoadRawString(Html.Splash(Strings.ShellConnecting));
         AppLog.Write("window: open");
         window.WaitForClose();
+        hubQuitWait?.Unregister(null);
         hold.Release();
         AppLog.Write("window: closed");
         return 0;

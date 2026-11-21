@@ -104,6 +104,10 @@ if (OperatingSystem.IsWindows() && !args.Contains("--no-tray") && TrayIcon.Possi
     else TrayNotices.Start(node, tray, app.Lifetime.ApplicationStopping);
 }
 
+// Die Zentrale löst die App ab (Stykker.Shared.Modules.StandaloneApps.Close): auf ihre Bitte sauber beenden.
+using var quitListener = OperatingSystem.IsWindows()
+    ? Stykker.Shared.Modules.StandaloneApps.ListenForQuit("meshshare", () => app.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication())
+    : null;
 await app.WaitForShutdownAsync();
 node.Dispose();   // offene Teildateien schließen, Index speichern
 if (tray != null && OperatingSystem.IsWindows()) tray.Dispose();

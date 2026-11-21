@@ -11,10 +11,16 @@ namespace StykkerSys.Web;
 public sealed class SysModule : IStykkerModule
 {
     private readonly Action<string> _log;
+    private readonly bool _takeOver;
     private IServiceProvider? _services;
     private string? _notice;
 
-    public SysModule(Action<string> log) => _log = log;
+    // takeOver: false lässt eine laufende StykkerSYS-App in Ruhe (Probeläufe, --no-takeover)
+    public SysModule(Action<string> log, bool takeOver = true)
+    {
+        _log = log;
+        _takeOver = takeOver;
+    }
 
     public ModuleInfo Info { get; } = new("sys", "SYS", "This machine and its processes", "--m-sys");
 
@@ -25,12 +31,12 @@ public sealed class SysModule : IStykkerModule
     public Task StartAsync(IServiceProvider services, CancellationToken ct)
     {
         _services = services;
-        // Erst die Marke, dann ablösen: eine App, die gerade startet, sieht sie und bleibt weg.
-        if (OperatingSystem.IsWindows()) _marker = StandaloneApps.MarkInHub(Info.Id);
-        // Die eigenständige App ablösen (Entscheidung 2): Server und Fenster, erst höflich, nach 10 s hart.
+        if (!OperatingSystem.IsWindows()) return Task.CompletedTask;
+        // Die eigenständige App ablösen (Entscheidung 2): Server und Fenster bitten, nach 10 s den Prozess auf dem Port beenden.
         _ = Task.Run(() =>
         {
-            var closed = StandaloneApps.Close(["StykkerSYS-Server", "StykkerSYS"], _log);
+            if (!OperatingSystem.IsWindows()) return;
+            _marker = StandaloneApps.TakeOver(Info.Id, [Stykker.Pairing.StykkerPorts.Sys], _takeOver, _log, out bool closed);
             if (closed)
             {
                 _notice = "StykkerSYS was running on its own and was closed; it runs in the hub now.";

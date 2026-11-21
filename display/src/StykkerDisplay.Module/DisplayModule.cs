@@ -16,11 +16,17 @@ namespace StykkerDisplay.Module;
 public sealed class DisplayModule : IStykkerModule
 {
     private readonly Action<string> _log;
+    private readonly bool _takeOver;
     private Instance.Claim? _claim;
     private Watcher? _watcher;
     private string? _notice;
 
-    public DisplayModule(Action<string> log) => _log = log;
+    // takeOver: false lässt eine laufende Display-App in Ruhe (Probeläufe, --no-takeover)
+    public DisplayModule(Action<string> log, bool takeOver = true)
+    {
+        _log = log;
+        _takeOver = takeOver;
+    }
 
     public ModuleInfo Info { get; } = new("display", "Display", "Displays on this PC", "--m-disp");
 
@@ -35,7 +41,7 @@ public sealed class DisplayModule : IStykkerModule
             try
             {
                 if (!OperatingSystem.IsWindows()) return;
-                _claim = Instance.TakeOver(_log);
+                _claim = Instance.TakeOver(_log, _takeOver);
                 if (_claim.ClosedApp)
                 {
                     _notice = "Stykker Display was running on its own and was closed; it runs in the hub now.";

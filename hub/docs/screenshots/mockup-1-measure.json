@@ -1,6 +1,6 @@
 {
   "report": {
-    "url": "file:///C:/_AI/StykkerHUD/stykker-hud/docs/design/mockup-1.html",
+    "url": "../design/mockup-1.html",
     "title": "StykkerHUD mockup 1 — target state",
     "theme": "dark",
     "shellClass": false,

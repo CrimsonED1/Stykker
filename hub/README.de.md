@@ -1,8 +1,10 @@
 # StykkerHub
 
-Live-Monitor für diese Maschine: Prozessor, Speicher, Grafik, Datenträger und Netzwerk. Teil der Stykker-Suite, aufgebaut auf dem gemeinsamen Design-System aus [`shared/design-system`](../shared/design-system/): dieselben Farben, Komponenten und beiden Themen (*Dark*, *Spacepunk Titan*).
+Die Stykker-Zentrale: alle Stykker-Werkzeuge dieser Maschine in einem Prozess und unter einer Adresse, `http://127.0.0.1:17400/hub`. SYS (`/sys/`), Display (`/display/`) und MeshShare (`/meshshare/`, Abgleich wie bisher auf 17404) laufen als Module in der Zentrale; StykkerLLM läuft als zweite Web-Anwendung im selben Prozess auf seinem eigenen Port 17401 (Proxy 17500). Der Starter bleibt ein eigenes Programm und erscheint als Dienst. Die eigenständigen Apps bleiben; lädt die Zentrale ein Modul, bittet sie die laufende App, sich zu beenden, und eine App, die startet, während die Zentrale ihr Modul hat, öffnet stattdessen die Zentrale. `StykkerHub.exe` ist das Fenster mit dem Tray der Zentrale, `StykkerHub-Server.exe` der Server. Plan und Entscheidungen: [docs/plan-hub-module.md](../docs/plan-hub-module.md).
 
-Die Prozessliste gehört nicht mehr zu diesem Werkzeug. Sie steht in [StykkerSYS](../sys/README.de.md), die der Reiter **Processes** auf Port 17402 öffnet.
+Zur Zentrale gehört auch der Live-Monitor für diese Maschine: Prozessor, Speicher, Grafik, Datenträger und Netzwerk. Teil der Stykker-Suite, aufgebaut auf dem gemeinsamen Design-System aus [`shared/design-system`](../shared/design-system/): dieselben Farben, Komponenten und beiden Themen (*Dark*, *Spacepunk Titan*).
+
+Die Prozessliste steht in [StykkerSYS](../sys/README.de.md), dem Modul `/sys/` der Zentrale.
 
 ![StykkerHub, Thema Dark](docs/screenshots/hud-dark.jpg)
 
@@ -21,16 +23,16 @@ Die Oberfläche ist ein Instrumentenfeld, keine Tabelle: jede Zahl steht in eine
 
 Die Zentrale ist die eine Adresse für die Stykker-Werkzeuge dieser Maschine: `/hub` auf dem Port des Monitors, standardmäßig `http://127.0.0.1:17400/hub`.
 
-- **Leiste.** Eine Leiste oben nennt die Module. Der Winkel rechts klappt sie ein; übrig bleibt ein Zeichen (`◆`) in der Ecke. Am PC merkt sich der Browser diese Wahl.
-- **Übersicht.** Ohne gewähltes Modul zeigt die Zentrale je Modul eine Kachel: Name, „Running“ oder „Not running“, Adresse und den Knopf **Open**, der aus bleibt, solange das Modul nicht antwortet. Die Überschrift zählt die laufenden Module.
+- **Leiste.** Eine Leiste oben nennt die Module und ist immer da. Im Fenster (`StykkerHub.exe`) ist sie die Titelleiste: ziehen verschiebt das Fenster, Doppelklick maximiert, rechts –, □, ✕ (✕ legt das Fenster ins Tray; die Zentrale läuft weiter).
+- **Übersicht.** Ohne gewähltes Modul zeigt die Zentrale je Modul eine Kachel mit seinen Werten und Aktionen (etwa ein Schalter je Monitor). Module laufen immer; ein Zustand erscheint nur, wenn etwas nicht stimmt.
 - **Frame.** Ein gewähltes Modul öffnet sich im Frame unter der Leiste. Die Wahl steht in der Adresse (`#sys`); ein Neuladen bleibt also beim selben Modul.
 - **Module** kommen aus `%APPDATA%\Stykker\stykker.json`:
 
   ```json
-  { "modules": [ { "id": "sys", "name": "SYS", "port": 17402 } ] }
+  { "modules": [ { "id": "home", "name": "StykkerHome", "url": "http://127.0.0.1:8123", "external": true, "kind": "link" } ] }
   ```
 
-  Ein Eintrag mit `port` ist ein Modul dieser Maschine. Die Zentrale öffnet es unter demselben Namen, unter dem sie selbst geöffnet wurde, damit die Anmeldung auch in den Frame geht. Ein Eintrag mit `url` ist ein fremder Web-Dienst und wird unverändert gezeigt. Ohne Datei, oder wenn sie kein gültiges Modul nennt, gilt die Vorgabe: der Monitor selbst, SYS auf 17402 und LLM auf 17401.
+  Die Stykker-Werkzeuge selbst sind in die Zentrale eingebaut (die Liste steht im Code); die Datei fügt nur fremde Dienste und Host-Namen hinzu. `kind` ist `link` (öffnet in einem neuen Tab), `frame` (im Frame) oder `forward` (siehe unten). Der Monitor ist immer da.
 - **Weitergeleitete Dienste.** Ein fremder Eintrag mit `port` und `target` läuft anderswo auf diesem PC, und die Zentrale leitet ihn weiter: die Zentrale hört auf `port`, die Weiterleitung geht nur an `target`. Das Ziel muss dieser PC sein: `127.0.0.1`, `localhost`, eine IPv4-Adresse dieses PCs oder ein Name aus `"hostNames"`; `http` und `https` sind beide erlaubt. Alles andere wird abgelehnt, und der Eintrag bekommt dann keine Weiterleitung. Die Adresse im Beispiel ist ein Platzhalter:
 
   ```json
@@ -45,7 +47,7 @@ Die Zentrale ist die eine Adresse für die Stykker-Werkzeuge dieser Maschine: `/
 - **Kein Start durch die Zentrale.** Ein Feld `start` in `stykker.json` wird nicht mehr ausgeführt; die Zentrale schreibt einmal ins Log, dass es ignoriert wird. Den Dienst startet die Desktop-App des Dienstes selbst.
 - **Wer einen weitergeleiteten Dienst sieht und öffnet.** Wie jeder fremde Eintrag ist er nur an diesem PC und für Geräte mit der Rolle `admin` für dieses Modul aufgeführt. Die anderen sehen ihn nicht in der Leiste. Eine Anfrage an ihn von einer fremden Seite bekommt `403`, auch von einem Admin-Gerät.
 - **Host-Name.** Die Weiterleitung antwortet nur unter einer IP-Adresse, `localhost`, dem Namen dieses PCs oder dem Namen mit der eigenen DNS-Endung dieses PCs. Jeder andere Host-Name bekommt `403`, auch von diesem PC und mit passender `Origin`. So scheitert DNS-Rebinding: Eine Webseite, deren Name auf `127.0.0.1` zeigt, erreicht den Dienst über diesen Namen nicht. Ein Name wie `<PC-Name>.<andere Domain>` ist ebenfalls abgewiesen, weil die Domain jedem gehören kann. Tailscale-Namen (`<PC>.<Tailnet>.ts.net`) sind abgewiesen, außer die DNS-Endung des PCs ist dieses Tailnet. Namen aus `"hostNames"` auf oberster Ebene von `stykker.json` sind ebenfalls erlaubt, etwa ein Tailscale-Name: `"hostNames": ["pc.example.ts.net"]`. Nur einfache DNS-Namen, keine Platzhalter.
-- **Kleine Bildschirme.** Am Handy und in der installierten App beginnt die Leiste eingeklappt und öffnet sich über ein Zeichen unten rechts als Menü, in Daumennähe. Die Wahl eines Moduls klappt das Menü wieder zu.
+- **Kleine Bildschirme.** Am Handy und in der installierten App ist die Leiste schmal, bleibt aber oben.
 - **Thema.** Der Knopf in der Leiste wechselt wie im Monitor zwischen *Dark* und *Spacepunk Titan*. Der Frame folgt sofort.
 - **Als App installieren.** Die Zentrale hat ein Web-App-Manifest (`/manifest.webmanifest`, eigenständig angezeigt, Start bei `/hub`), mit dem der Browser sie installieren kann.
 - **Eigene Module im Frame.** Hub und SYS zeigen sich im Frame ohne eigene Marke und im Thema der Zentrale: die Zentrale hängt `?embed=1&theme=…` an ihre Adresse. Ein fremder Dienst behält sein Aussehen.
@@ -130,7 +132,7 @@ Braucht Node.js und Google Chrome. Einmal `npm install` im Ordner `tools/`.
 ```powershell
 # Bilder und Messwerte der laufenden Anwendung (Port 17400 muss antworten);
 # --wait hält die Seite so viele Sekunden offen, damit die Prozessorkurve eine Form hat
-node tools\shot.mjs --port 17400 --out docs\screenshots --name hud --wait 25
+node tools\shot.mjs --port 17400 --out docs\screenshots --name hub --wait 25
 
 # Verhalten der laufenden Seite
 node tools\check-ui.mjs --port 17400

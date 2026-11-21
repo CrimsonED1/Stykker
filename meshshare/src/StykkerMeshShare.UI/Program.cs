@@ -78,6 +78,8 @@ internal sealed class WindowApp(Options opt, EventWaitHandle openSignal)
         }) { IsBackground = true, Name = "open-signal" };
         listener.Start();
 
+        // Die Zentrale löst die App ab (StandaloneApps.Close): Server sauber beenden, dann das Fenster.
+        using var quitListener = OperatingSystem.IsWindows() ? Stykker.Shared.Modules.StandaloneApps.ListenForQuit("meshshare", Quit) : null;
         Post(OpenWindow);
         while (!_quit) _requests.Take()();
         if (OperatingSystem.IsWindows()) _tray?.Dispose();

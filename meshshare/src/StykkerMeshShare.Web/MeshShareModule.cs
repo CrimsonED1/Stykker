@@ -35,8 +35,9 @@ public sealed class MeshShareModule : IStykkerPortModule
 
     public Task PrepareAsync(CancellationToken ct)
     {
-        if (OperatingSystem.IsWindows()) _marker = StandaloneApps.MarkInHub(Info.Id);
-        if (_takeOver && StandaloneApps.Close(["StykkerMeshShare-Server", "StykkerMeshShare"], _log))
+        bool closed = false;
+        if (OperatingSystem.IsWindows()) _marker = StandaloneApps.TakeOver(Info.Id, [_setup.Port], _takeOver, _log, out closed);
+        if (closed)
         {
             _notice = "StykkerMeshShare was running on its own and was closed; it runs in the hub now.";
             _log("meshshare: " + _notice);

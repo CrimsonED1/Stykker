@@ -159,6 +159,9 @@ internal sealed class CloseToTray
         SetForegroundWindow(_window.WindowHandle);
     }
 
+    // Die Stykker-Zentrale löst die App ab (Local\Stykker.Quit.llm): ohne Frage beenden, wie „Quit“ im Tray
+    public void QuitNow() => Quit();
+
     private void Quit()
     {
         if (_quit) return;

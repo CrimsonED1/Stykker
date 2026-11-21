@@ -1,8 +1,10 @@
 # StykkerHub
 
-Live monitor for this machine: processor, memory, graphics, storage and network. Part of the Stykker suite, built on the shared design system in [`shared/design-system`](../shared/design-system/): the same tokens, components and two themes (*Dark*, *Spacepunk Titan*).
+The Stykker hub: every Stykker tool of this machine in one process and behind one address, `http://127.0.0.1:17400/hub`. SYS (`/sys/`), Display (`/display/`) and MeshShare (`/meshshare/`, sync on 17404 as before) run as modules inside the hub; StykkerLLM runs as a second web application in the same process on its own port 17401 (proxy 17500). The Starter stays a program of its own and is shown as a service. The standalone apps remain; when the hub loads a module it asks the running app to quit, and an app started while the hub has its module opens the hub instead. `StykkerHub.exe` is the window with the hub's tray; `StykkerHub-Server.exe` is the server. Plan and decisions: [docs/plan-hub-module.md](../docs/plan-hub-module.md).
 
-The process list is no longer part of this tool. It lives in [StykkerSYS](../sys/README.md), which the **Processes** tab opens on port 17402.
+The hub also contains the live monitor for this machine: processor, memory, graphics, storage and network. Part of the Stykker suite, built on the shared design system in [`shared/design-system`](../shared/design-system/): the same tokens, components and two themes (*Dark*, *Spacepunk Titan*).
+
+The process list lives in [StykkerSYS](../sys/README.md), the module `/sys/` of the hub.
 
 ![StykkerHub, Dark theme](docs/screenshots/hud-dark.jpg)
 
@@ -21,16 +23,16 @@ The interface is an instrument panel, not a table dump: every figure is monospac
 
 The hub is the single address for the Stykker tools of this machine: `/hub` on the monitor's port, `http://127.0.0.1:17400/hub` by default.
 
-- **Bar.** A bar at the top lists the modules. The arrow on its right folds it away, leaving one symbol (`◆`) in the corner. On this PC the choice is remembered in the browser.
-- **Overview.** With no module chosen, the hub shows one tile per module: its name, "Running" or "Not running", its address and an **Open** button, which stays disabled while the module does not answer. The heading counts the running modules.
+- **Bar.** A bar at the top lists the modules and is always there. In the window (`StykkerHub.exe`) it is the title bar: drag it to move the window, double-click to maximise, and use –, □, ✕ on its right (✕ puts the window in the tray; the hub keeps running).
+- **Overview.** With no module chosen, the hub shows one tile per module with its figures and actions (for example a switch per display). Modules always run, so a tile only shows a state when something is wrong.
 - **Frame.** A chosen module opens in a frame below the bar. The choice is kept in the address (`#sys`), so a reload stays on the same module.
 - **Modules** come from `%APPDATA%\Stykker\stykker.json`:
 
   ```json
-  { "modules": [ { "id": "sys", "name": "SYS", "port": 17402 } ] }
+  { "modules": [ { "id": "home", "name": "StykkerHome", "url": "http://127.0.0.1:8123", "external": true, "kind": "link" } ] }
   ```
 
-  An entry with a `port` is a module of this machine. The hub opens it under the same host name the hub was opened with, so the sign-in goes into the frame too. An entry with a `url` is an outside web service and is shown as it is. Without the file, or when it names no valid module, the defaults apply: the monitor itself, SYS on 17402 and LLM on 17401.
+  The Stykker tools themselves are built into the hub (the list lives in the code); the file only adds outside services and host names. `kind` is `link` (opens in a new tab), `frame` (shown in the frame) or `forward` (see below). The monitor is always there.
 - **Forwarded services.** An external entry with a `port` and a `target` runs elsewhere on this PC and the hub forwards it: the hub listens on `port`, and the forwarding goes to `target` only. The target must be this PC: `127.0.0.1`, `localhost`, one of this PC's IPv4 addresses, or a name from `"hostNames"`; `http` and `https` are both accepted. Anything else is refused, and the entry then gets no forwarding. The address in the example is a placeholder:
 
   ```json
@@ -45,7 +47,7 @@ The hub is the single address for the Stykker tools of this machine: `/hub` on t
 - **No start by the hub.** A `start` field in `stykker.json` is no longer run; the hub writes once to the log that it is ignored. The desktop app of the service starts it.
 - **Who sees and opens a forwarded service.** Like every external entry, it is listed only on this PC and for devices with the role `admin` for that module. Others do not see it in the bar. A request to it from another site gets `403`, even from an admin device.
 - **Host name.** The forwarding answers only under an IP address, `localhost`, the PC's name, or the PC's name with its own DNS suffix. Any other host name gets `403`, even from this PC with a matching `Origin`. That blocks DNS rebinding: a web page whose name points at `127.0.0.1` cannot reach the service through that name. A name like `<PC name>.<other domain>` is refused too, because that domain can belong to anyone. Tailscale names (`<PC>.<tailnet>.ts.net`) are refused unless the PC's DNS suffix is that tailnet. Names listed under `"hostNames"` at the top level of `stykker.json` are allowed as well, for example a Tailscale name: `"hostNames": ["pc.example.ts.net"]`. Plain DNS names only, no wildcards.
-- **Small screens.** On a phone, and in the app installed on it, the bar starts folded and opens as a menu from one symbol at the bottom right, within thumb reach. Choosing a module folds the menu again.
+- **Small screens.** On a phone, and in the app installed on it, the bar is compact but stays at the top.
 - **Theme.** The button in the bar switches between *Dark* and *Spacepunk Titan*, as the monitor does. The frame follows at once.
 - **Install as an app.** The hub has a web app manifest (`/manifest.webmanifest`, shown standalone, starting at `/hub`), so the browser can install it.
 - **Own modules in the frame.** Hub and SYS show themselves in the frame without their own brand and in the hub's theme: the hub adds `?embed=1&theme=…` to their address. An outside service keeps its own look.
@@ -130,7 +132,7 @@ Needs Node.js and Google Chrome. Run `npm install` once in `tools/`.
 ```powershell
 # screenshots and measurements of the running application (port 17400 must answer);
 # --wait keeps the page open that many seconds, so the processor curve has a shape
-node tools\shot.mjs --port 17400 --out docs\screenshots --name hud --wait 25
+node tools\shot.mjs --port 17400 --out docs\screenshots --name hub --wait 25
 
 # behaviour of the running page
 node tools\check-ui.mjs --port 17400

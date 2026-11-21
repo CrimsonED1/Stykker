@@ -21,6 +21,8 @@ public sealed class LlmModule : IStykkerModule
     private IDisposable? _marker;
     private string? _notice;
     private readonly int _port;
+    // Der Proxy der eigenständigen App (Vorgabe aus den Einstellungen von StykkerLLM)
+    private const int LlmProxyPort = StykkerLlm.Core.ProxyManager.DefaultPort;
 
     public LlmModule(string[] hubArgs, int hubPort, bool takeOver, Action<string> log)
     {
@@ -47,11 +49,13 @@ public sealed class LlmModule : IStykkerModule
         // derselbe Inhaltsordner und derselbe Anwendungsname wie die Zentrale.
         var host = new LlmServerHost(AppContext.BaseDirectory, System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name ?? "StykkerHub-Server",
             Started: engine => _engine = engine);
-        _marker = StandaloneApps.MarkInHub(Info.Id);
         _run = Task.Run(async () =>
         {
-            // Die eigenständige App ablösen (Entscheidung 2): Server und Fenster, erst höflich, nach 10 s hart.
-            if (_takeOver && StandaloneApps.Close(["StykkerLLM-Server", "StykkerUI"], _log))
+            // Die eigenständige App ablösen (Entscheidung 2): Server und Fenster bitten, nach 10 s den Prozess auf
+            // Port und Proxy-Port beenden (nie nach dem Programmnamen).
+            bool closed = false;
+            if (OperatingSystem.IsWindows()) _marker = StandaloneApps.TakeOver(Info.Id, [_port, LlmProxyPort], _takeOver, _log, out closed);
+            if (closed)
             {
                 _notice = "StykkerLLM was running on its own and was closed; it runs in the hub now.";
                 _log("llm: " + _notice);

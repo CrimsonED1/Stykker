@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Photino.NET;
 using Stykker.Pairing;
+using Stykker.Shared.Web;
 using Stykker.Shared.Windows;
 
 namespace StykkerHub.UI;
@@ -55,12 +56,12 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
     public int Run()
     {
         // Startet der Server nicht, zeigt das Fenster den Grund, statt ohne Meldung zu verschwinden.
-        try { _started = EnsureServer(opt.Port, opt.Server); }
+        try { _started = EnsureServer(opt.Port, opt.Server, opt.PairingFile); }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { _startError = ex.Message; }
 
         if (OperatingSystem.IsWindows() && TrayIcon.Possible)
         {
-            _tray = new TrayIcon(TrayItems, OnTrayMenu, () => Post(ShowWindow));
+            _tray = new TrayIcon(TrayItems, OnTrayMenu, RequestShow);
             if (!_tray.TryShow("StykkerHub", out var error)) { Console.Error.WriteLine($"[tray] {error}"); _tray = null; }
         }
         // Zweiter Start: das Fenster nach vorn.
@@ -68,7 +69,7 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
         {
             while (!_quit)
             {
-                try { if (openSignal.WaitOne(1000) && !_quit) Post(ShowWindow); }
+                try { if (openSignal.WaitOne(1000) && !_quit) RequestShow(); }
                 catch (ObjectDisposedException) { return; }
             }
         }) { IsBackground = true, Name = "open-signal" };
@@ -87,6 +88,31 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
         catch (InvalidOperationException) { }
     }
 
+    // Von jedem Thread (Tray, zweiter Start): Solange das Fenster offen ist, steckt der Hauptthread in WaitForClose und
+    // arbeitet die Warteschlange nicht ab – dann direkt über das Fenster nach vorn holen. Nur ohne Fenster öffnet der
+    // Hauptthread ein neues (sonst stauten sich die Aufträge und öffneten das Fenster nach dem Schließen erneut).
+    private void RequestShow()
+    {
+        var window = _window;
+        if (window != null)
+        {
+            try
+            {
+                window.Invoke(() =>
+                {
+                    window.SetMinimized(false);
+                    if (OperatingSystem.IsWindows()) SetForegroundWindow(window.WindowHandle);
+                });
+                return;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { }
+        }
+        Post(ShowWindow);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr window);
+
     // Auf dem Hauptthread: ist das Fenster offen, nach vorn; sonst öffnen.
     private void ShowWindow()
     {
@@ -101,7 +127,12 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
     {
         if (_quit || _window != null) return;
         // Immer die Zentrale mit ihrer Leiste; der Monitor ist darin eine Seite wie die Module
-        var url = $"{Base}/hub?window=1" + (opt.Gpu ? "" : "&shell=1");
+        // Mit dem Schlüssel des Servers (HubWindowKey) bekommt das Fenster sein Gerät für LLM; /hub/window leitet
+        // danach auf /hub?window=1 weiter. Ohne Schlüssel gleich dorthin – LLM zeigt dann seine Anmeldeseite.
+        var key = HubWindowKey.Read(opt.PairingFile ?? PairingStore.DefaultFile(), opt.Port);
+        var url = key != null
+            ? $"{Base}/hub/window?key={Uri.EscapeDataString(key)}" + (opt.Gpu ? "" : "&shell=1")
+            : $"{Base}/hub?window=1" + (opt.Gpu ? "" : "&shell=1");
         var window = new PhotinoWindow()
             .SetTitle("StykkerHub")
             .SetUseOsDefaultSize(false)
@@ -200,7 +231,7 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
 
     private void OnTrayMenu(int id)
     {
-        if (id == MenuOpen) { Post(ShowWindow); return; }
+        if (id == MenuOpen) { RequestShow(); return; }
         if (id == MenuQuit) { Quit(); return; }
         string? action;
         lock (_displayActions) _displayActions.TryGetValue(id, out action);
@@ -220,27 +251,19 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return false; }
     }
 
-    // Sauber beenden: der Server beendet die Module geordnet (MeshShare speichert seinen Index, LLM fährt herunter).
-    // Erst wenn er nach 15 s noch läuft und wir ihn selbst gestartet haben, hart.
+    // Sauber beenden: der Server beendet die Module geordnet (MeshShare speichert seinen Index, LLM fährt herunter, bis
+    // zu 20 s). Der Port schließt dabei zuerst – darum zählt das Ende des Prozesses, nicht der Port. Hart nur, wenn wir
+    // ihn selbst gestartet haben und er nach 45 s noch läuft. Einen fremden Server (vom Starter) bitten wir nur.
     private void ShutDownServer()
     {
         bool asked = RunAsync("/api/hub/shutdown").GetAwaiter().GetResult();
-        var end = DateTime.Now.AddSeconds(15);
-        while (DateTime.Now < end && asked && PortAnswers()) Thread.Sleep(300);
-        if (_started != null)
+        if (_started == null) return;
+        try
         {
-            try
-            {
-                if (!_started.HasExited && !_started.WaitForExit(asked ? 2000 : 0)) _started.Kill(entireProcessTree: true);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            if (!_started.HasExited && !_started.WaitForExit(asked ? TimeSpan.FromSeconds(45) : TimeSpan.Zero))
+                _started.Kill(entireProcessTree: true);
         }
-    }
-
-    private bool PortAnswers()
-    {
-        try { return _http.GetAsync($"{Base}/api/snapshot").GetAwaiter().GetResult().IsSuccessStatusCode; }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return false; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
     }
 
     private static string ErrorPage(string message) =>
@@ -257,7 +280,7 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
 
     // Läuft schon ein Server auf dem Port, wird er benutzt; sonst gestartet und bis zu 30 s abgewartet.
     // Der Rückgabewert ist der gestartete Prozess – nur der wird beim Schließen wieder beendet.
-    private static Process? EnsureServer(int port, string? serverPath)
+    private static Process? EnsureServer(int port, string? serverPath, string? pairingFile)
     {
         if (WaitForPort(port, TimeSpan.FromMilliseconds(600)).GetAwaiter().GetResult()) return null;
 
@@ -272,6 +295,7 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
         };
         foreach (var arg in new[] { "--port", port.ToString(System.Globalization.CultureInfo.InvariantCulture), "--no-tray", "--no-browser" })
             start.ArgumentList.Add(arg);
+        if (pairingFile != null) { start.ArgumentList.Add("--pairing-file"); start.ArgumentList.Add(pairingFile); }
         var process = Process.Start(start) ?? throw new InvalidOperationException("the server did not start");
         if (!WaitForPort(port, TimeSpan.FromSeconds(30)).GetAwaiter().GetResult())
         {
@@ -320,14 +344,15 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
     }
 }
 
-internal sealed record Options(int Port, string? Server, bool Gpu)
+internal sealed record Options(int Port, string? Server, bool Gpu, string? PairingFile)
 {
-    // StykkerHub [--port 17400] [--server <Pfad>] [--gpu]
+    // StykkerHub [--port 17400] [--server <Pfad>] [--gpu] [--pairing-file <Datei>] (dieselbe Ablage wie der Server, für Probeläufe)
     public static Options Parse(string[] args)
     {
         int port = StykkerPorts.Hub;
         string? server = null;
         bool gpu = false;
+        string? pairingFile = null;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -335,8 +360,9 @@ internal sealed record Options(int Port, string? Server, bool Gpu)
                 case "--port" when i + 1 < args.Length && int.TryParse(args[i + 1], out var p): port = p; i++; break;
                 case "--server" when i + 1 < args.Length: server = args[++i]; break;
                 case "--gpu": gpu = true; break;
+                case "--pairing-file" when i + 1 < args.Length: pairingFile = args[++i]; break;
             }
         }
-        return new Options(port, server, gpu);
+        return new Options(port, server, gpu, pairingFile);
     }
 }

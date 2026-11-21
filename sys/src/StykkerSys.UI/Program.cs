@@ -39,6 +39,13 @@ internal static class Program
             .SetSize(new System.Drawing.Size(1280, 880))
             .Center()
             .SetTemporaryFilesPath(Path.Combine(CacheDir(), "web-shell"));
+        // Die Zentrale löst die App ab (StandaloneApps.Close in Stykker.Shared): auf ihre Bitte das Fenster schließen.
+        using var quit = OperatingSystem.IsWindows() ? new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\Stykker.Quit.sys") : null;
+        RegisteredWaitHandle? quitWait = quit == null ? null : ThreadPool.RegisterWaitForSingleObject(quit, (_, _) =>
+        {
+            try { window.Invoke(window.Close); }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { }
+        }, null, Timeout.Infinite, executeOnlyOnce: true);
         try
         {
             if (startError == null) window.Load(new Uri(url));
@@ -47,6 +54,7 @@ internal static class Program
         }
         finally
         {
+            quitWait?.Unregister(null);
             if (started != null)
             {
                 try { if (!started.HasExited) started.Kill(entireProcessTree: true); }

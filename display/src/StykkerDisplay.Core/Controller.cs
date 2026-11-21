@@ -12,17 +12,19 @@ public static class Controller
                ?? list.FirstOrDefault(m => m.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Schaltet einen Monitor und merkt sich den Wunsch.</summary>
+    /// <summary>Schaltet einen Monitor und merkt sich den Wunsch – erst nach dem Schalten: schlägt es fehl (etwa der letzte
+    /// aktive Monitor), bleibt der alte Wunsch stehen, statt bei jedem Start erneut zu scheitern.</summary>
     public static void Set(Monitor m, bool on)
     {
         var settings = Settings.Load();
         var s = settings.For(m);
-        s.On = on;
         if (!on && m.Active)
             s.LastMode = Displays.CurrentMode(m) ?? s.LastMode;
-        settings.Save();
 
         SwitchTo(m, on, s.LastMode);
+
+        s.On = on;
+        settings.Save();
     }
 
     private static void SwitchTo(Monitor m, bool on, SourceMode? mode)
