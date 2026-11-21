@@ -12,6 +12,7 @@ Each tool builds on its own and has its own README and license.
 | **Stykker Starter** | [`starter/`](starter/) | Runs programs from a source folder as local copies and keeps them up to date | BUSL-1.1 |
 | **StykkerMeshShare** | [`meshshare/`](meshshare/) | A shared folder on every PC, synced between the PCs without a central server; the phone opens it in the browser | BUSL-1.1 |
 | **Stykker Display** | [`display/`](display/) | Turns single displays (a TV) on and off from the tray and keeps the choice across restarts | BUSL-1.1 |
+| **StykkerZip** | [`zip/`](zip/) | Finds the broken part of a split ZIP archive (.z01, .z02, … .zip) with 7-Zip, for Windows and Linux | BUSL-1.1 |
 
 The license of a tool is the `LICENSE` file in its folder. Since 2026-11-21 every tool is under the Business Source License 1.1 with the terms of StykkerLLM (personal and non-commercial use allowed, Apache-2.0 four years after a release), because the hub ships them together with StykkerLLM. Versions published before that date stay under the license they were published with (Apache-2.0). The shared code in `shared/` stays under Apache-2.0: the tools under BUSL-1.1 may use it, and others may reuse the building blocks.
 
@@ -31,6 +32,7 @@ dotnet build llm/StykkerLlm.slnx
 dotnet build starter/StykkerStarter.slnx
 dotnet build meshshare/StykkerMeshShare.slnx
 dotnet build display/StykkerDisplay.slnx
+dotnet build zip/StykkerZip.slnx
 dotnet build shared/Stykker.Shared.slnx
 ```
 

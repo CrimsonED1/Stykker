@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- StykkerZip: das Fenster (Avalonia, Windows und Linux). Die Prüfung steht in StykkerZip.Core. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>StykkerZip</AssemblyName>
+    <RootNamespace>StykkerZip.UI</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Kopie von shared/design-system/tokens.json (Stand 2026-11-21), eingebettet wie bei StykkerCMD. -->
+    <EmbeddedResource Include="Themes\tokens.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StykkerZip.Core\StykkerZip.Core.csproj" />
+  </ItemGroup>
+
+</Project>

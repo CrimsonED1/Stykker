@@ -1,0 +1,121 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:StykkerZip.UI"
+        x:Class="StykkerZip.UI.MainWindow"
+        Title="StykkerZip – check split ZIP" Width="920" Height="680" MinWidth="560" MinHeight="420"
+        Background="{DynamicResource bg}"
+        Foreground="{DynamicResource ink}"
+        FontFamily="{DynamicResource SansFont}"
+        FontSize="13">
+
+  <Window.Styles>
+    <!-- Farben, Schriften und Radien aus dem Stykker-Design-System (tokens.json), wie StykkerCMD. -->
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="{DynamicResource card}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource PanelRadius}" />
+    </Style>
+    <Style Selector="TextBlock.h">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource ink}" />
+    </Style>
+    <Style Selector="Grid.head TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource muted}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="Background" Value="{DynamicResource card-2}" />
+      <Setter Property="Foreground" Value="{DynamicResource ink}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource line}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{DynamicResource acc}" />
+      <Setter Property="Foreground" Value="{DynamicResource bg}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource acc}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource acc}" />
+      <Setter Property="Foreground" Value="{DynamicResource bg}" />
+      <Setter Property="Opacity" Value="0.85" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="Background" Value="{DynamicResource input}" />
+      <Setter Property="Foreground" Value="{DynamicResource ink}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource line}" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*" Margin="16">
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <Button x:Name="OpenButton" Classes="primary" Content="Choose a part and check…" Click="Open_Click"/>
+      <TextBlock Grid.Column="1" x:Name="StatusText" Margin="14,0" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+      <Button Grid.Column="2" x:Name="ThemeButton" Click="Theme_Click" FontSize="12" Padding="10,5"/>
+    </Grid>
+    <TextBlock Grid.Row="1" x:Name="ArchiveText" Margin="0,8,0,0" Foreground="{DynamicResource muted}" FontFamily="{DynamicResource MonoFont}" FontSize="12"/>
+
+    <StackPanel Grid.Row="2" Margin="0,16,0,6">
+      <TextBlock Classes="h" Text="Parts"/>
+      <Grid Classes="head" ColumnDefinitions="200,130,90,*" Margin="11,6,11,0">
+        <TextBlock Text="Name"/>
+        <TextBlock Grid.Column="1" Text="Size (bytes)" HorizontalAlignment="Right" Margin="0,0,16,0"/>
+        <TextBlock Grid.Column="2" Text="Broken files"/>
+        <TextBlock Grid.Column="3" Text="Verdict"/>
+      </Grid>
+    </StackPanel>
+    <Border Grid.Row="3" Classes="panel" MaxHeight="220" Padding="2,4">
+      <ScrollViewer>
+        <ItemsControl x:Name="PartsList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ui:PartRow">
+              <Grid ColumnDefinitions="200,130,90,*" Margin="8,4">
+                <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource MonoFont}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Size}" HorizontalAlignment="Right" Margin="0,0,16,0" FontFamily="{DynamicResource MonoFont}"/>
+                <TextBlock Grid.Column="2" Text="{Binding Broken}"/>
+                <TextBlock Grid.Column="3" Text="{Binding Verdict}" Foreground="{Binding Brush}" FontWeight="{Binding Weight}" TextWrapping="Wrap"/>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+
+    <StackPanel Grid.Row="4" Margin="0,16,0,6">
+      <TextBlock Classes="h" Text="Broken files"/>
+      <Grid Classes="head" ColumnDefinitions="*,150,240" Margin="11,6,11,0">
+        <TextBlock Text="File in the archive"/>
+        <TextBlock Grid.Column="1" Text="7-Zip error"/>
+        <TextBlock Grid.Column="2" Text="Lies in part"/>
+      </Grid>
+    </StackPanel>
+    <Border Grid.Row="5" Classes="panel" MaxHeight="170" MinHeight="34" Padding="2,4">
+      <ScrollViewer>
+        <ItemsControl x:Name="FilesList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ui:FileRow">
+              <Grid ColumnDefinitions="*,150,240" Margin="8,4">
+                <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" FontFamily="{DynamicResource MonoFont}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Error}" Foreground="{DynamicResource bad}"/>
+                <TextBlock Grid.Column="2" Text="{Binding Parts}" FontFamily="{DynamicResource MonoFont}"/>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+
+    <Grid Grid.Row="6" RowDefinitions="Auto,*" Margin="0,16,0,0">
+      <ToggleButton x:Name="LogToggle" Content="Show 7-Zip output" FontSize="12" Padding="10,5"
+                    Background="{DynamicResource card-2}" Foreground="{DynamicResource ink}"
+                    BorderBrush="{DynamicResource line}" BorderThickness="1"
+                    IsCheckedChanged="LogToggle_Changed"/>
+      <Border Grid.Row="1" Classes="panel" Margin="0,8,0,0" IsVisible="{Binding #LogToggle.IsChecked}">
+        <TextBox x:Name="LogBox" IsReadOnly="True" FontFamily="{DynamicResource MonoFont}" FontSize="12" TextWrapping="NoWrap"
+                 AcceptsReturn="True" BorderThickness="0" Background="Transparent"/>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
