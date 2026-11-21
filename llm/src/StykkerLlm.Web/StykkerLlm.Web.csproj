@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- Der Server von StykkerLLM ohne Host: Engine, Seiten (Blazor, interaktiv), API, Proxy, Model-Hosts (LlmServer.RunAsync).
+       StykkerLLM-Server.exe ruft ihn als eigenes Programm auf, die Zentrale (StykkerHub-Server) in ihrem Prozess
+       (docs/plan-hub-module.md, M5). Die Blazor-Laufzeit (_framework) liefert jeweils der Host; die eigenen Dateien
+       liegen unter _content/StykkerLlm.Web/. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StykkerLlm.Web</AssemblyName>
+    <RootNamespace>StykkerLlm.Server</RootNamespace>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StykkerLlm.Core\StykkerLlm.Core.csproj" />
+    <ProjectReference Include="..\StykkerLlm.Platform.Windows\StykkerLlm.Platform.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

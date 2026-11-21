@@ -4,6 +4,7 @@
     <Project Path="src/StykkerLlm.Core/StykkerLlm.Core.csproj" />
     <Project Path="src/StykkerLlm.Host/StykkerLlm.Host.csproj" />
     <Project Path="src/StykkerLlm.Platform.Windows/StykkerLlm.Platform.Windows.csproj" />
+    <Project Path="src/StykkerLlm.Web/StykkerLlm.Web.csproj" />
     <Project Path="src/StykkerLlm.Server/StykkerLlm.Server.csproj" />
     <Project Path="src/StykkerLlm.UI/StykkerLlm.UI.csproj" />
   </Folder>

@@ -127,7 +127,7 @@ public class WebThemeTests
     public void EveryVariableOfTheStylesheetComesFromTheDesignSystem()
     {
         var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..");
-        var css = File.ReadAllText(Path.Combine(root, "llm", "src", "StykkerLlm.Server", "wwwroot", "app.css"));
+        var css = File.ReadAllText(Path.Combine(root, "llm", "src", "StykkerLlm.Web", "wwwroot", "app.css"));
         var tokens = File.ReadAllText(Path.Combine(root, "shared", "design-system", "tokens.css"));
         var used = System.Text.RegularExpressions.Regex.Matches(css, @"var\(--([a-z0-9-]+)").Select(m => m.Groups[1].Value).ToHashSet();
         var defined = System.Text.RegularExpressions.Regex.Matches(css, @"--([a-z0-9-]+)\s*:").Select(m => m.Groups[1].Value).ToHashSet();
@@ -144,7 +144,7 @@ public class WebThemeTests
         // Leerzeichen statt Kommas: rgb(var(--acc-rgb)/.12) ist nur so gültiges CSS (sonst verwirft der Browser die Eigenschaft)
         Assert.AreEqual("108 184 255", ThemeInfo.Rgb("#6cb8ff"));
         Assert.AreEqual("108 184 255", ThemeInfo.Rgb("#6cb8ffcc"));   // die Deckkraft zählt nicht mit
-        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "StykkerLlm.Server", "wwwroot", "app.css"));
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "StykkerLlm.Web", "wwwroot", "app.css"));
         Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(css, @"--[a-z]+-rgb:\d+,"), "Rückfall-Werte in app.css mit Kommas");
     }
 }

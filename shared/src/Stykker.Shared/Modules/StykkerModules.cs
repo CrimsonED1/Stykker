@@ -151,7 +151,7 @@ public sealed class StykkerModules
                 ? ModuleTile.Problem(message)
                 : await SafeTileAsync(module.Tile, TileTimeout);
             var info = module.Info;
-            return (object)new { id = info.Id, name = info.Name, what = info.What, color = info.Color, url = $"/{info.Id}/", tile };
+            return (object)new { id = info.Id, name = info.Name, what = info.What, color = info.Color, url = info.Port is int p ? $":{p}/" : $"/{info.Id}/", tile };
         }));
         return [.. tiles];
     }

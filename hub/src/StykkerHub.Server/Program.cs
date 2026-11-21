@@ -89,6 +89,8 @@ if (Wanted("display") && OperatingSystem.IsWindows()) moduleList.Add(new Stykker
 if (Wanted("meshshare"))
     moduleList.Add(new StykkerMeshShare.Server.MeshShareModule(StykkerMeshShare.Server.MeshSetup.From(args, "--mesh-"), port, designSystem,
         takeOver: !args.Contains("--no-takeover"), Console.WriteLine));
+// LLM: der eigene Server als zweite Web-Anwendung in diesem Prozess (17401, 17500, 17501). --llm-port, --llm-data-dir für Probeläufe.
+if (Wanted("llm")) moduleList.Add(new StykkerHub.Server.LlmModule(args, port, takeOver: !args.Contains("--no-takeover"), Console.WriteLine));
 var modules = new StykkerModules(moduleList, Console.WriteLine);
 // Module mit eigenem Port (MeshShare: 17404) vor dem Bauen vorbereiten: die laufende App ablösen, damit der Port frei ist
 await modules.PrepareAsync(CancellationToken.None);
@@ -176,7 +178,7 @@ app.MapGet("/api/hub", async (HttpContext context) =>
     }));
     // Module im Prozess laufen immer: gleich nach dem Monitor, vor den Werkzeugen auf eigenen Ports und den Diensten.
     // Ein Eintrag gleicher Id aus stykker.json wird vom Modul ersetzt.
-    var inProcess = modules.All.Select(m => new { id = m.Info.Id, name = m.Info.Name, url = $"/{m.Info.Id}/", external = false, up = true, inProcess = true });
+    var inProcess = modules.All.Select(m => new { id = m.Info.Id, name = m.Info.Name, url = m.Info.Port is int p ? $"{context.Request.Scheme}://{host}:{p}/" : $"/{m.Info.Id}/", external = false, up = true, inProcess = true });
     var list = answers.Where(a => a.id == HubModules.MonitorId)
         .Concat(inProcess)
         .Concat(answers.Where(a => a.id != HubModules.MonitorId && modules.All.All(m => m.Info.Id != a.id)));

@@ -24,6 +24,8 @@
     <ProjectReference Include="..\..\..\display\src\StykkerDisplay.Module\StykkerDisplay.Module.csproj" />
     <ProjectReference Include="..\..\..\sys\src\StykkerSys.Web\StykkerSys.Web.csproj" />
     <ProjectReference Include="..\..\..\meshshare\src\StykkerMeshShare.Web\StykkerMeshShare.Web.csproj" />
+    <!-- StykkerLLM läuft als zweite Web-Anwendung in diesem Prozess (LlmModule); seine Seiten liegen unter _content/StykkerLlm.Web -->
+    <ProjectReference Include="..\..\..\llm\src\StykkerLlm.Web\StykkerLlm.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

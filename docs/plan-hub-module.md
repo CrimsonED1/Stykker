@@ -295,3 +295,32 @@ Gerät im Netz.
   braucht eine Prüfung im Browser.
 - **Rollen:** Die Prüfung je Pfad ersetzt drei bestehende Prüfungen. Eigene Tests je Modul und Rolle.
 - **LLM-Umfang:** eigener Plan vor M5.
+
+### M5: LLM im Hub (2026-11-21)
+
+Anders als geplant hängt LLM **nicht** unter `/llm/`: LLM ist eine interaktive Blazor-Anwendung (Verbindung über
+`/_blazor`) mit eigenem Proxy, Suche und Model-Hosts. Sie unter einem Präfix in die Web-Anwendung der Zentrale zu
+falten, hätte Routen, Blazor-Laufzeit und Prüfung vermischt. Stattdessen läuft **derselbe LLM-Server als zweite
+Web-Anwendung im Prozess der Zentrale**, auf seinen bisherigen Ports (17401, 8078 im Übergang, Proxy 17500, UDP 17501)
+und mit seiner eigenen Prüfung (`AccessGate`, gemeinsame `pairing.dat`). Die Zentrale zeigt ihn im Frame unter seinem
+Port, wie vorher.
+
+| Wo | Was |
+|---|---|
+| `llm/src/StykkerLlm.Web` (neu) | Der bisherige Inhalt von `StykkerLlm.Server` (Seiten, Engine-Host, Prüfung, API) als Razor-Bibliothek; der Programmrumpf ist `LlmServer.RunAsync(args, host, ct)`. Eigene Dateien unter `_content/StykkerLlm.Web/`. |
+| `llm/src/StykkerLlm.Server` | Dünne Hülle: `return await LlmServer.RunAsync(args);`, liefert die Blazor-Laufzeit (`RequiresAspNetWebAssets`). |
+| `hub/…/LlmModule.cs` | Startet `LlmServer.RunAsync` mit `--no-tray --no-browser --stay`, Inhaltsordner und Manifeste der Zentrale; löst die eigenständige App ab (`StykkerLLM-Server`, `StykkerUI`). Kachel direkt aus dem Zustand der Engine (Modell, Server online, VRAM, GPU, Proxy). `--llm-port`, `--llm-data-dir` für Probeläufe. |
+| `shared/…/IStykkerModule.cs` | `ModuleInfo.Port`: ein Modul mit eigener Web-Anwendung wird unter seinem Port gezeigt. |
+| `llm/tests` | Vier Tests lesen Quelldateien jetzt aus `src/StykkerLlm.Web`. |
+
+Entscheidung 3 (LLM auf die gemeinsamen Bausteine) ist damit **nicht** umgesetzt: LLM behält auf seinem Port seine
+eigene Prüfung, die seit L2 dieselbe Kopplung nutzt. Ein Umbau wäre nur nötig, wenn LLM unter `/llm/` hängen soll.
+
+Geprüft: Build ohne Warnungen (Hub, LLM, MeshShare, SYS, Shared, Display). LLM-Tests 1069 bestanden, 1 übersprungen.
+Eigenständiger Server (Temp-Daten, 18402): Seite mit Stil, `blazor.web.js` und `/_blazor` verbunden. Im Hub (18096,
+LLM auf 18401, Temp-Daten): Anmeldung, Seite interaktiv, `/api/state` mit allen Teilen, Kachel mit VRAM, GPU, Proxy;
+nach dem Ende des Hubs ist 18401 zu.
+
+Nicht geprüft: echte Modellserver im Hub (der Probelauf hatte keinen); Proxy-Anfragen über 17500 im Hub (der echte LLM
+belegte 17500 während des Probelaufs); ein StykkerHost; das LLM-Fenster `StykkerUI.exe` neben dem Hub; das Ablösen
+einer laufenden App.
