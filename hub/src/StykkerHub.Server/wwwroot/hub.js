@@ -6,7 +6,6 @@
   var nav = document.getElementById("nav");
   var frame = document.getElementById("frame");
   var overview = document.getElementById("overview");
-  var small = matchMedia("(max-width:640px),(display-mode:standalone)");
   var modules = [];
   var tileOf = {};   // Kacheln der Module im Prozess, nach Id
   var shown = null;   // Adresse, die der Frame gerade zeigt: ein Statusabruf lädt das Modul nicht neu
@@ -460,20 +459,7 @@
     });
   });
 
-  // ── Leiste ──
-  function setFolded(folded, remember) {
-    root.classList.toggle("folded", folded);
-    document.getElementById("unfold").setAttribute("aria-expanded", String(!folded));
-    // Am Handy ist das Menü eine Aktion, kein Zustand: gemerkt wird nur die Wahl am PC.
-    if (remember && !small.matches) { try { localStorage.setItem("stykkerhub.bar", folded ? "folded" : "open"); } catch (e) { } }
-  }
-  document.getElementById("fold").addEventListener("click", function () { setFolded(true, true); });
-  document.getElementById("unfold").addEventListener("click", function () { setFolded(!root.classList.contains("folded"), true); });
-  small.addEventListener("change", function () {
-    var folded = small.matches;
-    try { if (!folded) folded = localStorage.getItem("stykkerhub.bar") === "folded"; } catch (e) { }
-    setFolded(folded, false);
-  });
+  // ── Leiste ── Sie steht immer oben, auch am Handy und als App: von dort erreicht man jedes Modul.
 
   document.addEventListener("click", function (e) {
     var button = e.target.closest("button[data-id]");
@@ -484,7 +470,6 @@
     location.hash = button.dataset.id;
     if (!button.dataset.id) history.replaceState(null, "", location.pathname);
     show();
-    if (small.matches) setFolded(true, false);   // gewählt: Menü zu, das Modul hat wieder den ganzen Bildschirm
   });
   window.addEventListener("hashchange", show);
 

@@ -54,7 +54,7 @@ if (args.Contains("--help") || args.Contains("-h"))
 int port = int.TryParse(args.SkipWhile(a => a != "--port").Skip(1).FirstOrDefault(), out var parsedPort) ? parsedPort : StykkerPorts.Hub;
 bool noBrowser = args.Contains("--no-browser");
 bool basic = args.Contains("--basic");
-string url = $"http://127.0.0.1:{port}/";
+string url = $"http://127.0.0.1:{port}/hub";   // immer die Zentrale mit ihrer Leiste
 // Die gemeinsame Kopplung aller Module (docs/plan-stykkernode.md). --pairing-file nimmt eine andere Ablage (Versuche).
 string pairingFile = args.SkipWhile(a => a != "--pairing-file").Skip(1).FirstOrDefault() ?? PairingStore.DefaultFile();
 var pairing = new PairingService(new PairingStore(pairingFile));

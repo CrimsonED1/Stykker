@@ -1,6 +1,9 @@
 // StykkerHub — die Zahlen der Seite. Die Messschleife läuft im Server; hier wird nur gelesen und gezeichnet.
 // Die Seite ist einmal gerendert (kein Blazor-Kreis): die Werte kommen im Sekundentakt aus /api/snapshot, damit
 // die Anzeige selbst keine Prozessorzeit kostet und auch ein stockender Abruf nichts kaputt macht.
+// Allein geöffnet (nicht im Frame der Zentrale): zur Zentrale, damit die Leiste oben steht; der Monitor ist dort eine Seite.
+if (window.top === window.self && !new URLSearchParams(location.search).has("embed")) location.replace("/hub#monitor");
+
 (() => {
     "use strict";
 

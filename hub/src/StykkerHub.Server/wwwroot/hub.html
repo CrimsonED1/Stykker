@@ -19,9 +19,6 @@
     var theme = localStorage.getItem("stykkerhud.theme");
     if (theme) document.documentElement.dataset.theme = theme;
   } catch (e) { }
-  var small = matchMedia("(max-width:640px),(display-mode:standalone)").matches, folded = small;
-  try { if (!small) folded = localStorage.getItem("stykkerhub.bar") === "folded"; } catch (e) { }
-  if (folded) document.documentElement.classList.add("folded");
 </script>
 </head>
 <body>
@@ -32,14 +29,9 @@
     <nav id="nav" aria-label="Modules"></nav>
     <div class="tools">
       <button type="button" class="btn" id="theme"></button>
-      <button type="button" class="btn" id="fold" title="Hide the bar" aria-label="Hide the bar">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
-      </button>
     </div>
   </div>
 </header>
-<!-- Eingeklappt bleibt nur dieses Symbol: am PC oben rechts, am Handy unten rechts in Daumennähe. -->
-<button type="button" id="unfold" title="Show the bar" aria-label="Show the bar" aria-expanded="true"><b>◆</b></button>
 
 <main id="overview" hidden>
   <div class="head"><h1>Hub</h1><span class="muted" id="summary"></span></div>

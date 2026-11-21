@@ -12,8 +12,8 @@ button{font:inherit;color:inherit}
 header{flex:none;background:var(--bg-top);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;gap:18px;padding:0 16px;min-height:48px}
 .brand{font-family:var(--font-mono);font-weight:700;letter-spacing:.14em;white-space:nowrap}
-.brand b,#unfold b{color:var(--acc)}
-[data-theme="dark"] .brand b,[data-theme="dark"] #unfold b{text-shadow:0 0 10px var(--acc)}
+.brand b{color:var(--acc)}
+[data-theme="dark"] .brand b{text-shadow:0 0 10px var(--acc)}
 nav{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto}
 nav button{background:none;border:0;border-bottom:2px solid transparent;padding:14px 10px 12px;color:var(--muted);cursor:pointer;white-space:nowrap}
 nav button:hover{color:var(--ink)}
@@ -26,7 +26,7 @@ nav .mod.ext::before{border-radius:1px;transform:rotate(45deg)}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;background:none;border:1px solid var(--line);border-radius:var(--radius-sm);cursor:pointer;font-size:12px;white-space:nowrap}
 .btn:hover{border-color:var(--border)}
 .btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-[data-theme="titan"] .btn,[data-theme="titan"] #unfold{border-radius:2px}
+[data-theme="titan"] .btn{border-radius:2px}
 
 iframe{flex:1;width:100%;min-height:0;border:0;background:var(--bg)}
 iframe[hidden],main[hidden]{display:none}
@@ -81,27 +81,18 @@ h2{margin:0;font:600 15px var(--font-mono);letter-spacing:.06em}
 .action-note:empty{display:none}
 @media (max-width:640px){.toggle{padding:8px 12px 8px 8px}}
 
-/* ── Leiste ein- und ausklappen ──
-   Am PC ist sie offen und lässt sich wegklappen. Am Handy und als installierte App ist sie zu: das Modul bekommt
-   den ganzen Bildschirm, und das Symbol öffnet die Leiste als Menü über der Seite. */
-html.folded header{display:none}
-#unfold{display:none;position:fixed;z-index:6;top:8px;right:12px;width:32px;height:32px;padding:0;place-items:center;border-radius:var(--radius-sm);background:var(--bg-top);border:1px solid var(--border);cursor:pointer;font:700 14px var(--font-mono)}
-html.folded #unfold{display:grid}
+/* ── Leiste ── Sie steht immer oben, auch am Handy und als App. Am Handy: eine Zeile, die Module scrollen waagerecht,
+   die Marke wird kurz. Unten rechts die sichere Zone des Geräts frei lassen. */
 @media (max-width:640px),(display-mode:standalone){
-  #unfold{z-index:30;top:auto;bottom:max(16px,env(safe-area-inset-bottom));right:16px;width:48px;height:48px;border-radius:50%;font-size:20px;box-shadow:var(--shadow-menu)}
-  html:not(.folded) header{position:fixed;inset:0;z-index:20;overflow:auto;border-bottom:0}
-  html:not(.folded) .bar{flex-direction:column;align-items:stretch;gap:0;padding:14px 16px calc(84px + env(safe-area-inset-bottom))}
-  html:not(.folded) .brand{padding:6px 0 14px}
-  html:not(.folded) nav{flex-direction:column;overflow:visible;flex:none}
-  html:not(.folded) nav button{padding:14px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
-  html:not(.folded) nav button[aria-current="page"]{border-bottom-color:var(--line);color:var(--acc-t)}
-  html:not(.folded) nav .sep{width:auto;height:0;margin:8px 0;background:none}
-  html:not(.folded) .tools{padding-top:16px}
-  html:not(.folded) #fold{display:none}
-  html:not(.folded) #unfold{display:grid}
-  html:not(.folded) #unfold b{display:none}
-  html:not(.folded) #unfold::after{content:"✕";color:var(--ink);font:400 18px var(--font-sans)}
-  main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  header{padding-top:env(safe-area-inset-top)}
+  .bar{gap:8px;padding:0 10px;min-height:44px}
+  .brand{letter-spacing:.08em;font-size:12px}
+  nav{scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{padding:12px 8px 10px}
+  nav .sep{margin:10px 4px}
+  .tools .btn{padding:4px 7px}
+  main{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 }
 
 /* ── Geräte und Netz (nur an der Maschine) ── */

@@ -100,7 +100,8 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
     private void OpenWindow()
     {
         if (_quit || _window != null) return;
-        var url = $"{Base}/" + (opt.Gpu ? "" : "?shell=1");
+        // Immer die Zentrale mit ihrer Leiste; der Monitor ist darin eine Seite wie die Module
+        var url = $"{Base}/hub" + (opt.Gpu ? "" : "?shell=1");
         var window = new PhotinoWindow()
             .SetTitle("StykkerHub")
             .SetUseOsDefaultSize(false)
