@@ -10,7 +10,8 @@ namespace Stykker.Shared.Config;
 public sealed record ServiceEntry(string Id, string Name, int Port, string Target, string Token);
 
 // Ein fremder Dienst, wie die Liste ihn zeigt: ohne das Token, nur mit der Angabe, ob eines gesetzt ist.
-public sealed record ServiceListing(string Id, string Name, int Port, string? Target, bool TokenSet);
+// Port und Target nur bei einer Weiterleitung; Url und Kind ("link", "frame") bei einem Dienst, den die Zentrale nur zeigt.
+public sealed record ServiceListing(string Id, string Name, int? Port, string? Target, bool TokenSet, string? Url = null, string Kind = "forward");
 
 // Das Ergebnis eines Schreibvorgangs. Message ist ein Text für die Oberfläche und enthält nie ein Token.
 public sealed record WriteResult(bool Ok, string Message);
@@ -22,7 +23,7 @@ public sealed record WriteResult(bool Ok, string Message);
 public static class HubConfigWriter
 {
     // Die Ids, die die Zentrale selbst oder die Vorgabe belegen
-    private static readonly string[] ReservedIds = [HubModules.MonitorId, "sys", "llm"];
+    private static readonly string[] ReservedIds = [HubModules.MonitorId, "sys", "llm", "display", "meshshare", "starter", "hub"];
     private const int MaxNameLength = 40;
     private static readonly object Gate = new();
 
@@ -53,6 +54,29 @@ public static class HubConfigWriter
                 ["token"] = entry.Token,
             });
             return new WriteResult(true, $"Added {entry.Name} on port {entry.Port}.");
+        });
+    }
+
+    // Ein Dienst, den die Zentrale nur zeigt: "link" (neuer Tab) oder "frame" (unter der Leiste). Die Adresse muss http
+    // oder https sein; ein Frame zeigt sie mit der Anmeldung des Geräts nicht weiter, er lädt sie nur.
+    public static WriteResult AddLink(string file, string id, string name, string url, string kind)
+    {
+        if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            return new WriteResult(false, "The address must start with http:// or https://.");
+        if (kind is not ("link" or "frame")) return new WriteResult(false, "Kind is link or frame.");
+        return Edit(file, modules =>
+        {
+            var check = CheckNewId(modules, id, name);
+            if (!check.Ok) return check;
+            modules.Add(new JsonObject
+            {
+                ["id"] = id,
+                ["name"] = name.Trim(),
+                ["external"] = true,
+                ["url"] = uri.ToString(),
+                ["kind"] = kind,
+            });
+            return new WriteResult(true, $"Added {name.Trim()}.");
         });
     }
 
@@ -92,12 +116,15 @@ public static class HubConfigWriter
             foreach (var entry in Modules(modules))
             {
                 if (!(entry["external"] is JsonValue e && e.TryGetValue(out bool external) && external)) continue;
-                if (Port(entry) is not int port) continue;
+                var port = Port(entry);
+                var url = entry["url"] is JsonValue u && u.TryGetValue(out string? urlText) ? urlText : null;
+                if (port == null && url == null) continue;
                 var id = Id(entry) ?? "";
                 var name = entry["name"] is JsonValue n && n.TryGetValue(out string? nameText) && !string.IsNullOrWhiteSpace(nameText) ? nameText.Trim() : id.ToUpperInvariant();
                 var target = entry["target"] is JsonValue t && t.TryGetValue(out string? targetText) ? targetText : null;
                 var tokenSet = entry["token"] is JsonValue k && k.TryGetValue(out string? tokenText) && !string.IsNullOrWhiteSpace(tokenText);
-                result.Add(new ServiceListing(id, name, port, target, tokenSet));
+                var kind = target != null ? "forward" : entry["kind"] is JsonValue kv && kv.TryGetValue(out string? kindText) && kindText == "link" ? "link" : url != null ? "frame" : "forward";
+                result.Add(new ServiceListing(id, name, port, target, tokenSet, url, kind));
             }
             return result;
         }
@@ -115,11 +142,18 @@ public static class HubConfigWriter
     }
 
     // Die Prüfung eines neuen Dienstes: Id frei und gültig, Name da, Port frei und keiner der festen Ports
-    private static WriteResult CheckNew(JsonArray modules, string id, string name, int port, int hubPort)
+    private static WriteResult CheckNewId(JsonArray modules, string id, string name)
     {
         if (!IsValidId(id)) return new WriteResult(false, "The id is 1 to 40 letters, digits or '-', and not monitor, sys or llm.");
         if (ReservedIds.Contains(id) || Modules(modules).Any(m => Id(m) == id)) return new WriteResult(false, "This id is taken.");
         if (string.IsNullOrWhiteSpace(name)) return new WriteResult(false, "Give the service a name.");
+        return new WriteResult(true, "");
+    }
+
+    private static WriteResult CheckNew(JsonArray modules, string id, string name, int port, int hubPort)
+    {
+        var idCheck = CheckNewId(modules, id, name);
+        if (!idCheck.Ok) return idCheck;
         if (port is < 1 or > 65535) return new WriteResult(false, "The port must be between 1 and 65535.");
         var used = Modules(modules).Select(Port).Where(p => p != null).Select(p => p!.Value).ToHashSet();
         if (port == hubPort || port == StykkerPorts.Llm || port == StykkerPorts.Sys || used.Contains(port))

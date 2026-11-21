@@ -90,6 +90,8 @@ if (Wanted("meshshare"))
     moduleList.Add(new StykkerMeshShare.Server.MeshShareModule(StykkerMeshShare.Server.MeshSetup.From(args, "--mesh-"), port, designSystem,
         takeOver: !args.Contains("--no-takeover"), Console.WriteLine));
 // LLM: der eigene Server als zweite Web-Anwendung in diesem Prozess (17401, 17500, 17501). --llm-port, --llm-data-dir für Probeläufe.
+// Der Starter: kein Modul, ein Dienst (eigenes Programm); die Zentrale zeigt seinen Stand und holt sein Fenster nach vorn
+if (Wanted("starter")) moduleList.Add(new StykkerHub.Server.StarterService());
 if (Wanted("llm")) moduleList.Add(new StykkerHub.Server.LlmModule(args, port, takeOver: !args.Contains("--no-takeover"), Console.WriteLine));
 var modules = new StykkerModules(moduleList, Console.WriteLine);
 // Module mit eigenem Port (MeshShare: 17404) vor dem Bauen vorbereiten: die laufende App ablösen, damit der Port frei ist
@@ -160,7 +162,7 @@ app.MapGet("/api/hub", async (HttpContext context) =>
     string? token = ServiceProxyRules.DeviceToken(context.Request.Headers.Cookie.ToString());
     string? remoteAddress = PairingGate.AddressText(context.Connection.RemoteIpAddress);
     // Ein fremder Dienst steht hier nur, wer ihn öffnen darf: diese Maschine immer, ein Gerät mit Rolle admin dafür (Plan 4.8)
-    var visible = hubModules.Where(m => !m.External
+    var visible = hubFile.Current().Where(m => !m.External
         || ServiceProxyRules.ListsForeignService(loopback, loopback ? null : pairing.RoleOf(token, m.Id, remoteAddress))).ToList();
     var answers = await Task.WhenAll(visible.Select(async module =>
     {
@@ -174,11 +176,11 @@ app.MapGet("/api/hub", async (HttpContext context) =>
             up = route != null && (await route.ResolveAsync(context.RequestAborted)).Target != null;
         }
         else up = address == null || await HubProbe.AnswersAsync(module, address, context.RequestAborted);
-        return new { id = module.Id, name = module.Name, url = address ?? "/", external = module.External, up, inProcess = false };
+        return new { id = module.Id, name = module.Name, url = address ?? "/", external = module.External, up, inProcess = false, kind = module.External ? module.Kind : "module", hasPage = true };
     }));
     // Module im Prozess laufen immer: gleich nach dem Monitor, vor den Werkzeugen auf eigenen Ports und den Diensten.
     // Ein Eintrag gleicher Id aus stykker.json wird vom Modul ersetzt.
-    var inProcess = modules.All.Select(m => new { id = m.Info.Id, name = m.Info.Name, url = m.Info.Port is int p ? $"{context.Request.Scheme}://{host}:{p}/" : $"/{m.Info.Id}/", external = false, up = true, inProcess = true });
+    var inProcess = modules.All.Select(m => new { id = m.Info.Id, name = m.Info.Name, url = m.Info.Port is int p ? $"{context.Request.Scheme}://{host}:{p}/" : $"/{m.Info.Id}/", external = m.Info.Service, up = true, inProcess = true, kind = m.Info.Service ? "service" : "module", hasPage = m.Info.HasPage });
     var list = answers.Where(a => a.id == HubModules.MonitorId)
         .Concat(inProcess)
         .Concat(answers.Where(a => a.id != HubModules.MonitorId && modules.All.All(m => m.Info.Id != a.id)));
@@ -193,7 +195,7 @@ app.MapGet("/api/hub/access", (HttpContext context) =>
     if (!PairingGate.IsLocal(context)) return Results.Json(new { local = false });
     pairing.Maintain();
     // Die Spalten der Geräteliste: Monitor, SYS, LLM und jedes weitere Modul aus stykker.json. Rollen je Spalte.
-    var columns = AccessColumns(hubModules, modules.All.Select(m => (m.Info.Id, m.Info.Name)));
+    var columns = AccessColumns(hubFile.Current(), modules.All.Select(m => (m.Info.Id, m.Info.Name)));
     return Results.Json(new
     {
         local = true,
@@ -287,12 +289,22 @@ app.MapGet("/api/hub/services", (HttpContext context) =>
         // Ein Eintrag wirkt erst nach dem Neustart, wenn seine Weiterleitung noch nicht läuft (neuer Port)
         services = services.Select(s => new
         {
-            id = s.Id, name = s.Name, port = s.Port, target = s.Target, tokenSet = s.TokenSet,
-            running = routes.Any(r => r.Id == s.Id && r.Port == s.Port),
+            id = s.Id, name = s.Name, port = s.Port, target = s.Target, tokenSet = s.TokenSet, url = s.Url, kind = s.Kind,
+            running = s.Kind != "forward" || routes.Any(r => r.Id == s.Id && r.Port == s.Port),
         }),
         suggestedPort = Enumerable.Range(17450, 200).First(p => !services.Any(s => s.Port == p) && !hubModules.Any(m => m.Port == p)
             && p != port && p != StykkerPorts.Llm && p != StykkerPorts.Sys),
     });
+});
+// Ein Dienst, den die Zentrale nur zeigt (docs/plan-hub-module.md, M6): "link" öffnet einen neuen Tab, "frame" zeigt ihn
+// unter der Leiste. Kein Port, kein Token; wirkt ohne Neustart. Nur an dieser Maschine und von der eigenen Seite.
+app.MapPost("/api/hub/services/link", (HttpContext context, JsonElement body) =>
+{
+    if (!Local(context)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var written = HubConfigWriter.AddLink(hubFile.FilePath, (JsonText(body, "id") ?? "").Trim().ToLowerInvariant(),
+        JsonText(body, "name") ?? "", JsonText(body, "url") ?? "", JsonText(body, "kind") ?? "frame");
+    return ServiceAnswer(written.Ok, written.Ok ? written.Message + " Reload the hub page to see it." : written.Message,
+        written.Ok ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest);
 });
 app.MapPost("/api/hub/services", async (HttpContext context, JsonElement body) =>
 {

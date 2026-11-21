@@ -90,6 +90,15 @@
         <button type="button" class="btn" id="svc-add">Add a service</button>
       </div>
       <p class="muted" id="svc-note" aria-live="polite"></p>
+      <!-- Dienste, die die Zentrale nur zeigt: im Frame (wenn der Dienst es erlaubt) oder als Link in einem neuen Tab -->
+      <p class="muted">Or add a page the hub only shows: in a frame under the bar if the service allows that, otherwise as a link that opens a new tab. No port, no token; it appears at once.</p>
+      <div class="svc-form">
+        <input id="link-name" aria-label="Name" placeholder="Name, e.g. StykkerHome" autocomplete="off">
+        <input id="link-id" class="mono" aria-label="Id" placeholder="id, e.g. home" autocomplete="off">
+        <select id="link-kind" aria-label="Kind"><option value="frame">frame</option><option value="link">link</option></select>
+        <input id="link-url" class="mono" aria-label="Address" placeholder="http://<address>:<port>/" autocomplete="off">
+        <button type="button" class="btn" id="link-add">Add</button>
+      </div>
     </div>
   </section>
   <p class="muted note">StykkerLLM keeps its own sign-in for now. The node from the plan is not built yet.</p>

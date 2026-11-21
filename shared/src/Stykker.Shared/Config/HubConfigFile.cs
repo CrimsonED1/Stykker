@@ -51,7 +51,9 @@ public sealed class HubConfigFile
         try
         {
             var parsed = HubModules.Parse(File.ReadAllText(FilePath), _ownAddresses());
-            return parsed.Count > 0 ? parsed : HubModules.Defaults;
+            if (parsed.Count == 0) return HubModules.Defaults;
+            // Der Monitor ist die Zentrale selbst: er fehlt nie (wie HubModules.Load)
+            return parsed.Any(m => m.Id == HubModules.MonitorId) ? parsed : [HubModules.Defaults[0], .. parsed];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }

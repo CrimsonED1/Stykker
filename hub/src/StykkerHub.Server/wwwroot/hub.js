@@ -44,6 +44,7 @@
     modules.forEach(function (m) {
       // Der Monitor steht nicht in der Leiste (erreichbar über die Kachel von SYS), außer er ist gerade offen
       if (m.id === "monitor" && id !== "monitor") return;
+      if (m.hasPage === false) return;   // ohne eigene Seite (Starter): nur die Kachel
       if (m.external && !externalStarted) { nav.append(el("span", { class: "sep" })); externalStarted = true; }
       var button = el("button", { type: "button", "data-id": m.id, class: "mod" + (m.up ? " up" : "") + (m.external ? " ext" : "") }, m.name);
       button.title = m.up ? m.url : m.name + " does not answer";
@@ -100,12 +101,12 @@
       tile.append(actions);
     }
     var foot = el("div", { class: "tile-foot" });
-    foot.append(el("span", { class: "mono" }, "module"));
-    foot.append(el("button", { type: "button", class: "btn", "data-id": m.id }, "Open"));
+    foot.append(el("span", { class: "mono" }, m.kind === "service" ? "service" : "module"));
+    if (data.hasPage !== false) foot.append(el("button", { type: "button", class: "btn", "data-id": m.id }, "Open"));
     // Der Monitor (die Seite der Zentrale mit den Verläufen) ist über SYS erreichbar, er hat keine eigene Kachel
     if (m.id === "sys" && modules.some(function (x) { return x.id === "monitor"; }))
       foot.append(el("button", { type: "button", class: "btn", "data-id": "monitor" }, "Monitor"));
-    foot.append(el("a", { class: "btn", href: m.url, target: "_blank", rel: "noopener" }, "New tab"));
+    if (data.hasPage !== false) foot.append(el("a", { class: "btn", href: m.url, target: "_blank", rel: "noopener" }, "New tab"));
     tile.append(foot);
     var note = el("div", { class: "muted action-note", "aria-live": "polite" });
     note.id = "note-" + m.id;
@@ -392,14 +393,16 @@
     data.services.forEach(function (s) {
       var row = el("tr");
       var name = el("td");
-      name.append(el("b", null, s.name), el("small", { class: "mono" }, s.id + " · port " + s.port));
-      var address = el("td", { "data-k": "Address" }, s.target || "no address");
+      var linkLike = s.kind === "link" || s.kind === "frame";
+      name.append(el("b", null, s.name), el("small", { class: "mono" }, s.id + " · " + (linkLike ? s.kind : "port " + s.port)));
+      var address = el("td", { "data-k": "Address" }, linkLike ? s.url : (s.target || "no address"));
       address.className = "mono";
-      var state = el("td", { "data-k": "State" }, (s.tokenSet ? "token set" : "no token") + " · " + (s.running ? "forwarding" : "starts after a restart"));
+      var state = el("td", { "data-k": "State" }, linkLike ? (s.kind === "link" ? "opens in a new tab" : "shown under the bar")
+        : (s.tokenSet ? "token set" : "no token") + " · " + (s.running ? "forwarding" : "starts after a restart"));
       var actions = el("td");
       var replace = el("button", { type: "button", class: "btn" }, "Replace URL");
       var remove = el("button", { type: "button", class: "btn" }, "Remove");
-      actions.append(replace, document.createTextNode(" "), remove);
+      if (linkLike) actions.append(remove); else actions.append(replace, document.createTextNode(" "), remove);
       row.append(name, address, state, actions);
       body.append(row);
 
@@ -419,7 +422,7 @@
         });
       });
       remove.addEventListener("click", function () {
-        if (!confirm("Remove " + s.name + " from the hub? Its port closes at the next start of the hub.")) return;
+        if (!confirm(linkLike ? "Remove " + s.name + " from the hub?" : "Remove " + s.name + " from the hub? Its port closes at the next start of the hub.")) return;
         serviceCall("/api/hub/services/" + encodeURIComponent(s.id), "DELETE", null, null);
       });
     });
@@ -441,6 +444,12 @@
       })
       .catch(function () { note.textContent = "The hub did not answer. Try again."; });
   }
+  document.getElementById("link-add").addEventListener("click", function () {
+    var fields = ["link-name", "link-id", "link-url"].map(function (id) { return document.getElementById(id); });
+    serviceCall("/api/hub/services/link", "POST", {
+      name: fields[0].value, id: fields[1].value, url: fields[2].value, kind: document.getElementById("link-kind").value,
+    }, function () { fields.forEach(function (f) { f.value = ""; }); load(); });
+  });
   document.getElementById("svc-add").addEventListener("click", function () {
     var name = document.getElementById("svc-name");
     var id = document.getElementById("svc-id");
@@ -469,6 +478,9 @@
   document.addEventListener("click", function (e) {
     var button = e.target.closest("button[data-id]");
     if (!button) return;
+    // Ein Dienst der Art "link" verbietet das Einbetten: er öffnet sich in einem neuen Tab, die Zentrale bleibt, wo sie ist
+    var target = modules.filter(function (m) { return m.id === button.dataset.id; })[0];
+    if (target && target.kind === "link") { window.open(target.url, "_blank", "noopener"); return; }
     location.hash = button.dataset.id;
     if (!button.dataset.id) history.replaceState(null, "", location.pathname);
     show();

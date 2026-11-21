@@ -45,7 +45,9 @@ public interface IStykkerPortModule : IStykkerModule
 
 // Id: klein, Buchstaben, Ziffern und "-"; zugleich der Pfad (/display/) und der Rollenschlüssel in der Kopplung.
 // Port: ein Modul mit eigener Web-Anwendung im Prozess (LLM auf 17401) wird unter diesem Port gezeigt statt unter /<Id>/.
-public sealed record ModuleInfo(string Id, string Name, string What, string Color, int? Port = null);
+// Service: steht in der Zentrale unter „Services“ (der Starter: ein eigenes Programm, die Zentrale zeigt nur seinen Stand).
+// HasPage: false = keine eigene Seite (kein „Open“ in den Frame).
+public sealed record ModuleInfo(string Id, string Name, string What, string Color, int? Port = null, bool Service = false, bool HasPage = true);
 
 public sealed record ModuleContext(string DataDir);
 

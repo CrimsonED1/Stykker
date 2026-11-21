@@ -324,3 +324,24 @@ nach dem Ende des Hubs ist 18401 zu.
 Nicht geprüft: echte Modellserver im Hub (der Probelauf hatte keinen); Proxy-Anfragen über 17500 im Hub (der echte LLM
 belegte 17500 während des Probelaufs); ein StykkerHost; das LLM-Fenster `StykkerUI.exe` neben dem Hub; das Ablösen
 einer laufenden App.
+
+### M6: Dienste „link“ und „frame“, M7: Starter als Dienst (2026-11-21)
+
+| Wo | Was |
+|---|---|
+| `shared/…/Config/HubModules.cs` | Feld `kind` (`link` oder `frame`) für Dienste mit `url`; mit `port` und `target` bleibt es `forward`. Der Monitor steht immer in der Liste, auch wenn `stykker.json` nur Dienste nennt (vorher ersetzte die Datei die ganze Vorgabe). |
+| `shared/…/Config/HubConfigWriter.cs` | `AddLink` (nur `http`/`https`, Art `link` oder `frame`); `ServiceListing` mit `Url` und `Kind`; die Ids der Stykker-Werkzeuge sind gesperrt. |
+| `hub/…/Program.cs` | `POST /api/hub/services/link`; `/api/hub` nennt die Art; die Liste der Dienste liest `stykker.json` neu, wenn sie sich ändert (ein neuer Link braucht keinen Neustart). |
+| `hub/…/hub.js`, `hub.html` | `link` öffnet einen neuen Tab statt des Frames; zweites Formular unter „Services“; Liste mit Art und Adresse. |
+| `hub/…/StarterService.cs` | Der Starter unter „Services“: Kachel mit seinen Programmen (aus `starter.json`) und wie viele laufen (Prozesse aus ihrem Kopienordner), „Open Starter“ holt sein Fenster nach vorn (dasselbe Signal wie ein zweiter Start). Die Zentrale beendet ihn nie. |
+| `shared/…/IStykkerModule.cs` | `ModuleInfo.Service` und `HasPage`. |
+
+**Abweichung M7:** Der Starter bekommt keinen eigenen Webserver auf 17405 und keine Seite im Frame. Seine Seite spricht
+über Photino mit dem Fenster, nicht über HTTP; ein Umbau lohnt erst, wenn der Starter vom Handy aus bedient werden soll.
+
+Geprüft: Build ohne Warnungen; `Stykker.Shared.Tests` 363/363 (neu: `link`/`frame` schreiben und lesen, falsche
+Adresse oder Art abgewiesen ohne zu schreiben, Ids der Werkzeuge gesperrt; drei bestehende Tests an den Monitor in der
+Liste und die neuen Felder angepasst). Probelauf (18097, Temp-Konfiguration): `link` und `frame` angelegt, `ftp://` und
+eine belegte Id abgewiesen; Leiste, Kacheln und Liste zeigen beide; Starter-Kachel „1 of 1 programs running“ mit
+„Open Starter“. Nicht geprüft: „Open Starter“ ausgelöst (hätte dein Starter-Fenster nach vorn geholt); ein `frame` mit
+einem echten Dienst (StykkerHome).

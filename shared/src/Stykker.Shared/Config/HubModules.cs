@@ -14,7 +14,9 @@ public sealed record HubStart(string Command, IReadOnlyList<string> Args, IReadO
 // Klartext in stykker.json; es setzt die Weiterleitung ein und taucht nie in einer Ausgabe auf (ToString lässt es weg).
 // Start wird nicht mehr ausgeführt: die Zentrale startet keinen Dienst. Das Feld wird nur gelesen, damit sie einmal ins
 // Log schreiben kann, dass es ignoriert wird.
-public sealed record HubModule(string Id, string Name, int? Port, string? Url, bool External, string? Target = null, HubStart? Start = null, string? Token = null)
+// Kind (nur für fremde Dienste mit Url): "frame" zeigt die Adresse im Frame, "link" öffnet sie in einem neuen Tab
+// (für Dienste, die das Einbetten verbieten). Mit Port und Target ist es eine Weiterleitung ("forward").
+public sealed record HubModule(string Id, string Name, int? Port, string? Url, bool External, string? Target = null, HubStart? Start = null, string? Token = null, string Kind = "frame")
 {
     // Die Adresse für den Frame. Eigene Module hängen am Rechnernamen der Anfrage: nur unter demselben Namen gibt der
     // Browser die Anmeldung in den Frame mit (docs/spike-frame-proxy.md). null = der Eintrag ist die Zentrale selbst.
@@ -69,7 +71,9 @@ public static class HubModules
         {
             if (!File.Exists(file)) return Defaults;
             var parsed = Parse(File.ReadAllText(file), ownAddresses);
-            return parsed.Count > 0 ? parsed : Defaults;
+            if (parsed.Count == 0) return Defaults;
+            // Der Monitor ist die Zentrale selbst: er fehlt nie, auch wenn die Datei nur Dienste nennt (docs/plan-hub-module.md)
+            return parsed.Any(m => m.Id == MonitorId) ? parsed : [Defaults[0], .. parsed];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return Defaults; }
     }
@@ -103,7 +107,8 @@ public static class HubModules
             var token = target != null ? TokenOf(entry) : null;
 
             var name = Text(entry, "name")?.Trim();
-            result.Add(new HubModule(id, string.IsNullOrEmpty(name) ? id.ToUpperInvariant() : name[..Math.Min(40, name.Length)], port, url, external, target, start, token));
+            var kind = target != null ? "forward" : Text(entry, "kind")?.Trim().ToLowerInvariant() == "link" ? "link" : "frame";
+            result.Add(new HubModule(id, string.IsNullOrEmpty(name) ? id.ToUpperInvariant() : name[..Math.Min(40, name.Length)], port, url, external, target, start, token, kind));
         }
         return result;
     }

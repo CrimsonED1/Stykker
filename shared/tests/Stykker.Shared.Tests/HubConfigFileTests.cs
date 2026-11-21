@@ -25,12 +25,12 @@ public class HubConfigFileTests : IDisposable
     {
         File.WriteAllText(File_, Entry("http://127.0.0.1:16000", "first-token"));
         var config = Config();
-        var before = Assert.Single(config.Current());
+        var before = Assert.Single(config.Current(), m => m.Id != HubModules.MonitorId);
         Assert.Equal("http://127.0.0.1:16000", before.Target);
 
         File.WriteAllText(File_, Entry("http://192.0.2.10:16001", "second-token-longer"));
         File.SetLastWriteTimeUtc(File_, DateTime.UtcNow.AddMinutes(1));
-        var after = Assert.Single(config.Current());
+        var after = Assert.Single(config.Current(), m => m.Id != HubModules.MonitorId);
 
         Assert.Equal("http://192.0.2.10:16001", after.Target);
         Assert.Equal("second-token-longer", after.Token);
