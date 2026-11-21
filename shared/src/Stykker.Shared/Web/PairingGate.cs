@@ -19,7 +19,10 @@ public enum GateAction
 }
 
 // ExtraHostNames: die Zusatznamen aus stykker.json ("hostNames"), die der Host-Kopf außer den Namen dieser Maschine haben darf.
-public sealed record PairingGateOptions(string Module, string Product, string Home = "/", IReadOnlyCollection<string>? ExtraHostNames = null);
+// ModuleForPath: in der Zentrale mit Modulen im Prozess gehört ein Pfad einem Modul (/display/…); die Rolle wird dann
+// für dieses Modul gelesen. null oder ein null-Ergebnis = Module.
+public sealed record PairingGateOptions(string Module, string Product, string Home = "/", IReadOnlyCollection<string>? ExtraHostNames = null,
+    Func<string, string?>? ModuleForPath = null);
 
 // Der Zugang zu einem Modul, für alle Module gleich (docs/plan-stykkernode.md, "gate: pairing-v1"):
 //   - Diese Maschine (Loopback) kommt ohne Anmeldung herein und ist Admin – so war es bei HUD und SYS immer.
@@ -80,7 +83,7 @@ public static class PairingGate
             string path = request.Path.Value ?? "/";
             string? role = loopback
                 ? PairingRoles.Admin
-                : remoteEnabled ? pairing.RoleOf(request.Cookies[CookieName], options.Module, AddressText(remote)) : null;
+                : remoteEnabled ? pairing.RoleOf(request.Cookies[CookieName], options.ModuleForPath?.Invoke(path) ?? options.Module, AddressText(remote)) : null;
             bool wantsPage = HttpMethods.IsGet(request.Method) && !path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
             string? hostHeader = request.Headers.Host.ToString();
 

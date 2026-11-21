@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using Stykker.Pairing;
 using Stykker.Shared.Config;
+using Stykker.Shared.Modules;
 using Stykker.Shared.Web;
 using Stykker.Shared.Windows;
 using StykkerHud.Core;
@@ -29,6 +30,7 @@ if (args.Contains("--help") || args.Contains("-h"))
                             the hub's modules instead of %APPDATA%\Stykker\stykker.json (trial runs)
           --pairing-file <file>
                             the pairing store instead of %APPDATA%\Stykker\pairing.dat (trial runs)
+          --no-modules      load no Stykker tool as a module (trial runs)
           --help            this text
 
         Endpoints: / (the monitor), /hub (the hub: every Stykker module under one bar, each in a frame),
@@ -73,7 +75,17 @@ if (!first)
     return;
 }
 
+// Die Stykker-Werkzeuge als Module in diesem Prozess (docs/plan-hub-module.md). Eine Zeile je Modul; sie laufen, solange
+// die Zentrale läuft. --no-modules lässt sie weg (Probeläufe ohne Eingriff in diese Maschine).
+var moduleList = new List<IStykkerModule>();
+if (!args.Contains("--no-modules") && OperatingSystem.IsWindows())
+    moduleList.Add(new StykkerDisplay.Module.DisplayModule(Console.WriteLine));
+var modules = new StykkerModules(moduleList, Console.WriteLine);
+
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
+// Jedes Modul behält den Datenordner seiner eigenständigen App: %LOCALAPPDATA%\Stykker\<Name>
+modules.AddServices(builder.Services, info => new ModuleContext(Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Stykker", info.Name)));
 // Die Weiterleitungen fremder Dienste (docs/plan-stykkernode.md, Abschnitt 4.5): je Dienst ein eigener Port, neben dem der Zentrale.
 // Ziel und Token der Weiterleitungen aus derselben Datei, jede Anfrage liest sie neu, wenn sie sich geändert hat
 var hubFile = new HubConfigFile(hubConfig ?? HubModules.DefaultFile(), () => ServiceTargetRule.ReadThisPcAddresses());
@@ -101,7 +113,9 @@ app.UseWebSockets();
 // Die Weiterleitungen stehen vor der Zugangsprüfung der Zentrale; sie prüfen jede Anfrage auf ihrem Port selbst.
 ServiceForwarding.Use(app, pairing, routes, port, extraHostNames);
 // Zugang: diese Maschine ohne Anmeldung, das Netz nur mit Netzschalter und gekoppeltem Gerät. Steht vor allem anderen.
-PairingGate.Use(app, pairing, new PairingGateOptions("hud", "StykkerHUD", Home: "/hub", ExtraHostNames: extraHostNames));
+// Pfade eines Moduls (/display/…) prüfen die Rolle des Geräts in diesem Modul, alles andere die Rolle in "hud".
+PairingGate.Use(app, pairing, new PairingGateOptions("hud", "StykkerHUD", Home: "/hub", ExtraHostNames: extraHostNames,
+    ModuleForPath: modules.ModuleOfPath));
 FrameAncestors.Use(app, hubPort: 0);   // die Zentrale zeigt sich nur selbst in einem Frame (den Monitor)
 app.UseStaticFiles();
 DesignSystemHost.Map(app, DesignSystemHost.Resolve(args, "STYKKERHUD_DESIGN_SYSTEM"));
@@ -109,6 +123,8 @@ DesignSystemHost.Map(app, DesignSystemHost.Resolve(args, "STYKKERHUD_DESIGN_SYST
 // Die Seiten der Razor-Komponenten tragen Anti-Fälschungs-Metadaten: ohne diese Middleware antwortet "/" mit 500.
 app.UseAntiforgery();
 app.MapGet("/api/snapshot", (HudService service) => Results.Json(service.Snapshot()));
+// Die Module: ihre Seiten unter /<id>/, ihre Kacheln unter /api/hub/modules, ihre Aktionen (nur Admin des Moduls)
+modules.Map(app);
 
 // Die Zentrale: Leiste oben, das gewählte Modul im Frame darunter (docs/plan-stykkernode.md). Die Module stehen in
 // stykker.json; ohne Datei gilt die Suite auf ihren festen Ports. Eigene Module hängen am Rechnernamen der Anfrage.
@@ -141,9 +157,15 @@ app.MapGet("/api/hub", async (HttpContext context) =>
             up = route != null && (await route.ResolveAsync(context.RequestAborted)).Target != null;
         }
         else up = address == null || await HubProbe.AnswersAsync(module, address, context.RequestAborted);
-        return new { id = module.Id, name = module.Name, url = address ?? "/", external = module.External, up };
+        return new { id = module.Id, name = module.Name, url = address ?? "/", external = module.External, up, inProcess = false };
     }));
-    return Results.Json(new { modules = answers });
+    // Module im Prozess laufen immer: gleich nach dem Monitor, vor den Werkzeugen auf eigenen Ports und den Diensten.
+    // Ein Eintrag gleicher Id aus stykker.json wird vom Modul ersetzt.
+    var inProcess = modules.All.Select(m => new { id = m.Info.Id, name = m.Info.Name, url = $"/{m.Info.Id}/", external = false, up = true, inProcess = true });
+    var list = answers.Where(a => a.id == HubModules.MonitorId)
+        .Concat(inProcess)
+        .Concat(answers.Where(a => a.id != HubModules.MonitorId && modules.All.All(m => m.Info.Id != a.id)));
+    return Results.Json(new { modules = list });
 });
 
 // ── Zugang verwalten: Netzschalter, Code, Geräte. Nur an dieser Maschine und nur von der eigenen Seite. ──
@@ -154,7 +176,7 @@ app.MapGet("/api/hub/access", (HttpContext context) =>
     if (!PairingGate.IsLocal(context)) return Results.Json(new { local = false });
     pairing.Maintain();
     // Die Spalten der Geräteliste: Monitor, SYS, LLM und jedes weitere Modul aus stykker.json. Rollen je Spalte.
-    var columns = AccessColumns(hubModules);
+    var columns = AccessColumns(hubModules, modules.All.Select(m => (m.Info.Id, m.Info.Name)));
     return Results.Json(new
     {
         local = true,
@@ -321,6 +343,7 @@ catch (IOException ex)
     Environment.ExitCode = 1;
     return;
 }
+await modules.StartAsync(app.Services, CancellationToken.None);
 if (!noBrowser) ToolHost.OpenBrowser(url);
 
 // Tray-Symbol: ohne Fenster wäre der Server sonst nur über seine Adresse zu finden. Fehler sind kein Grund für
@@ -344,13 +367,16 @@ if (OperatingSystem.IsWindows() && !args.Contains("--no-tray") && TrayIcon.Possi
 }
 
 await app.WaitForShutdownAsync();
+await modules.StopAsync(CancellationToken.None);
 if (tray != null && OperatingSystem.IsWindows()) tray.Dispose();
 
 // Die Spalten der Geräteliste (docs/plan-stykkernode.md, Abschnitt 4.9): Monitor (Rollenschlüssel "hud"), SYS, LLM und
 // die übrigen Module aus stykker.json, ohne den Monitor-Eintrag selbst.
-static List<(string Id, string Name)> AccessColumns(IEnumerable<HubModule> modules)
+static List<(string Id, string Name)> AccessColumns(IEnumerable<HubModule> modules, IEnumerable<(string Id, string Name)> inProcess)
 {
     var columns = new List<(string Id, string Name)> { ("hud", "Monitor"), ("sys", "SYS"), ("llm", "LLM") };
+    foreach (var module in inProcess)
+        if (columns.All(c => c.Id != module.Id)) columns.Add(module);
     foreach (var module in modules)
         if (module.Id != HubModules.MonitorId && columns.All(c => c.Id != module.Id)) columns.Add((module.Id, module.Name));
     return columns;

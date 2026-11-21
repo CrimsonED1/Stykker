@@ -13,9 +13,18 @@ public sealed class TrayApp : ApplicationContext
     private HashSet<string> _available = [];
     private DateTime _ownChangeUntil = DateTime.MinValue;
     private DateTime _enforceUntil;
+    private readonly EventWaitHandle _quit;
 
     public TrayApp()
     {
+        // Die Zentrale übernimmt Display als Modul: dann beendet sich die App (Instance.TakeOver).
+        var ui = SynchronizationContext.Current;
+        _quit = Instance.ListenForQuit(() =>
+        {
+            Log.Write("the hub takes over: closing");
+            if (ui != null) ui.Post(_ => ExitThread(), null); else Application.Exit();
+        });
+
         _menu.Opening += (_, _) => BuildMenu();
         _icon = new NotifyIcon
         {
@@ -143,6 +152,7 @@ public sealed class TrayApp : ApplicationContext
     protected override void ExitThreadCore()
     {
         SystemEvents.DisplaySettingsChanged -= OnSystemDisplayEvent;
+        _quit.Dispose();
         _icon.Visible = false;
         _icon.Dispose();
         base.ExitThreadCore();

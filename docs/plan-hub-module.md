@@ -215,6 +215,40 @@ Von dir entschieden:
 Neuer Schritt: **L0** – Lizenzwechsel aller Werkzeuge und `shared/` auf BUSL-1.1 (LICENSE-Dateien, README-Tabelle,
 Kopf der Projekte). Vor M5.
 
+## Stand der Umsetzung
+
+### M1: Modul-Schnittstelle und Display (2026-11-21)
+
+| Wo | Was |
+|---|---|
+| `shared/src/Stykker.Shared/Modules/IStykkerModule.cs` | Schnittstelle, `ModuleInfo`, `ModuleContext`, Kachel (`ModuleTile`, Werte, Aktionen). |
+| `shared/src/Stykker.Shared/Modules/StykkerModules.cs` | Laden, Einhängen unter `/<id>/`, `/api/hub/modules` (Kacheln, höchstens 2 s je Modul), `POST /api/hub/modules/{id}/actions/{action}` (eigene Herkunft und Admin des Moduls), Fehlergrenze je Modul, Pfad → Modul. |
+| `shared/src/Stykker.Shared/Web/PairingGate.cs` | `ModuleForPath`: die Rolle wird für das Modul des Pfades gelesen. |
+| `display/src/StykkerDisplay.Core` | Die Logik aus der App; dazu `Instance` (Mutex, Beenden-Signal, Marke „in der Zentrale“) und `Watcher` (gemerkten Zustand ohne Fenster halten, alle 3 s). |
+| `display/src/StykkerDisplay.Module` | Seite `/display/` (relative Adressen), Kachel mit einem Schalter je Monitor, API zum Schalten (Admin). |
+| `display/src/StykkerDisplay` | Die App: hört auf das Beenden-Signal; startet nicht, wenn die Zentrale Display hat, und öffnet die Zentrale. |
+| `hud/src/StykkerHud.Server` | Liste der Module (eine Zeile), Start und Ende mit der Zentrale, Module in `/api/hub` und in der Geräteliste, `--no-modules`. `hub.js`/`hub.css`: Kacheln der Module. |
+
+Geprüft (2026-11-21):
+
+- **Build:** Shared, Display und HUD (Release) ohne Warnungen.
+- **Tests:** `Stykker.Shared.Tests` 355 von 355 (neu: `StykkerModulesTests`, Pfad → Modul, Kachel zu spät und mit Fehler, Modul scheitert beim Laden, ungültige Ids).
+- **Probelauf** (HUD auf 18093, Kopplung und `stykker.json` im Temp-Ordner, Browser auf 127.0.0.1): Kachel zeigt die
+  Monitore; TV über die Kachel an („All displays on“) und wieder aus („SAMSUNG off“); Seite `/display/` im Frame mit
+  Anordnung und Schaltern; `/display` leitet auf `/display/`; unbekannter Monitor 404; unbekannte Aktion 409. Die App
+  lief vorher und hat sich auf das Signal hin beendet, die Kachel nennt es; Mutex und Marke sind gesetzt und nach dem
+  Ende frei. 375 px ohne Überlauf.
+
+Nicht geprüft:
+
+- **Viewer und Gerät im Netz:** alle Anfragen kamen von 127.0.0.1 (immer Admin). Die Rolle je Pfad ist nur über den
+  Unit-Test von `ModuleOfPath` abgedeckt; ein HTTP-Test mit einem Gerät fehlt (wie `check-pairing`).
+- **App starten, während die Zentrale Display hat:** die Meldung ist ein Fenster und wurde nicht ausgelöst; geprüft ist
+  nur, dass Mutex und Marke da sind.
+- **Harter Abbruch nach 10 s:** nicht ausgelöst (die App beendete sich sofort).
+- **Die Monitor-Kachel** steht noch (die neue Übersicht ohne Laufzustand ist M3); **Settings** je Modul und das
+  Untermenü „Displays“ im HUD-Tray fehlen noch.
+
 ## 6. Was sich nicht ändert
 
 - Kopplung, Rollen je Modul, Cookie, Host-Regel, Weiterleitung für `forward`.

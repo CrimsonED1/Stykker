@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Die Logik von Stykker Display ohne Oberfläche: Monitore lesen und schalten (Windows-API), Einstellungen, die
+       Übergabe zwischen App und Zentrale. net10.0, damit die Zentrale (net10.0) das Modul laden kann. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StykkerDisplay.Core</AssemblyName>
+    <RootNamespace>StykkerDisplay</RootNamespace>
+  </PropertyGroup>
+
+</Project>

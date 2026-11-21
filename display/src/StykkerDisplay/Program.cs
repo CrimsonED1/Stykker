@@ -6,16 +6,29 @@ namespace StykkerDisplay;
 //   StykkerDisplay --apply        gemerkten Zustand herstellen
 internal static class Program
 {
+    private const string HubPage = "http://127.0.0.1:17400/hub#display";
+
     [STAThread]
     private static int Main(string[] args)
     {
         if (args.Length > 0)
             return RunCommand(args);
 
-        using var mutex = new Mutex(true, @"Local\StykkerDisplay.Tray", out var first);
-        if (!first) return 0;
-
         ApplicationConfiguration.Initialize();
+        using var mutex = new Mutex(true, Instance.MutexName, out var first);
+        if (!first)
+        {
+            // Läuft Display schon in der Zentrale, nicht ein zweites Mal starten, sondern dorthin zeigen.
+            if (Instance.HubHasIt())
+            {
+                MessageBox.Show("Stykker Display runs in the Stykker hub. The hub opens on its page.", "Stykker Display",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(HubPage) { UseShellExecute = true }); }
+                catch (Exception ex) { Log.Write($"open hub: {ex.Message}"); }
+            }
+            return 0;
+        }
+
         Application.Run(new TrayApp());
         return 0;
     }

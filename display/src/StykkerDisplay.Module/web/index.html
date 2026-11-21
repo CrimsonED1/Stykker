@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Display – Stykker</title>
+<!-- Die Seite des Moduls Display in der Zentrale (/display/). Alle Adressen relativ: sie läuft unter dem Präfix.
+     Farben aus dem Design-System der Zentrale (/ds/tokens.css), mit Ersatzwerten. -->
+<link rel="stylesheet" href="/ds/tokens.css">
+<style>
+:root{--bg:#060916;--card:#111a33;--card-2:#0e0f26;--line:#24325a;--ink:#e8eeff;--muted:#8292b8;--good:#6cffb0;--bad:#ff5c7a;--track:#ffffff1c;--acc:#4fe3ff}
+[data-theme="titan"]{--bg:#d9dcdb;--card:#cbd0cf;--card-2:#bfc5c4;--line:#a9b0b1;--ink:#1a1e20;--muted:#484f52;--good:#256030;--bad:#962817;--track:#7e878940;--acc:#bd5017}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px;font-weight:600}
+.muted{color:var(--muted)}
+.mono{font-family:"Cascadia Mono",Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.embed header{display:none}
+.map{position:relative;height:150px;margin:18px 0}
+.screen{position:absolute;border:2px solid var(--line);border-radius:5px;display:grid;place-items:center;font-size:12px;color:var(--muted);background:var(--card-2);overflow:hidden;white-space:nowrap}
+.screen.on{border-color:var(--acc);color:var(--ink)}
+.list{display:grid;gap:8px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.row .grow{flex:1;min-width:0}
+.row b{display:block}
+.toggle{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;background:var(--card-2);border:1px solid var(--line);border-radius:999px;cursor:pointer;color:inherit;font:inherit}
+.toggle .sw{width:28px;height:16px;border-radius:999px;background:var(--track);position:relative}
+.toggle .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--muted);transition:left .15s}
+.toggle[aria-pressed="true"] .sw{background:color-mix(in srgb,var(--good) 40%,transparent)}
+.toggle[aria-pressed="true"] .sw::after{left:14px;background:var(--good)}
+.toggle:disabled{opacity:.5;cursor:not-allowed}
+.note{margin-top:14px;font-size:12px;color:var(--muted)}
+.error{color:var(--bad);min-height:1.4em;margin-top:10px}
+.notice{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Display</h1><p class="muted">Turn single displays on and off. The choice is remembered and set again after a restart.</p></header>
+  <div class="notice" id="notice" hidden></div>
+  <div class="map" id="map" aria-hidden="true"></div>
+  <div class="list" id="list"></div>
+  <p class="error" id="error" role="alert"></p>
+  <p class="note">The last display that is on cannot be turned off. Only an admin of Display can switch.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var q = new URLSearchParams(location.search);
+  if (q.get("embed") === "1") document.documentElement.classList.add("embed");
+  if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
+
+  var list = document.getElementById("list"), map = document.getElementById("map"), error = document.getElementById("error");
+
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  function drawMap(displays) {
+    map.replaceChildren();
+    var placed = displays.filter(function (d) { return d.width && d.height && d.x != null; });
+    if (!placed.length) return;
+    var minX = Math.min.apply(null, placed.map(function (d) { return d.x; }));
+    var minY = Math.min.apply(null, placed.map(function (d) { return d.y; }));
+    var maxX = Math.max.apply(null, placed.map(function (d) { return d.x + d.width; }));
+    var maxY = Math.max.apply(null, placed.map(function (d) { return d.y + d.height; }));
+    var scale = Math.min(map.clientWidth / (maxX - minX), 150 / (maxY - minY));
+    var offset = (map.clientWidth - (maxX - minX) * scale) / 2;
+    placed.forEach(function (d) {
+      var s = el("div", "screen" + (d.on ? " on" : ""), d.name + (d.on ? "" : " · off"));
+      s.style.left = (offset + (d.x - minX) * scale) + "px";
+      s.style.top = ((d.y - minY) * scale) + "px";
+      s.style.width = (d.width * scale - 4) + "px";
+      s.style.height = (d.height * scale - 4) + "px";
+      map.append(s);
+    });
+  }
+
+  function draw(data) {
+    var notice = document.getElementById("notice");
+    notice.hidden = !data.notice;
+    notice.textContent = data.notice || "";
+    list.replaceChildren();
+    data.displays.forEach(function (d) {
+      var row = el("div", "row");
+      var text = el("div", "grow");
+      text.append(el("b", null, d.name));
+      var detail = d.width ? d.width + " × " + d.height : "";
+      if (d.remembered) detail += (detail ? " · " : "") + "remembered";
+      text.append(el("span", "muted mono", detail));
+      var button = el("button", "toggle");
+      button.type = "button";
+      button.setAttribute("aria-pressed", d.on ? "true" : "false");
+      button.disabled = !d.canSwitch;
+      button.append(el("span", "sw"), el("span", null, d.on ? "On" : "Off"));
+      button.addEventListener("click", function () { set(d.id, !d.on, button); });
+      row.append(text, button);
+      list.append(row);
+    });
+    drawMap(data.displays);
+  }
+
+  function load() {
+    return fetch("api/displays", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(draw)
+      .catch(function () { error.textContent = "The hub does not answer."; });
+  }
+
+  function set(id, on, button) {
+    button.disabled = true;
+    error.textContent = "";
+    fetch("api/displays/" + encodeURIComponent(id) + "?on=" + on, { method: "POST" })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (answer) { if (!answer.ok) error.textContent = answer.message || "That did not work."; })
+      .then(function () { setTimeout(load, 600); });
+  }
+
+  load();
+  setInterval(load, 5000);
+  addEventListener("resize", load);
+})();
+</script>
+</body>
+</html>

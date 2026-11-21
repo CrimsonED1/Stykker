@@ -50,6 +50,32 @@ h2{margin:0;font:600 15px var(--font-mono);letter-spacing:.06em}
 .tile-foot .mono{margin-right:auto;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note{margin:16px 0 0;font-size:12px}
 
+/* ── Kacheln der Module im Prozess (docs/plan-hub-module.md, 3.4): Farbe des Moduls, kein Laufzustand ── */
+.mod-tile::before{background:var(--m,var(--acc))}
+.mod-tile.warn::before{background:var(--warn)}
+.mod-tile.bad::before{background:var(--bad)}
+.mod-tile .what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mod-tile .state.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.mod-tile .state.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.mod-tile .state.warn i{background:var(--warn)}
+.mod-tile .state.bad i{background:var(--bad)}
+.headline{font-size:15px;font-weight:600}
+.line{margin-top:-6px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.metric{background:var(--card-2);border:1px solid var(--line);border-radius:var(--radius-md);padding:6px 8px;min-width:0}
+.metric .v{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.metric .k{font-size:11px;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.toggle{display:inline-flex;align-items:center;gap:8px;padding:5px 10px 5px 6px;background:var(--card-2);border:1px solid var(--line);border-radius:999px;cursor:pointer}
+[data-theme="titan"] .toggle{border-radius:2px}
+.toggle .sw{width:28px;height:16px;border-radius:999px;background:var(--track);position:relative;flex:none}
+.toggle .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--muted);transition:left .15s}
+.toggle[aria-pressed="true"] .sw{background:color-mix(in srgb,var(--good) 40%,transparent)}
+.toggle[aria-pressed="true"] .sw::after{left:14px;background:var(--good)}
+.toggle:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
+.action-note:empty{display:none}
+@media (max-width:640px){.toggle{padding:8px 12px 8px 8px}}
+
 /* ── Leiste ein- und ausklappen ──
    Am PC ist sie offen und lässt sich wegklappen. Am Handy und als installierte App ist sie zu: das Modul bekommt
    den ganzen Bildschirm, und das Symbol öffnet die Leiste als Menü über der Seite. */

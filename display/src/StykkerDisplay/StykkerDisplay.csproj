@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- StykkerDisplay.exe: Tray zum Ein- und Ausschalten einzelner Monitore (z. B. eines TVs). Nur WinForms und die
-       Windows-API, keine Pakete. -->
+  <!-- StykkerDisplay.exe: die App allein, mit Tray. Die Logik steht in StykkerDisplay.Core; dieselbe Logik lädt die
+       Zentrale als Modul (StykkerDisplay.Module). -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <OutputType>WinExe</OutputType>
@@ -13,5 +13,9 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StykkerDisplay.Core\StykkerDisplay.Core.csproj" />
+  </ItemGroup>
 
 </Project>

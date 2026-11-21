@@ -1,5 +1,11 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/StykkerDisplay.Core/StykkerDisplay.Core.csproj" />
     <Project Path="src/StykkerDisplay/StykkerDisplay.csproj" />
+    <Project Path="src/StykkerDisplay.Module/StykkerDisplay.Module.csproj" />
+  </Folder>
+  <Folder Name="/shared/">
+    <Project Path="../shared/src/Stykker.Shared/Stykker.Shared.csproj" />
+    <Project Path="../shared/src/Stykker.Pairing/Stykker.Pairing.csproj" />
   </Folder>
 </Solution>

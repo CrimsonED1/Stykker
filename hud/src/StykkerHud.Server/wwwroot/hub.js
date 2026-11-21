@@ -8,6 +8,7 @@
   var overview = document.getElementById("overview");
   var small = matchMedia("(max-width:640px),(display-mode:standalone)");
   var modules = [];
+  var tileOf = {};   // Kacheln der Module im Prozess, nach Id
   var shown = null;   // Adresse, die der Frame gerade zeigt: ein Statusabruf lädt das Modul nicht neu
   var lastAccess = null;   // der letzte Stand von /api/hub/access (für die Wahl der Adresse des QR-Codes)
   var qrKey = "", qrRound = 0, devicesKey = "", waitingKey = "";
@@ -49,10 +50,90 @@
     });
   }
 
+  // Kachel eines Moduls im Prozess (docs/plan-hub-module.md, 3.4): kein Laufzustand, nur ein Hinweis, wenn etwas nicht
+  // stimmt; Überschrift, Zeilen, Werte und Schalter aus /api/hub/modules.
+  function moduleTile(m) {
+    var data = tileOf[m.id] || {};
+    var t = data.tile || { state: "ok", headline: "" };
+    var tile = el("article", { class: "tile mod-tile " + t.state });
+    if (data.color) tile.style.setProperty("--m", "var(" + data.color + ")");
+    var top = el("div", { class: "tile-top" });
+    top.append(el("h2", null, m.name.toUpperCase()));
+    if (data.what) top.append(el("span", { class: "muted what" }, data.what));
+    if (t.state !== "ok") {
+      var state = el("span", { class: "state " + t.state });
+      state.append(el("i"), document.createTextNode(t.state === "bad" ? "Problem" : "Note"));
+      top.append(state);
+    }
+    tile.append(top);
+    if (t.headline) tile.append(el("div", { class: "headline" }, t.headline));
+    (t.lines || []).forEach(function (line) { tile.append(el("div", { class: "muted line" }, line)); });
+    if (t.metrics && t.metrics.length) {
+      var metrics = el("div", { class: "metrics" });
+      t.metrics.forEach(function (x) {
+        var box = el("div", { class: "metric" });
+        box.append(el("div", { class: "v mono" }, x.value), el("div", { class: "k" }, x.label));
+        metrics.append(box);
+      });
+      tile.append(metrics);
+    }
+    if (t.actions && t.actions.length) {
+      var actions = el("div", { class: "actions" });
+      t.actions.forEach(function (a) {
+        var button = el("button", { type: "button", class: a.kind === "toggle" ? "toggle" : "btn" });
+        if (a.kind === "toggle") {
+          button.setAttribute("aria-pressed", a.on ? "true" : "false");
+          button.append(el("span", { class: "sw" }), document.createTextNode(a.label));
+        } else button.textContent = a.label;
+        button.disabled = !a.enabled;
+        button.addEventListener("click", function () { runAction(m.id, a.id, button); });
+        actions.append(button);
+      });
+      tile.append(actions);
+    }
+    var foot = el("div", { class: "tile-foot" });
+    foot.append(el("span", { class: "mono" }, "module"));
+    foot.append(el("button", { type: "button", class: "btn", "data-id": m.id }, "Open"));
+    tile.append(foot);
+    var note = el("div", { class: "muted action-note", "aria-live": "polite" });
+    note.id = "note-" + m.id;
+    tile.append(note);
+    return tile;
+  }
+
+  function runAction(id, action, button) {
+    button.disabled = true;
+    fetch("/api/hub/modules/" + encodeURIComponent(id) + "/actions/" + encodeURIComponent(action), { method: "POST" })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (answer) {
+        if (!answer.ok) {
+          var note = document.getElementById("note-" + id);
+          if (note) note.textContent = answer.message || "That did not work.";
+          button.disabled = false;
+          return;
+        }
+        if (answer.tile && tileOf[id]) tileOf[id].tile = answer.tile;
+        drawTiles();
+        setTimeout(loadTiles, 1500);
+      });
+  }
+
+  function loadTiles() {
+    return fetch("/api/hub/modules", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        tileOf = {};
+        (data.modules || []).forEach(function (x) { tileOf[x.id] = x; });
+        if (!overview.hidden) drawTiles();
+      })
+      .catch(function () { });
+  }
+
   function drawTiles() {
     var tiles = document.getElementById("tiles");
     tiles.replaceChildren();
     modules.forEach(function (m) {
+      if (m.inProcess) { tiles.append(moduleTile(m)); return; }
       var tile = el("article", { class: "tile " + (m.up ? "up" : "down") });
       var top = el("div", { class: "tile-top" });
       top.append(el("h2", null, m.name.toUpperCase()));
@@ -70,8 +151,10 @@
       tile.append(foot);
       tiles.append(tile);
     });
-    var up = modules.filter(function (m) { return m.up; }).length;
-    document.getElementById("summary").textContent = up + " of " + modules.length + " running";
+    var own = modules.filter(function (m) { return !m.inProcess; });
+    var up = own.filter(function (m) { return m.up; }).length;
+    var inside = modules.length - own.length;
+    document.getElementById("summary").textContent = (inside ? inside + " in the hub · " : "") + up + " of " + own.length + " others running";
   }
 
   function show() {
@@ -92,7 +175,7 @@
   function load() {
     return fetch("/api/hub", { cache: "no-store" })
       .then(function (r) { return r.json(); })
-      .then(function (data) { modules = data.modules || []; show(); return loadAccess(); })
+      .then(function (data) { modules = data.modules || []; show(); return Promise.all([loadTiles(), loadAccess()]); })
       .catch(function () { /* die Zentrale antwortet gerade nicht: der letzte Stand bleibt stehen */ });
   }
 
@@ -386,6 +469,7 @@
 
   load();
   setInterval(load, 15000);
+  setInterval(function () { if (!overview.hidden) loadTiles(); }, 5000);
   // Auf der Übersicht am PC kommen Geräte und Wartende schneller: das Handy wartet auf die Freigabe
   setInterval(function () { if (!overview.hidden && !document.getElementById("access").hidden) loadAccess(); }, 3000);
   setInterval(tickWaiting, 1000);

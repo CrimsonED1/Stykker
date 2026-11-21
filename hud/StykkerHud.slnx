@@ -9,4 +9,8 @@
     <Project Path="../shared/src/Stykker.Shared/Stykker.Shared.csproj" />
     <Project Path="../shared/src/Stykker.Pairing/Stykker.Pairing.csproj" />
   </Folder>
+  <Folder Name="/modules/">
+    <Project Path="../display/src/StykkerDisplay.Core/StykkerDisplay.Core.csproj" />
+    <Project Path="../display/src/StykkerDisplay.Module/StykkerDisplay.Module.csproj" />
+  </Folder>
 </Solution>

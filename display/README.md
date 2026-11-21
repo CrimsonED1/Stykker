@@ -21,6 +21,18 @@ sets it again after a restart. Part of the Stykker suite. Windows only; WinForms
 - **Start with Windows:** a menu entry; an entry under `HKCU\…\CurrentVersion\Run`, only for the user.
 - One tray per user. A log is kept in `display.log` next to the settings.
 
+## In the Stykker hub
+
+The hub (StykkerHUD-Server) loads Display as a module, in its own process: the page is at `/display/` of the hub,
+and the hub's overview has a tile with one switch per display. App and module share the settings above.
+
+- If the app runs when the hub starts, the hub asks it to close (after 10 s it ends it) and says so on the tile.
+- If the app is started while the hub has Display, it does not start a second time: it says so and opens the hub.
+- Switching from the hub needs the admin role for Display on that device; this PC is always admin.
+
+Projects: `StykkerDisplay.Core` (the logic), `StykkerDisplay` (the app with the tray), `StykkerDisplay.Module`
+(the module for the hub).
+
 ## Command line
 
 For a desktop shortcut with a key combination:
