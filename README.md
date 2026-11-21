@@ -11,6 +11,7 @@ Each tool builds on its own and has its own README and license.
 | **StykkerCmd** | [`cmd/`](cmd/) | Two-panel, keyboard-first file manager for Windows and Linux | Apache-2.0 |
 | **Stykker Starter** | [`starter/`](starter/) | Runs programs from a source folder as local copies and keeps them up to date | Apache-2.0 |
 | **StykkerMeshShare** | [`meshshare/`](meshshare/) | A shared folder on every PC, synced between the PCs without a central server; the phone opens it in the browser | Apache-2.0 |
+| **Stykker Display** | [`display/`](display/) | Turns single displays (a TV) on and off from the tray and keeps the choice across restarts | Apache-2.0 |
 
 The license of a tool is the `LICENSE` file in its folder.
 
@@ -29,6 +30,7 @@ dotnet build sys/StykkerSys.slnx
 dotnet build llm/StykkerLlm.slnx
 dotnet build starter/StykkerStarter.slnx
 dotnet build meshshare/StykkerMeshShare.slnx
+dotnet build display/StykkerDisplay.slnx
 dotnet build shared/Stykker.Shared.slnx
 ```
 
