@@ -107,7 +107,7 @@ public class N66_SharedPairingTests
         return paths;
     }
 
-    // Die Zentrale (HUD) oder SYS: ein eigener Dienst auf derselbe Datei, so wie ein anderer Prozess ihn hätte
+    // Die Zentrale (Hub) oder SYS: ein eigener Dienst auf derselbe Datei, so wie ein anderer Prozess ihn hätte
     private static PairingService OtherModule(AppPaths paths) => new(new PairingStore(paths.PairingFile()));
 
     [TestMethod]

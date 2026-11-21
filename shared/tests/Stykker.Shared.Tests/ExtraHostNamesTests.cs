@@ -85,7 +85,7 @@ public class ExtraHostNamesTests
     [Fact]
     public void The_options_carry_the_extra_names_and_default_to_none()
     {
-        Assert.Null(new PairingGateOptions("hud", "StykkerHUD").ExtraHostNames);
-        Assert.Equal(Extras, new PairingGateOptions("hud", "StykkerHUD", ExtraHostNames: Extras).ExtraHostNames);
+        Assert.Null(new PairingGateOptions("hud", "StykkerHub").ExtraHostNames);
+        Assert.Equal(Extras, new PairingGateOptions("hud", "StykkerHub", ExtraHostNames: Extras).ExtraHostNames);
     }
 }

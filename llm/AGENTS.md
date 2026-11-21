@@ -52,7 +52,7 @@ dotnet test tests/StykkerLlm.Tests -c Release  # all green (2 tray tests skip wi
   web `/bugreport`, `stykker bugreport <text>`.
 - A running server **locks its build output**. Stop it (tray icon, ⏻ in the web UI, `stykker stop`) before building.
 - Use a separate data folder for experiments: `--data-dir <folder>` (server, UI and CLI all accept it). Pairing follows
-  the folder, so a test never touches the shared file; to share one with HUD or SYS in a test, pass the same
+  the folder, so a test never touches the shared file; to share one with Hub or SYS in a test, pass the same
   `--pairing-file <temp file>` to each of them.
 - Release zip: `powershell -ExecutionPolicy Bypass -File build/make-release.ps1 -Version x.y.z` (publishes nothing).
 
@@ -96,7 +96,7 @@ Architecture notes: `docs/architecture.md`. UI rules: `docs/ui.md`. Model hosts:
 - 17401 web/API, 17500 proxy, 17501 UDP server discovery (used by StykkerHost's pairing page). Until a later version the default port also answers on 8078, for model hosts only (CHANGELOG).
 - `--hub-port` (default 17400; `0` = off) opens no port. It names the hub port that may show this page in a frame
   (`frame-ancestors`, same host name).
-- Pairing (devices, access code, roles, hosts) is one file for HUD, SYS and LLM, DPAPI on Windows: `pairing.dat`. With the
+- Pairing (devices, access code, roles, hosts) is one file for Hub, SYS and LLM, DPAPI on Windows: `pairing.dat`. With the
   default data folder it is `%APPDATA%\Stykker\pairing.dat`; with another `--data-dir` it is `pairing.dat` inside that
   folder. `--pairing-file <file>` picks any file. A `--data-dir` that is the default folder counts as the default.
 - `--hub-config <file>` names the `stykker.json` whose `"hostNames"` count for the host name check. Without it the hub's

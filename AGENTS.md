@@ -19,14 +19,14 @@ Inside the repository:
 | what the tools are and how to build them | [`README.md`](README.md) |
 | where the suite is heading (StykkerNode, the hub, shared pairing) and what is built | [`docs/plan-stykkernode.md`](docs/plan-stykkernode.md) |
 | what comes next, in order, and which decisions are open | [`docs/naechste-schritte.md`](docs/naechste-schritte.md) |
-| how one tool works and its own rules | that tool's folder: `llm/AGENTS.md`, `cmd/PLAN.md`, the `README.md` of `hud/`, `sys/`, `starter/`, `meshshare/`, `shared/` |
+| how one tool works and its own rules | that tool's folder: `llm/AGENTS.md`, `cmd/PLAN.md`, the `README.md` of `hub/`, `sys/`, `starter/`, `meshshare/`, `shared/` |
 | what the hub should look like | [`docs/design/mockup-zentrale.html`](docs/design/mockup-zentrale.html) |
 
 ## Branches
 
 - **Work on `main` is fine.** There is no `dev` branch to go through. Use a short-lived branch when a change is
   large or risky, and merge it back.
-- Releases are tags per tool (`llm-v…`, `hud-v…`, `sys-v…`, `cmd-v…`). Create tags and releases only when the owner
+- Releases are tags per tool (`llm-v…`, `hub-v…` (until November 2026 `hud-v…`), `sys-v…`, `cmd-v…`). Create tags and releases only when the owner
   asks for them.
 
 ## Rules for the whole repository

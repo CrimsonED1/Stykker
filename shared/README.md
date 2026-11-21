@@ -8,35 +8,35 @@ The rule for what belongs here: code that two tools use, or that would otherwise
 
 | Folder | Contents | Used by |
 |---|---|---|
-| `Gpu/` | `GpuRows.cs`: the rows of a GPU reading, per-process values and engine percentages. | StykkerHUD, StykkerSYS |
-| `Windows/Pdh.cs` | A thin wrapper over `pdh.dll`: open, collect and read counters, and split instance names into PID and engine. | StykkerHUD, StykkerSYS |
-| `Windows/GpuCounters.cs` | `GpuUtilQuery` (utilisation per engine and per process), `GpuProcessMemoryQuery` (graphics memory per process) and `GpuPidMemoryQuery` (dedicated and shared graphics memory of one PID). | StykkerHUD, StykkerSYS, StykkerLLM |
+| `Gpu/` | `GpuRows.cs`: the rows of a GPU reading, per-process values and engine percentages. | StykkerHub, StykkerSYS |
+| `Windows/Pdh.cs` | A thin wrapper over `pdh.dll`: open, collect and read counters, and split instance names into PID and engine. | StykkerHub, StykkerSYS |
+| `Windows/GpuCounters.cs` | `GpuUtilQuery` (utilisation per engine and per process), `GpuProcessMemoryQuery` (graphics memory per process) and `GpuPidMemoryQuery` (dedicated and shared graphics memory of one PID). | StykkerHub, StykkerSYS, StykkerLLM |
 | `Windows/SystemCounters.cs` | `SystemCounters`: whole-machine processor load (and per core), RAM and commit, and the largest programs by working set. `SystemLoad` is the record. Read only. | StykkerLLM |
 | `Windows/ProcessNames.cs` | PID to program name, with a cache that forgets after five minutes (PIDs are reused). | StykkerLLM |
 | `Hardware/SystemMath.cs` | The arithmetic of processor load, per-core load and the top list of programs, without Windows. | StykkerLLM |
 | `Disk/` | `DiskRows.cs`: the records of the drives (physical disks with type NVMe, SSD, HDD, USB or unknown; volumes; programs with disk traffic; a sample). `DiskMath.cs`: the conversion and the mapping of the raw counter values, without Windows. | StykkerLLM, StykkerSYS |
 | `Windows/DiskCounters.cs` | Drives and disk traffic from Windows: volumes (`DriveInfo`), counters (PDH `PhysicalDisk`, `LogicalDisk`, `Process`), type and model per disk and the volume-to-disk mapping (`DeviceIoControl`). Read only, no administrator rights; a missing value stays `null`. | StykkerLLM, StykkerSYS |
-| `Net/` | `NetRates.cs`: `NetSample` (received, sent, link speed in bytes per second) and `NetRateMeter` (rate from two counter readings, starts over when a counter goes back). `NetCounters.cs`: the byte counters of all connected adapters without loopback and tunnels, IPv4 and IPv6, with .NET only. | StykkerHUD, StykkerLLM |
-| `Windows/TrayIcon.cs` | Tray icon with a context menu, on a message-only window in its own thread. | StykkerHUD, StykkerSYS |
-| `Web/DesignSystemHost.cs` | Serves the design system under `/ds` from a folder: `--design-system`, the environment variable, or the default `shared/design-system`. | StykkerHUD, StykkerSYS |
+| `Net/` | `NetRates.cs`: `NetSample` (received, sent, link speed in bytes per second) and `NetRateMeter` (rate from two counter readings, starts over when a counter goes back). `NetCounters.cs`: the byte counters of all connected adapters without loopback and tunnels, IPv4 and IPv6, with .NET only. | StykkerHub, StykkerLLM |
+| `Windows/TrayIcon.cs` | Tray icon with a context menu, on a message-only window in its own thread. | StykkerHub, StykkerSYS |
+| `Web/DesignSystemHost.cs` | Serves the design system under `/ds` from a folder: `--design-system`, the environment variable, or the default `shared/design-system`. | StykkerHub, StykkerSYS |
 | `Web/LocalRequests.cs` | Guard for local actions: same-origin check (403), failed action (409), done (200). | StykkerSYS |
-| `Web/ToolHost.cs` | One server per port (a named mutex `Local\<tool>-server-<port>`) and opening the browser. | StykkerHUD, StykkerSYS |
-| `Web/OneDecimalJson.cs` | JSON converter that rounds every number to one decimal place. | StykkerHUD, StykkerSYS |
-| `Sampling/ViewerLoop.cs` | Measures only while someone looks: the first read starts a one-second loop, and 15 seconds without a read stop it. | StykkerHUD, StykkerSYS |
+| `Web/ToolHost.cs` | One server per port (a named mutex `Local\<tool>-server-<port>`) and opening the browser. | StykkerHub, StykkerSYS |
+| `Web/OneDecimalJson.cs` | JSON converter that rounds every number to one decimal place. | StykkerHub, StykkerSYS |
+| `Sampling/ViewerLoop.cs` | Measures only while someone looks: the first read starts a one-second loop, and 15 seconds without a read stop it. | StykkerHub, StykkerSYS |
 | `ActionResult.cs` | `ActionResult(bool Ok, string Message)`: the answer of an action. | StykkerSYS |
-| `Config/HubModules.cs` | The hub's modules from `stykker.json`: own modules by port, outside services by `url`, and forwarded services with `port`, `target` and an optional `token` (plain text). A `start` is still read but no longer run. Without the file, the defaults. | StykkerHUD |
-| `Config/ServiceTargetRule.cs` | Where a forwarded service may point: `127.0.0.1`, `localhost`, an IPv4 address of this PC, or a name from `hostNames`; `http` or `https`, with a port. The rule is a function without network access; the addresses are read by `ReadThisPcAddresses`. | StykkerHUD |
-| `Config/HubConfigFile.cs` | `stykker.json` as it stands now: read again when its time or length changes, so a new address or token works without a restart. A file that cannot be read keeps the last good state. | StykkerHUD |
-| `Config/HubConfigWriter.cs` | Adds, replaces and removes forwarded services in `stykker.json`, keeping every other entry and field; written atomically; a file that is not JSON is not touched. Comments in the file are lost. The list shows the token only as "set". | StykkerHUD |
-| `Web/LocalControlExchange.cs` | Qwen's Local Control: parses the URL (address with port, secret in the fragment) and trades the secret for a device token with one request (`POST …/workspace/local-control/devices`, User-Agent "Stykker hub"). | StykkerHUD |
-| `Web/ServiceProxyRules.cs` | The rules for a forwarded service, without HTTP: who may open it (host name, origin, this PC, network switch, device, role `admin` for that module), the status and text of a refusal, the cookie filter, the origin rewrite, and `frame-ancestors`. | StykkerHUD |
-| `Web/PairingGate.cs` | The access check of a module: this PC gets in without a sign-in, the network only with the switch on and a paired device. The sign-in page `/pair` with the code, and the other way round (`/pair/request`, `/pair/poll`, never a token in the body). | StykkerHUD, StykkerSYS |
+| `Config/HubModules.cs` | The hub's modules from `stykker.json`: own modules by port, outside services by `url`, and forwarded services with `port`, `target` and an optional `token` (plain text). A `start` is still read but no longer run. Without the file, the defaults. | StykkerHub |
+| `Config/ServiceTargetRule.cs` | Where a forwarded service may point: `127.0.0.1`, `localhost`, an IPv4 address of this PC, or a name from `hostNames`; `http` or `https`, with a port. The rule is a function without network access; the addresses are read by `ReadThisPcAddresses`. | StykkerHub |
+| `Config/HubConfigFile.cs` | `stykker.json` as it stands now: read again when its time or length changes, so a new address or token works without a restart. A file that cannot be read keeps the last good state. | StykkerHub |
+| `Config/HubConfigWriter.cs` | Adds, replaces and removes forwarded services in `stykker.json`, keeping every other entry and field; written atomically; a file that is not JSON is not touched. Comments in the file are lost. The list shows the token only as "set". | StykkerHub |
+| `Web/LocalControlExchange.cs` | Qwen's Local Control: parses the URL (address with port, secret in the fragment) and trades the secret for a device token with one request (`POST …/workspace/local-control/devices`, User-Agent "Stykker hub"). | StykkerHub |
+| `Web/ServiceProxyRules.cs` | The rules for a forwarded service, without HTTP: who may open it (host name, origin, this PC, network switch, device, role `admin` for that module), the status and text of a refusal, the cookie filter, the origin rewrite, and `frame-ancestors`. | StykkerHub |
+| `Web/PairingGate.cs` | The access check of a module: this PC gets in without a sign-in, the network only with the switch on and a paired device. The sign-in page `/pair` with the code, and the other way round (`/pair/request`, `/pair/poll`, never a token in the body). | StykkerHub, StykkerSYS |
 
 ## Stykker.Pairing
 
 A second library in `src/Stykker.Pairing`: pairing for all tools. One file, `%APPDATA%\Stykker\pairing.dat`, holds the access code, the paired devices with a role per tool, and the model hosts. A tool that starts later reads the same file and knows the devices that paired elsewhere; there they are viewers until someone gives them more.
 
-HUD, SYS and StykkerLLM use it. StykkerLLM moved over last (`docs/plan-llm-modul.md`, step L2).
+Hub, SYS and StykkerLLM use it. StykkerLLM moved over last (`docs/plan-llm-modul.md`, step L2).
 
 | File | Contents |
 |---|---|

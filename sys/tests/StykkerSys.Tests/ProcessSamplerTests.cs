@@ -81,6 +81,6 @@ public class ProcessSamplerTests
         var note = ProcessSampler.UnreadableNote(215, 346);
         Assert.NotNull(note);
         Assert.Contains("215 of 346", note);
-        Assert.Contains("StykkerHUD", note);
+        Assert.Contains("StykkerHub", note);
     }
 }

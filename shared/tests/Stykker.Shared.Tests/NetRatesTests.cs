@@ -2,7 +2,7 @@ using Stykker.Shared.Net;
 
 namespace Stykker.Shared.Tests;
 
-// Der Netzwerk-Durchsatz aus zwei Zählerständen (NetRateMeter, für HUD und LLM). Keine echten Adapter: nur Zahlen.
+// Der Netzwerk-Durchsatz aus zwei Zählerständen (NetRateMeter, für Hub und LLM). Keine echten Adapter: nur Zahlen.
 public class NetRatesTests
 {
     private static readonly DateTime T0 = new(2026, 11, 18, 12, 0, 0);

@@ -96,7 +96,7 @@ public sealed class AppPaths
     }
 
     // Die pairing.dat für diesen Datenordner. Ein Pfad aus --pairing-file hat Vorrang. Für die Vorgabe ist es die
-    // gemeinsame Ablage %APPDATA%\Stykker (HUD, SYS und LLM teilen sie), sonst eine pairing.dat im Datenordner.
+    // gemeinsame Ablage %APPDATA%\Stykker (Hub, SYS und LLM teilen sie), sonst eine pairing.dat im Datenordner.
     public string PairingFile(string? explicitFile = null) =>
         !string.IsNullOrWhiteSpace(explicitFile) ? Path.GetFullPath(explicitFile)
         : IsDefault ? Stykker.Pairing.PairingStore.DefaultFile()

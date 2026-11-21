@@ -1,4 +1,4 @@
-# Plan: Alle Stykker-Werkzeuge als Module im HUD
+# Plan: Alle Stykker-Werkzeuge als Module im Hub
 
 Stand 2026-11-21 · Entwurf, nichts gebaut · gehört zu [plan-stykkernode.md](plan-stykkernode.md) (Kopplung, Zentrale,
 Knoten) · Mockup: [design/mockup-hub-module.html](design/mockup-hub-module.html)
@@ -7,18 +7,18 @@ Knoten) · Mockup: [design/mockup-hub-module.html](design/mockup-hub-module.html
 
 Aus deinen Nachrichten vom 2026-11-21, in Prüfbares übersetzt:
 
-1. Das HUD bindet **alle Stykker-Werkzeuge per Code** ein.
-2. Sie laufen **im HUD-Prozess, immer und automatisch**, ohne eigene Exes. Ein Zustand „läuft / läuft nicht“ ist
+1. Der Hub bindet **alle Stykker-Werkzeuge per Code** ein.
+2. Sie laufen **im Hub-Prozess, immer und automatisch**, ohne eigene Exes. Ein Zustand „läuft / läuft nicht“ ist
    überflüssig.
 3. Jedes Werkzeug behält **seine Einstellungen**, erreichbar in der Zentrale.
 4. **Weitere Server-Tools** lassen sich **optional** einbinden (eigene wie StykkerHome, fremde wie Qwen Code).
 5. Eine Oberfläche im Browser, am PC wie am Handy.
-6. Der Monitor ist das HUD selbst und hat keine eigene Kachel; SYS zeigt Gesamtwerte und Prozesse.
+6. Der Monitor ist der Hub selbst und hat keine eigene Kachel; SYS zeigt Gesamtwerte und Prozesse.
 7. Der **Starter ist kein Modul**, sondern kommt als **Dienst** in die Zentrale (3.5).
 
 **Das ist ein Kurswechsel** gegenüber Entscheidung A im Knoten-Plan (dort: eigene Prozesse mit Weiterleitung). Jetzt
 gilt die Alternative aus Abschnitt 4.4 dort: **alle Module in einem Prozess.** Der Knoten (StykkerNode) als eigenes
-Programm entfällt; das HUD ist Knoten und Zentrale zugleich.
+Programm entfällt; der Hub ist Knoten und Zentrale zugleich.
 
 ## 2. Ist-Stand
 
@@ -26,7 +26,7 @@ Aus dem Code geprüft am 2026-11-21.
 
 | Werkzeug | Aufbau heute | Eigener Port | Was für den Umbau zählt |
 |---|---|---|---|
-| HUD (Monitor, Zentrale) | `Core`, `Platform.Windows`, `Server` (ASP.NET), `UI` (Photino) | 17400 | wird der Host |
+| Hub (Monitor, Zentrale) | `Core`, `Platform.Windows`, `Server` (ASP.NET), `UI` (Photino) | 17400 | wird der Host |
 | StykkerSYS | `Core`, `Platform.Windows`, `Server` (ASP.NET), `UI` | 17402 | Web-Teil aus `Server` herauslösen |
 | StykkerMeshShare | `Core`, `Server` (ASP.NET), `UI` | 17404 (Web **und** Abgleich zwischen PCs, UDP-Suche) | der Abgleich braucht den Port weiter |
 | StykkerLLM | `Core`, `Platform.Windows`, `Server`, `UI`, `Cli`, `Host` | 17401, Proxy 17500, UDP 17501 | groß (rund 300 Dateien), BUSL-1.1, hängt nicht an `Stykker.Shared` |
@@ -41,9 +41,9 @@ ASP.NET mit .NET 10. Die Kopplung (`Stykker.Pairing`) ist schon gemeinsam.
 
 ### 3.1 Ein Prozess, viele Module
 
-- `StykkerHUD-Server.exe` ist der **einzige Prozess**. Er lädt beim Start alle Module, die er kennt, und lässt sie
+- `StykkerHub-Server.exe` ist der **einzige Prozess**. Er lädt beim Start alle Module, die er kennt, und lässt sie
   laufen, bis er endet. Kein Modul hat eine eigene Exe, kein Modul wird einzeln gestartet.
-- Das HUD-Fenster (Photino) und der Autostart starten diesen einen Prozess.
+- Der Hub-Fenster (Photino) und der Autostart starten diesen einen Prozess.
 - Ein Modul lässt sich in den Einstellungen **abschalten**; dann lädt der Host es beim nächsten Start nicht. Das ist
   der einzige Schalter, kein Laufzustand.
 
@@ -67,7 +67,7 @@ public interface IStykkerModule
 - Je Werkzeug ein neues Projekt **`<Tool>.Module`** (Razor-Klassenbibliothek), z. B. `sys/src/StykkerSys.Module`.
   Hinein wandert, was heute in `<Tool>.Server` steht: Endpunkte, Seiten, `wwwroot` (als statische Web-Assets unter
   `/_content/<Tool>.Module/`).
-- Die Liste der Module steht **im Code des Hosts** (`hud/src/StykkerHud.Server/Modules.cs`): eine Zeile je Modul.
+- Die Liste der Module steht **im Code des Hosts** (`hub/src/StykkerHub.Server/Modules.cs`): eine Zeile je Modul.
   Ein neues Werkzeug ist dann ein Projekt mit `IStykkerModule` und eine Zeile dort.
 - Jedes Modul bekommt **seinen Pfad**: `/sys/`, `/llm/`, `/mesh/`, `/display/`, `/starter/`. Seiten, API und
   WebSockets liegen darunter. Die Zentrale zeigt das Modul im Frame unter derselben Adresse wie die Zentrale.
@@ -105,10 +105,10 @@ public interface IStykkerModule
 | Display | `/display` | – | welche Monitore an | ein Schalter je Monitor |
 | CMD | `/cmd` | – | später | später |
 
-- **Display:** Die Monitore schalten geht nur in der Windows-Sitzung des Benutzers. Das HUD läuft dort (Fenster oder
-  Autostart), also passt es. Die App Display behält ihr Tray; im HUD-Tray kommt ein Untermenü „Displays“ dazu.
+- **Display:** Die Monitore schalten geht nur in der Windows-Sitzung des Benutzers. Der Hub läuft dort (Fenster oder
+  Autostart), also passt es. Die App Display behält ihr Tray; im Hub-Tray kommt ein Untermenü „Displays“ dazu.
 - **Starter: kein Modul, sondern ein Dienst** (entschieden 2026-11-21). Er bleibt ein eigenes Programm, das fremde
-  Programme startet (StykkerHome, MediaMTX) und das HUD selbst. In der Zentrale erscheint er unter „Services“ wie
+  Programme startet (StykkerHome, MediaMTX) und der Hub selbst. In der Zentrale erscheint er unter „Services“ wie
   StykkerHome (3.6). Dafür liefert er seine vorhandene Seite zusätzlich über einen kleinen Server nur auf
   `127.0.0.1:17405` aus, mit der gemeinsamen Prüfung (`PairingGate`), und spricht den HTTP-Vertrag (`/api/module`):
   Kachel „5 of 6 programs running“, Aktionen „Start all“ und „Update“. Der Eintrag ist in der Zentrale schon
@@ -134,21 +134,21 @@ HTTP-Vertrag (`/api/module` mit `contract: 1`), bekommt er Kachel und Aktionen w
 
 - **Ein Absturz trifft alle.** Ausgleich: Jedes Modul läuft hinter einer Fehlergrenze (Ausnahmen beim Laden, in
   Hintergrunddiensten und in `Tile()` werden gefangen und als Kachel `bad` gezeigt). Ein echter Prozessabsturz
-  (Stack Overflow, native Fehler) bleibt ein Risiko; der Autostart startet das HUD neu.
-- **Ein Modul neu laden geht nur mit dem ganzen HUD.** Einstellungen, die ohne Neustart wirken sollen, muss das Modul
+  (Stack Overflow, native Fehler) bleibt ein Risiko; der Autostart startet der Hub neu.
+- **Ein Modul neu laden geht nur mit dem ganzen Hub.** Einstellungen, die ohne Neustart wirken sollen, muss das Modul
   selbst neu lesen.
-- **Ein Update betrifft alles:** neue Version = HUD neu starten.
-- **Lizenzen:** LLM ist BUSL-1.1, HUD Apache-2.0. Eine Auslieferung, die beides enthält, ist für dich kein Problem;
+- **Ein Update betrifft alles:** neue Version = Hub neu starten.
+- **Lizenzen:** LLM ist BUSL-1.1, Hub Apache-2.0. Eine Auslieferung, die beides enthält, ist für dich kein Problem;
   für eine öffentliche Ausgabe muss `THIRD-PARTY`/README sagen, welcher Teil welche Lizenz hat.
 
 ## 4. Schritte
 
 | # | Inhalt | Fertig, wenn |
 |---|---|---|
-| **M1** | `IStykkerModule`, `ModuleContext`, Host-Liste, gemeinsame Prüfung je Pfad im HUD. Display als erstes Modul (klein, keine Abhängigkeiten). | TV aus der Zentrale schaltbar; Display-Einstellungen im Frame; Viewer 403. |
+| **M1** | `IStykkerModule`, `ModuleContext`, Host-Liste, gemeinsame Prüfung je Pfad im Hub. Display als erstes Modul (klein, keine Abhängigkeiten). | TV aus der Zentrale schaltbar; Display-Einstellungen im Frame; Viewer 403. |
 | **M2** | SYS als Modul (`StykkerSys.Module`). | SYS unter `/sys` mit allen Funktionen; Tests von SYS grün; Rolle je Modul geprüft. |
 | **M3** | Neue Zentrale: Kacheln ohne Laufzustand, Settings, Aktionen, Modul an/aus. | Browserprüfung 375 und 1440 px; ein Modul, das beim Laden scheitert, zeigt `bad`, die anderen laufen. |
-| **M4** | MeshShare als Modul, Abgleich auf 17404 im HUD-Prozess. | Abgleich mit einem zweiten PC läuft wie vorher. |
+| **M4** | MeshShare als Modul, Abgleich auf 17404 im Hub-Prozess. | Abgleich mit einem zweiten PC läuft wie vorher. |
 | **M5** | LLM als Modul, Proxy und Hosts auf ihren Ports. Eigene Planung vorher (Umfang). | Alle LLM-Tests grün; Claude Code über 17500; ein StykkerHost verbindet sich. |
 | **M6** | Dienste `link` und `frame`, Dialog „Add a service“, StykkerHome als erster `frame`. | StykkerHome im Frame; Qwen (`forward`) unverändert. |
 | **M7** | Starter als Dienst: Server auf `127.0.0.1:17405`, `/api/module`, vorgegebener Eintrag in der Zentrale. | Starter-Seite im Frame; „Start all“ aus der Kachel als Admin, Viewer 403; ohne laufenden Starter „No answer“. |
@@ -160,56 +160,56 @@ M1 bringt sofort den TV-Schalter in die Zentrale und prüft den Modul-Weg an ein
 | # | Frage | Empfehlung | Warum |
 |---|---|---|---|
 | **A** | Die eigenständigen Exes (`StykkerSYS-Server.exe`, `StykkerUI.exe`, Display-Tray …): weg oder als dünne Hülle um dasselbe Modul behalten? | **Behalten als Hülle**, aber nicht mehr ausliefern, solange niemand sie braucht | AGENTS-Regel „jede App läuft allein“; die Hülle kostet fast nichts, weil sie nur das Modul lädt. |
-| **B** | LLM auch ins HUD, oder bleibt LLM wegen Proxy und Größe ein eigener Prozess, der nur als Dienst eingebunden ist? | **Auch ins HUD, aber als letztes Modul (M5)** | Dein Wunsch „alle“. Erst lernen wir mit den kleinen Modulen. |
+| **B** | LLM auch in den Hub, oder bleibt LLM wegen Proxy und Größe ein eigener Prozess, der nur als Dienst eingebunden ist? | **Auch in den Hub, aber als letztes Modul (M5)** | Dein Wunsch „alle“. Erst lernen wir mit den kleinen Modulen. |
 | **C** | Wo steht die Liste der Module? | Im Code des Hosts, an/aus in `stykker.json` | „Per Code“; abschalten ohne Neubau. |
-| **D** | Trays | Entschieden: jede App behält ihr Tray; das HUD hat eins für sich (unten) | – |
+| **D** | Trays | Entschieden: jede App behält ihr Tray; der Hub hat eins für sich (unten) | – |
 
 Von dir entschieden am 2026-11-21:
 
-- **B: ja.** LLM kommt ins HUD, als letztes Modul (M5).
+- **B: ja.** LLM kommt in den Hub, als letztes Modul (M5).
 - **C: ja.** Die Liste der Module steht im Code des Hosts; an/aus in `stykker.json`.
 - **A und D (präzisiert):** Alle Werkzeuge und der Starter **bleiben als eigene Programme bestehen, mit ihren
-  Trays**, unverändert nutzbar. Das HUD verbindet sie nur: `StykkerHUD-Server.exe` lädt die Module direkt per Code,
-  ohne die anderen Exes zu starten. Das HUD besteht aus zwei Exes: `StykkerHUD.exe` (Fenster, einziges Tray des HUD)
-  und `StykkerHUD-Server.exe`. Das Fenster beendet den Server, wenn es endet.
-- **Doppelt laufen:** Läuft eine App schon allein, wenn das HUD ihr Modul lädt, **beendet das HUD die App** (erst
+  Trays**, unverändert nutzbar. Der Hub verbindet sie nur: `StykkerHub-Server.exe` lädt die Module direkt per Code,
+  ohne die anderen Exes zu starten. Der Hub besteht aus zwei Exes: `StykkerHub.exe` (Fenster, einziges Tray des Hub)
+  und `StykkerHub-Server.exe`. Das Fenster beendet den Server, wenn es endet.
+- **Doppelt laufen:** Läuft eine App schon allein, wenn der Hub ihr Modul lädt, **beendet der Hub die App** (erst
   höflich schließen, nach 10 s beenden; nur Prozesse mit dem Programmnamen aus dem Katalog) und zeigt eine Meldung
   („StykkerLLM was running on its own and was closed; it runs in the hub now“). Danach lädt es das Modul.
-- **Beenden:** Endet das HUD, endet alles, was kein Dienst ist (alle Module). Je Dienst gibt es die Einstellung
+- **Beenden:** Endet der Hub, endet alles, was kein Dienst ist (alle Module). Je Dienst gibt es die Einstellung
   **„Stop when the hub closes“** (Vorgabe aus). Sie wirkt nur auf Dienste auf diesem PC, deren Programm bekannt ist:
   beim Starter über sein Programm, bei anderen über ein Feld `program` im Eintrag. Beendet wird höflich, nach 10 s
   hart, nur Prozesse genau dieses Programms.
-- **Einstellungen:** App allein und Modul im HUD nutzen **dieselben Einstellungen und denselben Datenordner**
+- **Einstellungen:** App allein und Modul im Hub nutzen **dieselben Einstellungen und denselben Datenordner**
   (Pflicht). Da nie beide gleichzeitig laufen, gibt es keinen Konflikt.
 
 ### Nach der Prüfung (2026-11-21)
 
 Eine Prüfung des Plans am Code fand Lücken. Ergänzt:
 
-- **LLM behält 17401** (und den Übergang 8078) als zusätzlichen Port im HUD: StykkerHost-Agenten verbinden sich auf
+- **LLM behält 17401** (und den Übergang 8078) als zusätzlichen Port im Hub: StykkerHost-Agenten verbinden sich auf
   `ws://<PC>:17401/hosts/connect`, QR-Codes und Adressen nennen 17401 (`llm/src/StykkerLlm.Core/Host/HostLink.cs`,
   `NetInfo.cs`). Unter 17401 antwortet dasselbe Modul wie unter `/llm/`.
 - **MeshShare behält 17404** für Web und Abgleich (ältere PCs), 17444 ist der HTTPS-Port über `tailscale serve`.
 - **Pfade:** Jedes Modul läuft unter seinem Präfix (`PathBase`), seine Seiten rufen ihre API **relativ** auf. Heute
-  sind sie absolut (`/api/snapshot` gibt es in SYS und HUD). Jedes Modul braucht dafür eine Browserprüfung.
-- **Netz je Modul:** `--port`, „nur lokal“, `--hub-port` gelten im HUD einmal für 17400; die Zusatzports eines Moduls
+  sind sie absolut (`/api/snapshot` gibt es in SYS und Hub). Jedes Modul braucht dafür eine Browserprüfung.
+- **Netz je Modul:** `--port`, „nur lokal“, `--hub-port` gelten im Hub einmal für 17400; die Zusatzports eines Moduls
   folgen demselben Netzschalter.
 - **Datenordner:** Was heute relativ zur Exe aufgelöst wird, bekommt einen festen Ordner über `ModuleContext`. Je
   Modul prüfen, bevor es umzieht.
 - **Display:** Die Logik wird erst aus dem einen Projekt gelöst (`StykkerDisplay.Core`). Schalten geht nur in der
-  Sitzung des Benutzers; das HUD läuft nie als Windows-Dienst, solange Display ein Modul ist.
+  Sitzung des Benutzers; der Hub läuft nie als Windows-Dienst, solange Display ein Modul ist.
 
 Von dir entschieden:
 
-1. **App startet, während das HUD ihr Modul hat:** Das Modul im HUD hält denselben Single-Instance-Mutex wie die App.
+1. **App startet, während der Hub ihr Modul hat:** Das Modul im Hub hält denselben Single-Instance-Mutex wie die App.
    Die App erkennt ihn, startet nicht, öffnet die Zentrale auf ihrer Seite und zeigt einen Hinweis.
-2. **HUD beendet eine laufende App:** über das vorhandene Single-Instance-Signal (höflich), nach 10 s hart; Server- und
+2. **Hub beendet eine laufende App:** über das vorhandene Single-Instance-Signal (höflich), nach 10 s hart; Server- und
    Fenster-Exe der App.
 3. **LLM nutzt die gemeinsamen Bausteine** (`Stykker.Shared`: Prüfung, Host-Regel, Frame-Regel) statt eigener, im
    Schritt M5.
 4. **Lizenz: alles BUSL-1.1.** Alle Werkzeuge und `shared/` wechseln auf BUSL-1.1, wie StykkerLLM. Eigener Schritt
    vor M5 (L0, unten); die Bedingungen (Change Date, Additional Use Grant) übernimmt er von StykkerLLM.
-5. **Starter und HUD:** Der Starter startet das HUD und startet es nach einem Absturz neu. Ohne HUD läuft er allein
+5. **Starter und Hub:** Der Starter startet der Hub und startet es nach einem Absturz neu. Ohne Hub läuft er allein
    weiter, mit seinem Server auf 17405. „Stop when the hub closes“ gibt es beim Starter nicht.
 
 Neuer Schritt: **L0** – Lizenzwechsel aller Werkzeuge und `shared/` auf BUSL-1.1 (LICENSE-Dateien, README-Tabelle,
@@ -227,13 +227,13 @@ Kopf der Projekte). Vor M5.
 | `display/src/StykkerDisplay.Core` | Die Logik aus der App; dazu `Instance` (Mutex, Beenden-Signal, Marke „in der Zentrale“) und `Watcher` (gemerkten Zustand ohne Fenster halten, alle 3 s). |
 | `display/src/StykkerDisplay.Module` | Seite `/display/` (relative Adressen), Kachel mit einem Schalter je Monitor, API zum Schalten (Admin). |
 | `display/src/StykkerDisplay` | Die App: hört auf das Beenden-Signal; startet nicht, wenn die Zentrale Display hat, und öffnet die Zentrale. |
-| `hud/src/StykkerHud.Server` | Liste der Module (eine Zeile), Start und Ende mit der Zentrale, Module in `/api/hub` und in der Geräteliste, `--no-modules`. `hub.js`/`hub.css`: Kacheln der Module. |
+| `hub/src/StykkerHub.Server` | Liste der Module (eine Zeile), Start und Ende mit der Zentrale, Module in `/api/hub` und in der Geräteliste, `--no-modules`. `hub.js`/`hub.css`: Kacheln der Module. |
 
 Geprüft (2026-11-21):
 
-- **Build:** Shared, Display und HUD (Release) ohne Warnungen.
+- **Build:** Shared, Display und Hub (Release) ohne Warnungen.
 - **Tests:** `Stykker.Shared.Tests` 355 von 355 (neu: `StykkerModulesTests`, Pfad → Modul, Kachel zu spät und mit Fehler, Modul scheitert beim Laden, ungültige Ids).
-- **Probelauf** (HUD auf 18093, Kopplung und `stykker.json` im Temp-Ordner, Browser auf 127.0.0.1): Kachel zeigt die
+- **Probelauf** (Hub auf 18093, Kopplung und `stykker.json` im Temp-Ordner, Browser auf 127.0.0.1): Kachel zeigt die
   Monitore; TV über die Kachel an („All displays on“) und wieder aus („SAMSUNG off“); Seite `/display/` im Frame mit
   Anordnung und Schaltern; `/display` leitet auf `/display/`; unbekannter Monitor 404; unbekannte Aktion 409. Die App
   lief vorher und hat sich auf das Signal hin beendet, die Kachel nennt es; Mutex und Marke sind gesetzt und nach dem
@@ -247,7 +247,7 @@ Nicht geprüft:
   nur, dass Mutex und Marke da sind.
 - **Harter Abbruch nach 10 s:** nicht ausgelöst (die App beendete sich sofort).
 - **Die Monitor-Kachel** steht noch (die neue Übersicht ohne Laufzustand ist M3); **Settings** je Modul und das
-  Untermenü „Displays“ im HUD-Tray fehlen noch.
+  Untermenü „Displays“ im Hub-Tray fehlen noch.
 
 ### M2: SYS als Modul, M3: Übersicht (2026-11-21)
 
@@ -257,12 +257,12 @@ Nicht geprüft:
 | `sys/src/StykkerSys.Server` | Dünne Hülle: `SysWeb.AddServices` und `SysWeb.Map` unter `/`. Startet nicht, wenn die Zentrale SYS hat (Marke), und öffnet die Zentrale. |
 | `sys/src/StykkerSys.UI` | Hat die Zentrale SYS, startet das Fenster keinen Server und zeigt die Zentrale auf SYS. |
 | `shared/…/Modules/StandaloneApps.cs` | Eigenständige App ablösen (Fenster schließen, nach 10 s beenden; nur genau die Programmnamen) und die Marke `Local\Stykker.InHub.<id>`. |
-| `hud/…/Program.cs` | SYS-Modul in der Liste; statische Dateien mit `Cache-Control: no-cache` (sonst blieb `hub.js` nach einem Update alt). |
-| `hud/…/hub.js`, `hub.css` | Gruppen „Stykker tools“ und „Services“; keine Monitor-Kachel und kein Monitor in der Leiste (über „Monitor“ in der SYS-Kachel); Balken unter den Werten; „New tab“. |
+| `hub/…/Program.cs` | SYS-Modul in der Liste; statische Dateien mit `Cache-Control: no-cache` (sonst blieb `hub.js` nach einem Update alt). |
+| `hub/…/hub.js`, `hub.css` | Gruppen „Stykker tools“ und „Services“; keine Monitor-Kachel und kein Monitor in der Leiste (über „Monitor“ in der SYS-Kachel); Balken unter den Werten; „New tab“. |
 
 Geprüft (2026-11-21):
 
-- **Build:** Shared, SYS, Display und HUD (Release) ohne Warnungen.
+- **Build:** Shared, SYS, Display und Hub (Release) ohne Warnungen.
 - **StykkerSYS-Server allein** (Port 18092, Temp-Kopplung): `/`, `/overview`, `/disks`, Skripte, Stil, `/api/snapshot`,
   `/api/overview` mit 200.
 - **In der Zentrale** (18093): `/sys` leitet auf `/sys/`; Seiten und API unter `/sys/` mit 200; im Frame lädt die
@@ -277,7 +277,7 @@ Gerät im Netz.
 
 - **M4 MeshShare** braucht vorher eine eigene Planung: der Abgleich zwischen PCs nutzt Pfade unter `/mesh/…` auf 17404
   (Kollision mit einem Präfix `/mesh/`, darum Modul-Id `meshshare`), hat eine eigene Zugangsprüfung (`NetworkAccess`)
-  und Hintergrunddienste. Im HUD braucht es einen zweiten Listener auf 17404 und eine Prüfung mit einem zweiten PC.
+  und Hintergrunddienste. Im Hub braucht es einen zweiten Listener auf 17404 und eine Prüfung mit einem zweiten PC.
 - **M5 LLM** wie geplant mit eigener Planung.
 - **Settings je Modul:** noch kein Modul hat eine eigene Einstellungsseite; der Knopf fehlt darum.
 

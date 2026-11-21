@@ -43,7 +43,7 @@ public sealed class WindowsPlatform : IPlatform
 
     public int ProcessorCount => Environment.ProcessorCount;
 
-    // Netzwerk: dieselben Adapterzähler wie in der HUD (Stykker.Shared/Net)
+    // Netzwerk: dieselben Adapterzähler wie im Hub (Stykker.Shared/Net)
     public NetSample? ReadNetwork() => _net.Read();
 
     public IReadOnlyList<ListenerInfo> ReadListeners()

@@ -58,7 +58,7 @@ public sealed class ProcessSampler : ISampler<SysSnapshot>
     // Die Hinweiszeile zu den Prozessen, die die Liste nicht zeigt; null, solange alle lesbar sind.
     public static string? UnreadableNote(int unreadable, int total) =>
         unreadable > 0
-            ? $"Not listed: {unreadable} of {total} processes. Windows does not show their CPU time to StykkerSYS (system processes and protected services); their load is still in the processor total on StykkerHUD."
+            ? $"Not listed: {unreadable} of {total} processes. Windows does not show their CPU time to StykkerSYS (system processes and protected services); their load is still in the processor total on StykkerHub."
             : null;
 
     // Prozessorzeit je Prozess als Differenz zur letzten Messung; der erste Durchlauf liefert überall 0 %. Zählt zugleich

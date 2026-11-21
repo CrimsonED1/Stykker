@@ -2,7 +2,7 @@ namespace Stykker.Shared.Net;
 
 // Netzwerk über alle aktiven Adapter (ohne Loopback und Tunnel): Empfangen und Senden in Byte je Sekunde.
 // LinkBytesPerSec = Summe der Verbindungsgeschwindigkeiten (0 = unbekannt), der Maßstab für einen Balken.
-// Gebraucht von StykkerHUD (Durchsatz) und StykkerLLM (Hardware-Minibar).
+// Gebraucht von StykkerHub (Durchsatz) und StykkerLLM (Hardware-Minibar).
 public sealed record NetSample(double RxBytesPerSec, double TxBytesPerSec, double LinkBytesPerSec);
 
 // Die Zählerstände der Adapter seit ihrem Start (Byte) und die Summe ihrer Verbindungsgeschwindigkeiten (Byte/s)

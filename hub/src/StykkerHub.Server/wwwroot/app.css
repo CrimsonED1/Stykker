@@ -1,0 +1,23 @@
+/* StykkerHub — nur was das Design-System nicht hergibt: das aufklappbare Kern-Raster und die Balken-Beschriftungen
+   von Datenträger und Netzwerk. Farben, Maße, Schriften und Formen kommen ausschließlich aus tokens.css/bundle.css. */
+.hud-empty{color:var(--muted);padding:8px 2px}
+.hud-note{margin:0 0 10px}
+
+/* Kerne aufklappbar: die Zeile trägt nur die Spitze, das Raster aus 16 Zeilen entsteht beim Öffnen. */
+.hud-fold>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;margin-top:8px}
+.hud-fold>summary::-webkit-details-marker{display:none}
+.hud-fold>summary::before{content:"▸";color:var(--muted);font-size:var(--t-xs)}
+.hud-fold[open]>summary::before{content:"▾"}
+.hud-fold .sec{flex:1;margin:0}
+.hud-cores{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 14px;margin-top:10px}
+.hud-cores .num{min-width:44px}
+
+/* Ein Symbol in einer Balken-Beschriftung (Datenträger, Netzwerk). */
+.ctx .num .ic{width:14px;height:14px}
+
+/* Die Engine-Aufteilung der Grafikkarte fehlt ohne die Leistungsindikatoren: leere Behälter müssen dann wirklich
+   verschwinden – das display:flex/grid des Design-Systems schlägt sonst das hidden-Attribut. */
+#gpu-stack[hidden],#gpu-engines[hidden]{display:none}
+
+/* In der Zentrale (Frame, ?embed=1): die Marke und die Themenwahl stehen schon in deren Leiste. */
+.embed .top .brand,.embed .top .seg[aria-label="Theme"]{display:none}

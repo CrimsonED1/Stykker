@@ -21,7 +21,7 @@ if (args.Contains("--help") || args.Contains("-h"))
           --no-browser          do not open a browser on start
           --no-tray             no tray icon (the window starts the server this way: it has an icon itself)
           --stay                keep running when no window, terminal or web page is open (also a setting)
-          --pairing-file <file> the pairing file to use (default: the shared one, the same as StykkerHud and StykkerSys)
+          --pairing-file <file> the pairing file to use (default: the shared one, the same as StykkerHub and StykkerSys)
           --hub-config <file>   the stykker.json whose "hostNames" this server also answers to (default: the hub's file,
                                 only with the default data folder)
           --hub-port <number>   port of the hub that may show this page in a frame (default 17400; 0 = off)

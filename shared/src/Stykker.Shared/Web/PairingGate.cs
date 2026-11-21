@@ -25,7 +25,7 @@ public sealed record PairingGateOptions(string Module, string Product, string Ho
     Func<string, string?>? ModuleForPath = null);
 
 // Der Zugang zu einem Modul, für alle Module gleich (docs/plan-stykkernode.md, "gate: pairing-v1"):
-//   - Diese Maschine (Loopback) kommt ohne Anmeldung herein und ist Admin – so war es bei HUD und SYS immer.
+//   - Diese Maschine (Loopback) kommt ohne Anmeldung herein und ist Admin – so war es bei Hub und SYS immer.
 //   - Von außen nur mit eingeschaltetem Netzschalter und einem gekoppelten Gerät (Cookie). Die Geräte stehen in der
 //     gemeinsamen Ablage (Stykker.Pairing): ein Gerät, das sich an einem Modul angemeldet hat, kennt auch dieses.
 //   - Ohne alles von außen erreichbar: /api/ping, die Anmeldung unter /pair und das, was der Browser zum Installieren

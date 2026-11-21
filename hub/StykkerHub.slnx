@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StykkerHub.Core/StykkerHub.Core.csproj" />
+    <Project Path="src/StykkerHub.Platform.Windows/StykkerHub.Platform.Windows.csproj" />
+    <Project Path="src/StykkerHub.Server/StykkerHub.Server.csproj" />
+    <Project Path="src/StykkerHub.UI/StykkerHub.UI.csproj" />
+  </Folder>
+  <Folder Name="/shared/">
+    <Project Path="../shared/src/Stykker.Shared/Stykker.Shared.csproj" />
+    <Project Path="../shared/src/Stykker.Pairing/Stykker.Pairing.csproj" />
+  </Folder>
+  <Folder Name="/modules/">
+    <Project Path="../display/src/StykkerDisplay.Core/StykkerDisplay.Core.csproj" />
+    <Project Path="../display/src/StykkerDisplay.Module/StykkerDisplay.Module.csproj" />
+    <Project Path="../sys/src/StykkerSys.Core/StykkerSys.Core.csproj" />
+    <Project Path="../sys/src/StykkerSys.Platform.Windows/StykkerSys.Platform.Windows.csproj" />
+    <Project Path="../sys/src/StykkerSys.Web/StykkerSys.Web.csproj" />
+  </Folder>
+</Solution>

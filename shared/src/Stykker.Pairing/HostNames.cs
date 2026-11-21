@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Stykker.Pairing;
 
-// Welche Namen ein Host-Kopf haben darf (DNS-Rebinding). Eine Regel für HUD, SYS, die Weiterleitung der Zentrale und
+// Welche Namen ein Host-Kopf haben darf (DNS-Rebinding). Eine Regel für Hub, SYS, die Weiterleitung der Zentrale und
 // StykkerLLM. Dazu kommen Zusatznamen aus stykker.json ("hostNames"), etwa der Name eines PCs im Tailscale-Netz: genau
 // dieser Name, ohne Platzhalter. Die Klasse hängt an nichts außer dem Framework, damit LLM sie ohne Stykker.Shared hat.
 public static class HostNames

@@ -1,6 +1,6 @@
 # StykkerSYS
 
-The process list of this machine: every process with its CPU share, memory, GPU share and graphics memory, and three things you can do to a process: open its file location, change its priority, end it. Part of the Stykker suite. It was split out of [StykkerHUD](../hud/README.md), which keeps the system monitor. The interface uses the same shared design system as StykkerHUD.
+The process list of this machine: every process with its CPU share, memory, GPU share and graphics memory, and three things you can do to a process: open its file location, change its priority, end it. Part of the Stykker suite. It was split out of [StykkerHub](../hub/README.md), which keeps the system monitor. The interface uses the same shared design system as StykkerHub.
 
 ## The overview
 
@@ -26,7 +26,7 @@ On a group row the menu applies to **all** members. *End all 10 tasks* asks once
 
 ## Who may do what
 
-The list shows the processes of this machine. What a request may do depends on where it comes from and on the role of its device. Sign-in and roles are described in [StykkerHUD](../hud/README.md#access-from-the-network).
+The list shows the processes of this machine. What a request may do depends on where it comes from and on the role of its device. Sign-in and roles are described in [StykkerHub](../hub/README.md#access-from-the-network).
 
 - **This PC.** Sees the list, ends processes, changes priorities and opens file locations. Requests from here count as `admin`.
 - **Devices on the network.** Only with the network switch on when the program starts, and only with a paired device. A `viewer` sees the list and nothing more. An `admin` may also end processes and change priorities. A device with no role for SYS counts as `viewer`.
@@ -44,7 +44,7 @@ No path from the UI ends a whole process tree. The API takes `tree: true`, but n
 
 Windows does not give an ordinary program the CPU time of every process. Those processes are **left out of the list**: `System` (PID 4), `Registry`, `Memory Compression`, `lsass`, the antivirus engine and many services. In a measurement on 2026-10-09, 215 of 346 running processes were missing.
 
-Their load counts in the processor total of StykkerHUD, so the rows of this list can add up to **less than that total**. In the same measurement the listed rows added up to about half of the processor total, most of the rest being kernel time. The list says how many processes it leaves out in a note line at the top, for example `Not listed: 114 of 233 processes.`
+Their load counts in the processor total of StykkerHub, so the rows of this list can add up to **less than that total**. In the same measurement the listed rows added up to about half of the processor total, most of the rest being kernel time. The list says how many processes it leaves out in a note line at the top, for example `Not listed: 114 of 233 processes.`
 
 GPU values per process come from the Windows GPU counters. Where those counters do not answer, the GPU and graphics-memory columns stay `–`, and the list says so in a note line.
 
@@ -107,4 +107,4 @@ Last run on 2026-10-15: 38/38 unit tests (the overview was added then). The acti
 - **Affinity**: which processors a process may use.
 - **Ending a process tree** from the UI. The API takes `tree: true`; no button offers it yet.
 - **Resident mode**: start with Windows and live only in the tray.
-- **Decided on 2026-10-13:** the interface is web: Blazor, shown in a Photino window. See [StykkerHUD's decision record](../hud/docs/entscheidungen.md).
+- **Decided on 2026-10-13:** the interface is web: Blazor, shown in a Photino window. See [StykkerHub's decision record](../hub/docs/entscheidungen.md).

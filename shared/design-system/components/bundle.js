@@ -1,7 +1,7 @@
 /* StykkerLLM icon sprite: one set, own line drawings, 16px grid, 1.5px stroke, currentColor.
    Stykker.icons lists every symbol id; Stykker.mountSprite() puts the sprite into the page once
    (it runs by itself). Use: <svg class="ic"><use href="#i-vram"/></svg> with the word in title/aria-label.
-   Erweitert 2026-10-08 für StykkerHUD: i-arrow-up, i-arrow-down (Übertragungsrichtung: Netzwerk, Datenträger
+   Erweitert 2026-10-08 für StykkerHub: i-arrow-up, i-arrow-down (Übertragungsrichtung: Netzwerk, Datenträger
    lesen/schreiben) und i-disk (Datenträger). i-down und i-peak bleiben Trend-Zeichen (Linie mit Knie) –
    sie sind keine Richtungspfeile. */
 (function(){

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <!-- Die Web-Seite von StykkerSYS ohne Host: Seiten (statisch gerendert), Skripte, API und das Modul für die Zentrale.
-       StykkerSYS-Server und die Zentrale (StykkerHUD-Server) hängen sie ein (docs/plan-hub-module.md, M2). -->
+       StykkerSYS-Server und die Zentrale (StykkerHub-Server) hängen sie ein (docs/plan-hub-module.md, M2). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

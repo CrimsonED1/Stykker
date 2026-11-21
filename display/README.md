@@ -23,7 +23,7 @@ sets it again after a restart. Part of the Stykker suite. Windows only; WinForms
 
 ## In the Stykker hub
 
-The hub (StykkerHUD-Server) loads Display as a module, in its own process: the page is at `/display/` of the hub,
+The hub (StykkerHub-Server) loads Display as a module, in its own process: the page is at `/display/` of the hub,
 and the hub's overview has a tile with one switch per display. App and module share the settings above.
 
 - If the app runs when the hub starts, the hub asks it to close (after 10 s it ends it) and says so on the tile.

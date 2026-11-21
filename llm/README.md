@@ -140,7 +140,7 @@ stykker help | version
   ☰ → Phone access and in the terminal display (`c`). Or the new device shows a code and you approve it on a device that is
   already signed in.
 - **Roles**: *Admin* may do everything, *Viewer* only looks (no actions, no access code). Roles are per module. One sign-in
-  works for HUD, SYS and LLM: a device that signed in at the hub is a *Viewer* here until you change it there (the Monitor,
+  works for Hub, SYS and LLM: a device that signed in at the hub is a *Viewer* here until you change it there (the Monitor,
   SYS and LLM columns of the hub).
 - **Model hosts** (☰ → Hosts): pair a PC running `StykkerHost.exe` with a six-digit code, then see its GPU, start and
   stop its models; the proxy uses them like local ones. See [docs/hosts.md](docs/hosts.md).

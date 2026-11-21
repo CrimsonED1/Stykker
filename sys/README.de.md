@@ -1,6 +1,6 @@
 # StykkerSYS
 
-Die Prozessliste dieser Maschine: jeder Prozess mit seinem CPU-Anteil, Speicher, GPU-Anteil und Grafikspeicher, und drei Dinge, die man mit einem Prozess tun kann: Dateiort öffnen, Priorität ändern, beenden. Teil der Stykker-Suite. Entstanden ist es aus [StykkerHUD](../hud/README.de.md), das den Systemmonitor behält. Die Oberfläche nutzt dasselbe gemeinsame Design-System wie StykkerHUD.
+Die Prozessliste dieser Maschine: jeder Prozess mit seinem CPU-Anteil, Speicher, GPU-Anteil und Grafikspeicher, und drei Dinge, die man mit einem Prozess tun kann: Dateiort öffnen, Priorität ändern, beenden. Teil der Stykker-Suite. Entstanden ist es aus [StykkerHub](../hub/README.de.md), das den Systemmonitor behält. Die Oberfläche nutzt dasselbe gemeinsame Design-System wie StykkerHub.
 
 ## Die Übersicht
 
@@ -26,7 +26,7 @@ Auf einer Gruppenzeile gilt das Menü für **alle** Mitglieder. *End all 10 task
 
 ## Wer was darf
 
-Die Liste zeigt die Prozesse dieser Maschine. Was eine Anfrage darf, hängt davon ab, woher sie kommt, und von der Rolle ihres Geräts. Anmeldung und Rollen beschreibt [StykkerHUD](../hud/README.de.md#zugang-aus-dem-netz).
+Die Liste zeigt die Prozesse dieser Maschine. Was eine Anfrage darf, hängt davon ab, woher sie kommt, und von der Rolle ihres Geräts. Anmeldung und Rollen beschreibt [StykkerHub](../hub/README.de.md#zugang-aus-dem-netz).
 
 - **Dieser PC.** Sieht die Liste, beendet Prozesse, ändert Prioritäten und öffnet Dateiorte. Anfragen von hier gelten als `admin`.
 - **Geräte im Netz.** Nur mit eingeschaltetem Netzschalter beim Start und nur mit einem gekoppelten Gerät. Ein `viewer` sieht die Liste und sonst nichts. Ein `admin` darf zusätzlich Prozesse beenden und Prioritäten ändern. Ein Gerät ohne Rolle für SYS gilt als `viewer`.
@@ -44,7 +44,7 @@ Aus der Oberfläche endet kein ganzer Prozessbaum. Die API kennt `tree: true`, a
 
 Windows gibt einem gewöhnlichen Programm nicht für jeden Prozess die CPU-Zeit heraus. Diese Prozesse fehlen **in der Liste**: `System` (PID 4), `Registry`, `Memory Compression`, `lsass`, die Antivirus-Engine und viele Dienste. Bei einer Messung am 2026-10-09 fehlten 215 von 346 laufenden Prozessen.
 
-Ihre Last zählt in der Prozessorsumme von StykkerHUD mit. Deshalb können die Zeilen dieser Liste **weniger als diese Summe** ergeben. Bei derselben Messung ergaben die gezeigten Zeilen etwa die Hälfte der Prozessorsumme, der Rest war vor allem Kernel-Zeit. Die Liste nennt oben in einer Hinweiszeile, wie viele Prozesse sie auslässt, zum Beispiel `Not listed: 114 of 233 processes.`
+Ihre Last zählt in der Prozessorsumme von StykkerHub mit. Deshalb können die Zeilen dieser Liste **weniger als diese Summe** ergeben. Bei derselben Messung ergaben die gezeigten Zeilen etwa die Hälfte der Prozessorsumme, der Rest war vor allem Kernel-Zeit. Die Liste nennt oben in einer Hinweiszeile, wie viele Prozesse sie auslässt, zum Beispiel `Not listed: 114 of 233 processes.`
 
 GPU-Werte je Prozess kommen aus den Windows-GPU-Zählern. Antworten sie nicht, bleiben die Spalten GPU und Grafikspeicher bei `–`, und die Liste sagt es in einer Hinweiszeile.
 
@@ -106,4 +106,4 @@ Letzter Lauf am 2026-10-15: 38/38 Komponententests (mit der Übersicht dazugekom
 - **Zugehörigkeit (Affinität)**: welche Prozessorkerne ein Prozess nutzen darf.
 - **Beenden eines ganzen Prozessbaums** aus der Oberfläche. Die API kennt `tree: true`; noch bietet kein Knopf es an.
 - **Dauerbetrieb**: mit Windows starten und nur im Tray leben.
-- **Entschieden am 2026-10-13:** die Oberfläche ist Web: Blazor, gezeigt in einem Photino-Fenster. Siehe [die Entscheidungsnotiz von StykkerHUD](../hud/docs/entscheidungen.md).
+- **Entschieden am 2026-10-13:** die Oberfläche ist Web: Blazor, gezeigt in einem Photino-Fenster. Siehe [die Entscheidungsnotiz von StykkerHub](../hub/docs/entscheidungen.md).

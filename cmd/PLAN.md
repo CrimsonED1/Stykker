@@ -1,6 +1,6 @@
 # StykkerCMD: Mini-Plan (MVP)
 
-> **Hinweis (2026-10-14): Stand überholt.** CMD bekommt eine Web-Oberfläche (Blazor im Fenster, wie HUD und SYS) und
+> **Hinweis (2026-10-14): Stand überholt.** CMD bekommt eine Web-Oberfläche (Blazor im Fenster, wie Hub und SYS) und
 > eine Server-Version; Avalonia entfällt (Entscheidung E, [docs/plan-stykkernode.md](../docs/plan-stykkernode.md),
 > Abschnitte 4.8 und 10). Vorher ist zu klären, welche Ordner aus dem Netz erreichbar sein dürfen
 > ([docs/naechste-schritte.md](../docs/naechste-schritte.md), Schritt 7). Der Plan unten ist nicht umgeschrieben.
@@ -15,7 +15,7 @@ StykkerCMD ist ein nativer Zwei-Panel-Dateimanager für Windows und Linux, mit T
 
 ## 2. Projektstruktur
 
-Solution `StykkerCmd.slnx` mit `Directory.Build.props` (wie StykkerHUD) und `Directory.Packages.props` (zentrale Paketversionen).
+Solution `StykkerCmd.slnx` mit `Directory.Build.props` (wie StykkerHub) und `Directory.Packages.props` (zentrale Paketversionen).
 
 - `src/StykkerCmd.Core`: Modell, Sortierung, Filter, Operationsplanung, Schnittstellen. Kein Avalonia, kein OS-Code.
 - `src/StykkerCmd.Platform.Windows`: Long Paths, Reparse Points, `IFileOperation` mit Papierkorb, Restart Manager, UAC-Helfer.
@@ -23,7 +23,7 @@ Solution `StykkerCmd.slnx` mit `Directory.Build.props` (wie StykkerHUD) und `Dir
 - `src/StykkerCmd.UI`: einzige Avalonia-Schicht (Views, Tastatur, Themes aus `tokens.json`, Composition Root). Ausgabe `StykkerCMD`.
 - `tests/StykkerCmd.Core.Tests` (xUnit, Fake-Dateisystem) und `tests/StykkerCmd.Platform.Tests` (Integrationstests je OS).
 
-Abhängigkeiten zeigen nur nach innen (UI → Platform → Core). Muster aus StykkerHUD werden kopiert, nicht geteilt.
+Abhängigkeiten zeigen nur nach innen (UI → Platform → Core). Muster aus StykkerHub werden kopiert, nicht geteilt.
 
 ## 3. Meilensteine
 
