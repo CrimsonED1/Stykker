@@ -37,6 +37,8 @@ public static class StandaloneApps
                     if (!p.HasExited)
                     {
                         p.Kill(entireProcessTree: false);
+                        // Kill kehrt sofort zurück; erst nach dem Ende sind Mutex und Port des Prozesses frei.
+                        p.WaitForExit(5000);
                         log($"{p.ProcessName} ({p.Id}) did not close in time and was ended");
                     }
                 }

@@ -42,8 +42,16 @@ public sealed class MeshShareModule : IStykkerPortModule
             _log("meshshare: " + _notice);
         }
         // Derselbe Anspruch auf den Port wie der Server allein (ToolHost.ClaimPort): ein zweiter Abgleich startet nicht.
-        _port = ToolHost.ClaimPort("StykkerMeshShare", _setup.Port, out bool first);
-        if (!first) throw new InvalidOperationException($"Port {_setup.Port} is held by another StykkerMeshShare.");
+        // Ein gerade beendeter Server gibt Mutex und Port mit kurzer Verzögerung frei: einige Sekunden nachfassen.
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (true)
+        {
+            var claim = ToolHost.ClaimPort("StykkerMeshShare", _setup.Port, out bool first);
+            if (first) { _port = claim; break; }
+            claim.Dispose();
+            if (DateTime.UtcNow > deadline) throw new InvalidOperationException($"Port {_setup.Port} is held by another StykkerMeshShare.");
+            Thread.Sleep(250);
+        }
         return Task.CompletedTask;
     }
 
