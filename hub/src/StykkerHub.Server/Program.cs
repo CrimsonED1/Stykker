@@ -153,7 +153,27 @@ IResult WebFile(string name, string contentType)
     var file = app.Environment.WebRootFileProvider.GetFileInfo(name);
     return file.Exists ? Results.Stream(file.CreateReadStream(), contentType) : Results.NotFound();
 }
-app.MapGet("/hub", () => WebFile("hub.html", "text/html; charset=utf-8"));
+app.MapGet("/hub", (HttpContext context) =>
+{
+    // Diese Maschine kommt in die Zentrale ohne Anmeldung, StykkerLLM aber prüft auf seinem eigenen Port auch hier ein
+    // Gerät (eine fremde Webseite im Browser soll dort nichts auslösen). Ohne gültiges Cookie zeigte LLM im Frame
+    // seine Anmeldeseite mit Code. Darum bekommt der Browser bzw. das Fenster an diesem PC beim ersten Öffnen ein
+    // eigenes Gerät (Admin in LLM), wie mit „Continue in this browser“ in LLM. Das Cookie gilt für alle Ports dieses Namens.
+    if (PairingGate.IsLocal(context) && !context.Request.Headers.ContainsKey("X-Forwarded-For")
+        && pairing.RoleOf(context.Request.Cookies[PairingGate.CookieName], "llm") == null)
+    {
+        var (token, _) = pairing.AddLocalDevice("This PC (hub)", "127.0.0.1", "llm");
+        context.Response.Cookies.Append(PairingGate.CookieName, token, new CookieOptions
+        {
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = context.Request.IsHttps,
+            MaxAge = TimeSpan.FromDays(730),
+            Path = "/",
+        });
+    }
+    return WebFile("hub.html", "text/html; charset=utf-8");
+});
 app.MapGet("/manifest.webmanifest", () => WebFile("manifest.webmanifest", "application/manifest+json"));
 app.MapGet("/api/hub", async (HttpContext context) =>
 {
