@@ -352,3 +352,20 @@ Alle Werkzeuge und `shared/` stehen unter BUSL-1.1 mit den Bedingungen von Stykk
 nicht kommerziell, Wechsel zu Apache-2.0 vier Jahre nach einer Veröffentlichung); je Werkzeug nur „Licensed Work“
 angepasst, Kontakt über das Repo `Stykker`. README-Tabellen und Lizenzhinweise der READMEs angepasst. Was vor diesem Tag
 unter Apache-2.0 veröffentlicht wurde, bleibt unter Apache-2.0 (eine Lizenz lässt sich nicht rückwirkend ändern).
+
+### Fenster und Tray (2026-11-21)
+
+`StykkerHub.exe` hat das Tray des Hubs (Entscheidung D): X legt das Fenster ins Tray, der Hub läuft weiter; im Tray
+„Open StykkerHub“, „Displays ▸“ (je Monitor mit Haken, schaltet über die Aktion des Display-Moduls) und „Shut down“.
+Beenden fragt den Server über `POST /api/hub/shutdown` (nur diese Maschine, eigene Herkunft), die Module enden geordnet;
+erst nach 15 s und nur einen selbst gestarteten Server hart. Vorher beendete das Schließen des Fensters den Server mit
+`Kill`, ohne dass MeshShare seinen Index speichern konnte.
+
+Geprüft: Build ohne Warnungen; Probelauf mit MeshShare (Temp-Ordner): fremde Herkunft 403, eigene beendet mit Code 0,
+`index.json` beim Beenden geschrieben. Nicht geprüft: das Tray-Menü selbst (am Bildschirm), „Displays ▸“ aus dem Tray.
+
+### Stand am 2026-11-21
+
+Im Hub laufen SYS, Display, MeshShare und LLM in einem Prozess; der Starter steht als Dienst daneben und startet nur noch
+den Hub. Offen: „Settings“ je Modul (noch kein Modul hat eine eigene Einstellungsseite), StykkerCMD (noch ohne Web),
+das LLM-BIN (`BIN\StykkerLLM` war vom anderen PC gesperrt), ein echtes Handy und ein Viewer im Netz.
