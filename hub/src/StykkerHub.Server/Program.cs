@@ -243,6 +243,13 @@ app.MapPost("/api/hub/remote", (HttpContext context, bool on) =>
     pairing.SetRemote(on);
     return Results.Json(new { remote = on });
 });
+// Sauber beenden (das Fenster „Shut down“): die Module enden geordnet. Nur an dieser Maschine und von der eigenen Seite.
+app.MapPost("/api/hub/shutdown", (HttpContext context, IHostApplicationLifetime lifetime) =>
+{
+    if (!Local(context)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    _ = Task.Run(async () => { await Task.Delay(300); lifetime.StopApplication(); });   // erst antworten, dann beenden
+    return Results.Json(new { ok = true });
+});
 app.MapPost("/api/hub/code", (HttpContext context) =>
 {
     if (!Local(context)) return Results.StatusCode(StatusCodes.Status403Forbidden);

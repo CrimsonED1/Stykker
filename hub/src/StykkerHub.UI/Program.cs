@@ -1,14 +1,21 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
+using System.Text;
+using System.Text.Json;
 using Photino.NET;
 using Stykker.Pairing;
+using Stykker.Shared.Windows;
 
 namespace StykkerHub.UI;
 
-// StykkerHub: das Fenster um die Weboberfläche des Servers (Photino: unter Windows WebView2). Ablauf:
+// StykkerHub: das Fenster um die Weboberfläche des Servers (Photino: unter Windows WebView2), mit dem einzigen Tray des
+// Hubs (docs/plan-hub-module.md, Entscheidung D). Ablauf:
 //   1. Antwortet der Server auf dem Port? Sonst starten (StykkerHub-Server.exe --no-tray) und warten.
 //   2. Die Seite laden – ab da ist es dieselbe Oberfläche wie im Browser, ohne eigenen Zeichencode.
+//   3. X legt das Fenster ins Tray; der Hub läuft weiter (LLM-Proxy, MeshShare-Abgleich). „Shut down“ im Tray beendet
+//      den Server sauber (Module enden geordnet) und dann das Fenster. Ohne Tray beendet X alles.
 // Das Fenster zeichnet ohne Grafikkarte (--disable-gpu): ein Monitor soll die GPU messen, nicht benutzen.
 // Mit dem Schalter --gpu zeichnet es über die Grafikkarte.
 internal static class Program
@@ -20,34 +27,193 @@ internal static class Program
         if (!opt.Gpu && OperatingSystem.IsWindows())
             Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-gpu --disable-gpu-compositing");
 
-        var url = $"http://127.0.0.1:{opt.Port}/" + (opt.Gpu ? "" : "?shell=1");
-        // Startet der Server nicht, zeigt das Fenster den Grund, statt ohne Meldung zu verschwinden.
-        Process? started = null;
-        string? startError = null;
-        try { started = EnsureServer(opt.Port, opt.Server); }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { startError = ex.Message; }
+        // Läuft das Fenster schon (gleicher Port), nur dieses nach vorn holen.
+        using var open = new EventWaitHandle(false, EventResetMode.AutoReset, $"Local\\StykkerHub.UI.{opt.Port}", out bool first);
+        if (!first)
+        {
+            open.Set();
+            return 0;
+        }
+        return new HubWindow(opt, open).Run();
+    }
+}
 
+internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
+{
+    private const int MenuOpen = 1, MenuQuit = 2, MenuDisplayBase = 100;
+    private readonly BlockingCollection<Action> _requests = new();
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(2) };
+    private readonly Dictionary<int, string> _displayActions = new();
+    private PhotinoWindow? _window;
+    private TrayIcon? _tray;
+    private Process? _started;
+    private string? _startError;
+    private volatile bool _quit;
+
+    private string Base => $"http://127.0.0.1:{opt.Port}";
+
+    public int Run()
+    {
+        // Startet der Server nicht, zeigt das Fenster den Grund, statt ohne Meldung zu verschwinden.
+        try { _started = EnsureServer(opt.Port, opt.Server); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { _startError = ex.Message; }
+
+        if (OperatingSystem.IsWindows() && TrayIcon.Possible)
+        {
+            _tray = new TrayIcon(TrayItems, OnTrayMenu, () => Post(ShowWindow));
+            if (!_tray.TryShow("StykkerHub", out var error)) { Console.Error.WriteLine($"[tray] {error}"); _tray = null; }
+        }
+        // Zweiter Start: das Fenster nach vorn.
+        var listener = new Thread(() =>
+        {
+            while (!_quit)
+            {
+                try { if (openSignal.WaitOne(1000) && !_quit) Post(ShowWindow); }
+                catch (ObjectDisposedException) { return; }
+            }
+        }) { IsBackground = true, Name = "open-signal" };
+        listener.Start();
+
+        Post(OpenWindow);
+        while (!_quit) _requests.Take()();
+        ShutDownServer();
+        if (OperatingSystem.IsWindows()) _tray?.Dispose();
+        return 0;
+    }
+
+    private void Post(Action action)
+    {
+        try { _requests.Add(action); }
+        catch (InvalidOperationException) { }
+    }
+
+    // Auf dem Hauptthread: ist das Fenster offen, nach vorn; sonst öffnen.
+    private void ShowWindow()
+    {
+        var window = _window;
+        if (window == null) { OpenWindow(); return; }
+        try { window.Invoke(() => window.SetMinimized(false)); }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { OpenWindow(); }
+    }
+
+    // Läuft auf dem Hauptthread und kehrt erst zurück, wenn das Fenster geschlossen ist.
+    private void OpenWindow()
+    {
+        if (_quit || _window != null) return;
+        var url = $"{Base}/" + (opt.Gpu ? "" : "?shell=1");
         var window = new PhotinoWindow()
             .SetTitle("StykkerHub")
             .SetUseOsDefaultSize(false)
             .SetSize(new System.Drawing.Size(1280, 880))
             .Center()
             .SetTemporaryFilesPath(Path.Combine(CacheDir(), "web-shell"));
+        _window = window;
         try
         {
-            if (startError == null) window.Load(new Uri(url));
-            else window.LoadRawString(ErrorPage(startError));
+            if (_startError == null) window.Load(new Uri(url));
+            else window.LoadRawString(ErrorPage(_startError));
             window.WaitForClose();
         }
-        finally
+        finally { _window = null; }
+        // Ohne Tray gibt es keinen Weg zurück: dann beendet das Schließen alles.
+        if (_tray == null) Quit();
+    }
+
+    private void Quit()
+    {
+        _quit = true;
+        var window = _window;
+        if (window != null)
         {
-            if (started != null)
-            {
-                try { if (!started.HasExited) started.Kill(entireProcessTree: true); }
-                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            }
+            try { window.Invoke(window.Close); }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { }
         }
-        return 0;
+        Post(() => { });   // die Schleife aufwecken
+    }
+
+    // Das Tray-Menü wird bei jedem Öffnen neu gebaut: die Monitore mit Haken, wie sie gerade sind.
+    private IReadOnlyList<TrayIcon.Item> TrayItems()
+    {
+        var items = new List<TrayIcon.Item> { new(MenuOpen, "Open StykkerHub") };
+        var displays = DisplayItems();
+        if (displays.Count > 0) items.Add(new TrayIcon.Item(0, "Displays", Children: displays));
+        items.Add(new TrayIcon.Item(0, "", Separator: true));
+        items.Add(new TrayIcon.Item(MenuQuit, "Shut down StykkerHub (stops every module)"));
+        return items;
+    }
+
+    private List<TrayIcon.Item> DisplayItems()
+    {
+        var result = new List<TrayIcon.Item>();
+        lock (_displayActions)
+        {
+            _displayActions.Clear();
+            try
+            {
+                using var doc = JsonDocument.Parse(_http.GetStringAsync($"{Base}/api/hub/modules").GetAwaiter().GetResult());
+                foreach (var module in doc.RootElement.GetProperty("modules").EnumerateArray())
+                {
+                    if (module.GetProperty("id").GetString() != "display") continue;
+                    if (!module.TryGetProperty("tile", out var tile) || !tile.TryGetProperty("actions", out var actions) || actions.ValueKind != JsonValueKind.Array) break;
+                    int i = 0;
+                    foreach (var a in actions.EnumerateArray())
+                    {
+                        int id = MenuDisplayBase + i++;
+                        _displayActions[id] = a.GetProperty("id").GetString() ?? "";
+                        bool on = a.TryGetProperty("on", out var o) && o.ValueKind == JsonValueKind.True;
+                        bool enabled = !a.TryGetProperty("enabled", out var e) || e.ValueKind != JsonValueKind.False;
+                        result.Add(new TrayIcon.Item(id, (on ? "✓ " : "    ") + a.GetProperty("label").GetString(), Disabled: !enabled));
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException) { }
+        }
+        return result;
+    }
+
+    private void OnTrayMenu(int id)
+    {
+        if (id == MenuOpen) { Post(ShowWindow); return; }
+        if (id == MenuQuit) { Quit(); return; }
+        string? action;
+        lock (_displayActions) _displayActions.TryGetValue(id, out action);
+        if (action != null) _ = RunAsync($"/api/hub/modules/display/actions/{Uri.EscapeDataString(action)}");
+    }
+
+    // Eine Aktion der Zentrale, als käme sie von ihrer eigenen Seite (dieselbe Herkunft, diese Maschine).
+    private async Task<bool> RunAsync(string path)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, Base + path) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            request.Headers.Add("Origin", Base);
+            using var response = await _http.SendAsync(request).ConfigureAwait(false);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return false; }
+    }
+
+    // Sauber beenden: der Server beendet die Module geordnet (MeshShare speichert seinen Index, LLM fährt herunter).
+    // Erst wenn er nach 15 s noch läuft und wir ihn selbst gestartet haben, hart.
+    private void ShutDownServer()
+    {
+        bool asked = RunAsync("/api/hub/shutdown").GetAwaiter().GetResult();
+        var end = DateTime.Now.AddSeconds(15);
+        while (DateTime.Now < end && asked && PortAnswers()) Thread.Sleep(300);
+        if (_started != null)
+        {
+            try
+            {
+                if (!_started.HasExited && !_started.WaitForExit(asked ? 2000 : 0)) _started.Kill(entireProcessTree: true);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+    }
+
+    private bool PortAnswers()
+    {
+        try { return _http.GetAsync($"{Base}/api/snapshot").GetAwaiter().GetResult().IsSuccessStatusCode; }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return false; }
     }
 
     private static string ErrorPage(string message) =>

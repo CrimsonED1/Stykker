@@ -15,6 +15,8 @@
   <ItemGroup>
     <PackageReference Include="Photino.NET" Version="4.0.16" />
     <ProjectReference Include="..\..\..\shared\src\Stykker.Pairing\Stykker.Pairing.csproj" />
+    <!-- Das Tray-Symbol (Stykker.Shared.Windows.TrayIcon) -->
+    <ProjectReference Include="..\..\..\shared\src\Stykker.Shared\Stykker.Shared.csproj" />
   </ItemGroup>
 
 </Project>
