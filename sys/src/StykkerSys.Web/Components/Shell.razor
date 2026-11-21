@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="/ds/tokens.css" />
     <link rel="stylesheet" href="/ds/components/bundle.css" />
     <link rel="stylesheet" href="/ds/components/hardware.css" />
-    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="app.css" />
     @* Läuft vor dem ersten Zeichnen: die gemerkte Themenwahl und "shell" (Fenster ohne Grafikkarte) am <html>. *@
     <script>
         try {
@@ -26,10 +26,16 @@
     </script>
 </head>
 <body>
-    <Routes />
+    <DynamicComponent Type="Page" />
     <script src="/ds/components/bundle.js"></script>
-    <script src="/sys.js"></script>
-    <script src="/disks.js"></script>
-    <script src="/overview.js"></script>
+    <script src="sys.js"></script>
+    <script src="disks.js"></script>
+    <script src="overview.js"></script>
 </body>
 </html>
+
+@code {
+    // Die Seite in der Hülle (Processes, Overview, Disks). Gerendert über SysWeb.RenderAsync, ohne Router: so läuft
+    // dieselbe Seite in StykkerSYS-Server (unter /) und als Modul in der Zentrale (unter /sys/).
+    [Parameter] public Type Page { get; set; } = default!;
+}

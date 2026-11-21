@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!-- StykkerSYS-Server: die Prozessliste dieser Maschine als Web-Oberfläche (Blazor Server, Port 17402) mit
+  <!-- StykkerSYS-Server: die Prozessliste dieser Maschine als Web-Oberfläche (Port 17402; Seiten, Skripte und API aus StykkerSys.Web, dieselben wie im Modul der Zentrale) mit
        Tray-Symbol. Nur auf 127.0.0.1 erreichbar. Das Fenster (StykkerSYS.exe) zeigt dieselben Seiten. -->
   <PropertyGroup>
     <!-- net10.0 statt net10.0-windows: nur so bindet das SDK blazor.web.js ein (Tray-Symbol folgt ohne WinForms) -->
@@ -17,6 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\StykkerSys.Web\StykkerSys.Web.csproj" />
     <ProjectReference Include="..\StykkerSys.Core\StykkerSys.Core.csproj" />
     <ProjectReference Include="..\StykkerSys.Platform.Windows\StykkerSys.Platform.Windows.csproj" />
     <ProjectReference Include="..\..\..\shared\src\Stykker.Shared\Stykker.Shared.csproj" />

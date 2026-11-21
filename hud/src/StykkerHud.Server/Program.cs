@@ -78,8 +78,11 @@ if (!first)
 // Die Stykker-Werkzeuge als Module in diesem Prozess (docs/plan-hub-module.md). Eine Zeile je Modul; sie laufen, solange
 // die Zentrale läuft. --no-modules lässt sie weg (Probeläufe ohne Eingriff in diese Maschine).
 var moduleList = new List<IStykkerModule>();
-if (!args.Contains("--no-modules") && OperatingSystem.IsWindows())
-    moduleList.Add(new StykkerDisplay.Module.DisplayModule(Console.WriteLine));
+if (!args.Contains("--no-modules"))
+{
+    moduleList.Add(new StykkerSys.Web.SysModule(Console.WriteLine));
+    if (OperatingSystem.IsWindows()) moduleList.Add(new StykkerDisplay.Module.DisplayModule(Console.WriteLine));
+}
 var modules = new StykkerModules(moduleList, Console.WriteLine);
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
@@ -117,7 +120,9 @@ ServiceForwarding.Use(app, pairing, routes, port, extraHostNames);
 PairingGate.Use(app, pairing, new PairingGateOptions("hud", "StykkerHUD", Home: "/hub", ExtraHostNames: extraHostNames,
     ModuleForPath: modules.ModuleOfPath));
 FrameAncestors.Use(app, hubPort: 0);   // die Zentrale zeigt sich nur selbst in einem Frame (den Monitor)
-app.UseStaticFiles();
+// no-cache: der Browser fragt jedes Mal nach (304, wenn gleich). Ohne die Angabe hält er hub.js nach einem Update
+// noch eine Weile in der alten Fassung.
+app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache" });
 DesignSystemHost.Map(app, DesignSystemHost.Resolve(args, "STYKKERHUD_DESIGN_SYSTEM"));
 
 // Die Seiten der Razor-Komponenten tragen Anti-Fälschungs-Metadaten: ohne diese Middleware antwortet "/" mit 500.

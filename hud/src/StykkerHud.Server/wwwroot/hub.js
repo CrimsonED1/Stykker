@@ -42,6 +42,8 @@
     nav.append(hub, el("span", { class: "sep" }));
     var externalStarted = false;
     modules.forEach(function (m) {
+      // Der Monitor steht nicht in der Leiste (erreichbar über die Kachel von SYS), außer er ist gerade offen
+      if (m.id === "monitor" && id !== "monitor") return;
       if (m.external && !externalStarted) { nav.append(el("span", { class: "sep" })); externalStarted = true; }
       var button = el("button", { type: "button", "data-id": m.id, class: "mod" + (m.up ? " up" : "") + (m.external ? " ext" : "") }, m.name);
       button.title = m.up ? m.url : m.name + " does not answer";
@@ -73,6 +75,12 @@
       t.metrics.forEach(function (x) {
         var box = el("div", { class: "metric" });
         box.append(el("div", { class: "v mono" }, x.value), el("div", { class: "k" }, x.label));
+        if (typeof x.fill === "number") {
+          var track = el("div", { class: "track" }), bar = el("i");
+          bar.style.width = Math.max(0, Math.min(100, x.fill)) + "%";
+          track.append(bar);
+          box.append(track);
+        }
         metrics.append(box);
       });
       tile.append(metrics);
@@ -94,6 +102,10 @@
     var foot = el("div", { class: "tile-foot" });
     foot.append(el("span", { class: "mono" }, "module"));
     foot.append(el("button", { type: "button", class: "btn", "data-id": m.id }, "Open"));
+    // Der Monitor (die Seite der Zentrale mit den Verläufen) ist über SYS erreichbar, er hat keine eigene Kachel
+    if (m.id === "sys" && modules.some(function (x) { return x.id === "monitor"; }))
+      foot.append(el("button", { type: "button", class: "btn", "data-id": "monitor" }, "Monitor"));
+    foot.append(el("a", { class: "btn", href: m.url, target: "_blank", rel: "noopener" }, "New tab"));
     tile.append(foot);
     var note = el("div", { class: "muted action-note", "aria-live": "polite" });
     note.id = "note-" + m.id;
@@ -132,7 +144,15 @@
   function drawTiles() {
     var tiles = document.getElementById("tiles");
     tiles.replaceChildren();
-    modules.forEach(function (m) {
+    // Zwei Gruppen: die Stykker-Werkzeuge (Module im Prozess und eigene auf ihrem Port), dann die Dienste. Der Monitor
+    // ist die Zentrale selbst und hat keine Kachel; SYS zeigt die Gesamtwerte (docs/plan-hub-module.md).
+    var tools = modules.filter(function (m) { return !m.external && m.id !== "monitor"; });
+    var services = modules.filter(function (m) { return m.external; });
+    function group(label) { tiles.append(el("div", { class: "group label" }, label)); }
+    if (tools.length) group("Stykker tools");
+    var ordered = tools.concat(services);
+    ordered.forEach(function (m, i) {
+      if (i === tools.length && services.length) group("Services");
       if (m.inProcess) { tiles.append(moduleTile(m)); return; }
       var tile = el("article", { class: "tile " + (m.up ? "up" : "down") });
       var top = el("div", { class: "tile-top" });

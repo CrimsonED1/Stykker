@@ -249,6 +249,38 @@ Nicht geprüft:
 - **Die Monitor-Kachel** steht noch (die neue Übersicht ohne Laufzustand ist M3); **Settings** je Modul und das
   Untermenü „Displays“ im HUD-Tray fehlen noch.
 
+### M2: SYS als Modul, M3: Übersicht (2026-11-21)
+
+| Wo | Was |
+|---|---|
+| `sys/src/StykkerSys.Web` (neu) | Seiten (`Components`, statisch über `HtmlRenderer`, ohne Router), Skripte und Stil (eingebettet), API und Aktionen (`SysWeb`), das Modul (`SysModule`). Alle Adressen der Seiten relativ. |
+| `sys/src/StykkerSys.Server` | Dünne Hülle: `SysWeb.AddServices` und `SysWeb.Map` unter `/`. Startet nicht, wenn die Zentrale SYS hat (Marke), und öffnet die Zentrale. |
+| `sys/src/StykkerSys.UI` | Hat die Zentrale SYS, startet das Fenster keinen Server und zeigt die Zentrale auf SYS. |
+| `shared/…/Modules/StandaloneApps.cs` | Eigenständige App ablösen (Fenster schließen, nach 10 s beenden; nur genau die Programmnamen) und die Marke `Local\Stykker.InHub.<id>`. |
+| `hud/…/Program.cs` | SYS-Modul in der Liste; statische Dateien mit `Cache-Control: no-cache` (sonst blieb `hub.js` nach einem Update alt). |
+| `hud/…/hub.js`, `hub.css` | Gruppen „Stykker tools“ und „Services“; keine Monitor-Kachel und kein Monitor in der Leiste (über „Monitor“ in der SYS-Kachel); Balken unter den Werten; „New tab“. |
+
+Geprüft (2026-11-21):
+
+- **Build:** Shared, SYS, Display und HUD (Release) ohne Warnungen.
+- **StykkerSYS-Server allein** (Port 18092, Temp-Kopplung): `/`, `/overview`, `/disks`, Skripte, Stil, `/api/snapshot`,
+  `/api/overview` mit 200.
+- **In der Zentrale** (18093): `/sys` leitet auf `/sys/`; Seiten und API unter `/sys/` mit 200; im Frame lädt die
+  Prozessliste (Zahl der Prozesse gesetzt), die Verweise bleiben unter `/sys/`. Kachel SYS mit CPU, GPU, Speicher und
+  Prozesszahl. Übersicht: Leiste „Hub, SYS, Display, LLM“, Kacheln SYS, Display, LLM; „Monitor“ öffnet den Monitor.
+  375 px ohne Überlauf. Keine Bilder (Regel: keine Bilder von SYS, auch nicht in der Zentrale).
+
+Nicht geprüft: Ablösen eines laufenden StykkerSYS (lief keiner); das Fenster StykkerSYS.exe mit der Zentrale; ein
+Gerät im Netz.
+
+### Was als Nächstes kommt
+
+- **M4 MeshShare** braucht vorher eine eigene Planung: der Abgleich zwischen PCs nutzt Pfade unter `/mesh/…` auf 17404
+  (Kollision mit einem Präfix `/mesh/`, darum Modul-Id `meshshare`), hat eine eigene Zugangsprüfung (`NetworkAccess`)
+  und Hintergrunddienste. Im HUD braucht es einen zweiten Listener auf 17404 und eine Prüfung mit einem zweiten PC.
+- **M5 LLM** wie geplant mit eigener Planung.
+- **Settings je Modul:** noch kein Modul hat eine eigene Einstellungsseite; der Knopf fehlt darum.
+
 ## 6. Was sich nicht ändert
 
 - Kopplung, Rollen je Modul, Cookie, Host-Regel, Weiterleitung für `forward`.

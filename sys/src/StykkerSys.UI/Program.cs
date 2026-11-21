@@ -13,6 +13,8 @@ namespace StykkerSys.UI;
 // Mit dem Schalter --gpu zeichnet es über die Grafikkarte.
 internal static class Program
 {
+    private static bool Dispose(IDisposable d) { d.Dispose(); return true; }
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -21,10 +23,14 @@ internal static class Program
             Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-gpu --disable-gpu-compositing");
 
         var url = $"http://127.0.0.1:{opt.Port}/" + (opt.Gpu ? "" : "?shell=1");
+        // Läuft SYS als Modul in der Zentrale, startet das Fenster keinen eigenen Server und zeigt SYS in der Zentrale
+        // (docs/plan-hub-module.md, Entscheidung 1). Die Marke setzt die Zentrale (StandaloneApps.MarkInHub).
+        bool inHub = OperatingSystem.IsWindows() && EventWaitHandle.TryOpenExisting(@"Local\Stykker.InHub.sys", out var marker) && Dispose(marker);
+        if (inHub) url = $"http://127.0.0.1:{StykkerPorts.Hub}/hub#sys";
         // Startet der Server nicht, zeigt das Fenster den Grund, statt ohne Meldung zu verschwinden.
         Process? started = null;
         string? startError = null;
-        try { started = EnsureServer(opt.Port, opt.Server); }
+        try { if (!inHub) started = EnsureServer(opt.Port, opt.Server); }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { startError = ex.Message; }
 
         var window = new PhotinoWindow()

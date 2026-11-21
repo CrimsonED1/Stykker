@@ -233,7 +233,7 @@
     async function poll() {
         if (document.hidden) return;
         try {
-            const response = await fetch("/api/overview", { cache: "no-store" });
+            const response = await fetch("api/overview", { cache: "no-store" });
             if (response.ok) render(await response.json());
         } catch {
             /* ein ausgefallener Abruf darf die Anzeige nicht anhalten: die alte Anzeige bleibt stehen */

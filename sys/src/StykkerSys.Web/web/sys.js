@@ -268,7 +268,7 @@
         // Nur auf der Prozessseite: auf der Laufwerkseite (/disks) fragt sonst die Prozessliste mit und hält die Messung wach
         if (!$("proc-rows")) return;
         try {
-            const response = await fetch("/api/snapshot", { cache: "no-store" });
+            const response = await fetch("api/snapshot", { cache: "no-store" });
             if (response.ok) render(await response.json());
         } catch {
             /* ein ausgefallener Abruf darf die Anzeige nicht anhalten: die alte Liste bleibt stehen */
@@ -352,12 +352,12 @@
             return;
         }
         if (action === "cancel") { clearConfirm(); return; }
-        if (action === "open") { toast(await act("/api/process/open", { pid: pids[0] })); return; }
+        if (action === "open") { toast(await act("api/process/open", { pid: pids[0] })); return; }
         if (action === "priority") {
             const level = button.dataset.level;
             toast(group
-                ? await actAll("/api/process/priority", pids, (pid) => ({ pid, level }))
-                : await act("/api/process/priority", { pid: pids[0], level }));
+                ? await actAll("api/process/priority", pids, (pid) => ({ pid, level }))
+                : await act("api/process/priority", { pid: pids[0], level }));
             tick();
             return;
         }
@@ -377,8 +377,8 @@
             clearConfirm();
             if (!target) return;
             const result = target.pids.length === 1
-                ? await act("/api/process/end", { pid: target.pids[0], tree: false })
-                : await actAll("/api/process/end", target.pids, (pid) => ({ pid, tree: false }));
+                ? await act("api/process/end", { pid: target.pids[0], tree: false })
+                : await actAll("api/process/end", target.pids, (pid) => ({ pid, tree: false }));
             toast(result);
             if (result.ok) tick();
         }

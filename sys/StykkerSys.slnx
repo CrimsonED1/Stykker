@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/StykkerSys.Core/StykkerSys.Core.csproj" />
     <Project Path="src/StykkerSys.Platform.Windows/StykkerSys.Platform.Windows.csproj" />
+    <Project Path="src/StykkerSys.Web/StykkerSys.Web.csproj" />
     <Project Path="src/StykkerSys.Server/StykkerSys.Server.csproj" />
     <Project Path="src/StykkerSys.UI/StykkerSys.UI.csproj" />
   </Folder>

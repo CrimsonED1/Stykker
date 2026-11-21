@@ -65,6 +65,11 @@ h2{margin:0;font:600 15px var(--font-mono);letter-spacing:.06em}
 .metric{background:var(--card-2);border:1px solid var(--line);border-radius:var(--radius-md);padding:6px 8px;min-width:0}
 .metric .v{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .metric .k{font-size:11px;color:var(--muted)}
+.metric .track{height:4px;background:var(--track);border-radius:2px;margin-top:5px;overflow:hidden}
+.metric .track i{display:block;height:100%;background:var(--m,var(--acc))}
+.tiles .group{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin-top:6px;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.tiles .group::after{content:"";flex:1;height:1px;background:var(--line)}
+.tile-foot a.btn{text-decoration:none;color:inherit}
 .actions{display:flex;flex-wrap:wrap;gap:6px}
 .toggle{display:inline-flex;align-items:center;gap:8px;padding:5px 10px 5px 6px;background:var(--card-2);border:1px solid var(--line);border-radius:999px;cursor:pointer}
 [data-theme="titan"] .toggle{border-radius:2px}
