@@ -5,15 +5,15 @@ Each tool builds on its own and has its own README and license.
 
 | Tool | Folder | What it does | License |
 | --- | --- | --- | --- |
-| **StykkerHub** | [`hub/`](hub/) | The hub: every Stykker tool in one window and one browser page, plus the system monitor (processor, memory, graphics, storage, network) | Apache-2.0 |
-| **StykkerSYS** | [`sys/`](sys/) | Process list: CPU, memory and GPU per process, with end, priority and open file location | Apache-2.0 |
+| **StykkerHub** | [`hub/`](hub/) | The hub: every Stykker tool in one window and one browser page, plus the system monitor (processor, memory, graphics, storage, network) | BUSL-1.1 |
+| **StykkerSYS** | [`sys/`](sys/) | Process list: CPU, memory and GPU per process, with end, priority and open file location | BUSL-1.1 |
 | **StykkerLLM** | [`llm/`](llm/) | Monitor and control center for local LLM servers (llama.cpp, Ollama, LM Studio, vLLM) | BUSL-1.1 |
-| **StykkerCmd** | [`cmd/`](cmd/) | Two-panel, keyboard-first file manager for Windows and Linux | Apache-2.0 |
-| **Stykker Starter** | [`starter/`](starter/) | Runs programs from a source folder as local copies and keeps them up to date | Apache-2.0 |
-| **StykkerMeshShare** | [`meshshare/`](meshshare/) | A shared folder on every PC, synced between the PCs without a central server; the phone opens it in the browser | Apache-2.0 |
-| **Stykker Display** | [`display/`](display/) | Turns single displays (a TV) on and off from the tray and keeps the choice across restarts | Apache-2.0 |
+| **StykkerCmd** | [`cmd/`](cmd/) | Two-panel, keyboard-first file manager for Windows and Linux | BUSL-1.1 |
+| **Stykker Starter** | [`starter/`](starter/) | Runs programs from a source folder as local copies and keeps them up to date | BUSL-1.1 |
+| **StykkerMeshShare** | [`meshshare/`](meshshare/) | A shared folder on every PC, synced between the PCs without a central server; the phone opens it in the browser | BUSL-1.1 |
+| **Stykker Display** | [`display/`](display/) | Turns single displays (a TV) on and off from the tray and keeps the choice across restarts | BUSL-1.1 |
 
-The license of a tool is the `LICENSE` file in its folder.
+The license of a tool is the `LICENSE` file in its folder. Since 2026-11-21 every tool and `shared/` are under the Business Source License 1.1 with the terms of StykkerLLM (personal and non-commercial use allowed, Apache-2.0 four years after a release), because the hub ships them together with StykkerLLM. Versions published before that date stay under the license they were published with (Apache-2.0).
 
 Working on the code, by hand or with a coding agent: read [`AGENTS.md`](AGENTS.md) first.
 

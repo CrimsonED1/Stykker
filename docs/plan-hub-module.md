@@ -345,3 +345,10 @@ Liste und die neuen Felder angepasst). Probelauf (18097, Temp-Konfiguration): `l
 eine belegte Id abgewiesen; Leiste, Kacheln und Liste zeigen beide; Starter-Kachel „1 of 1 programs running“ mit
 „Open Starter“. Nicht geprüft: „Open Starter“ ausgelöst (hätte dein Starter-Fenster nach vorn geholt); ein `frame` mit
 einem echten Dienst (StykkerHome).
+
+### L0: Lizenz (2026-11-21)
+
+Alle Werkzeuge und `shared/` stehen unter BUSL-1.1 mit den Bedingungen von StykkerLLM (Lizenzgeber, Nutzung privat und
+nicht kommerziell, Wechsel zu Apache-2.0 vier Jahre nach einer Veröffentlichung); je Werkzeug nur „Licensed Work“
+angepasst, Kontakt über das Repo `Stykker`. README-Tabellen und Lizenzhinweise der READMEs angepasst. Was vor diesem Tag
+unter Apache-2.0 veröffentlicht wurde, bleibt unter Apache-2.0 (eine Lizenz lässt sich nicht rückwirkend ändern).
