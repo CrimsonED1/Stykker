@@ -18,7 +18,7 @@ public static class FrameAncestors
         return name == null ? Self : $"{Self} {scheme}://{name}:{hubPort}";
     }
 
-    public static void Use(WebApplication app, int hubPort) => app.Use(async (context, next) =>
+    public static void Use(IApplicationBuilder app, int hubPort) => app.Use(async (context, next) =>
     {
         context.Response.Headers.ContentSecurityPolicy =
             "frame-ancestors " + Policy(context.Request.Scheme, context.Request.Host.Value, hubPort);

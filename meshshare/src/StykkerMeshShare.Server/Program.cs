@@ -3,7 +3,6 @@ using Stykker.Shared.Web;
 using Stykker.Shared.Windows;
 using StykkerMeshShare.Core;
 using StykkerMeshShare.Server;
-using StykkerMeshShare.Server.Components;
 
 // StykkerMeshShare-Server: ein geteilter Ordner auf jedem PC. Jeder PC gleicht seinen Ordner mit allen anderen ab,
 // die er kennt (von Hand eingetragen oder im Heimnetz gefunden). Es gibt keinen zentralen Server.
@@ -37,25 +36,22 @@ if (args.Contains("--help") || args.Contains("-h"))
     return;
 }
 
-string? Arg(string name) => args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
-IEnumerable<string> Args(string name)
-{
-    for (int i = 0; i < args.Length - 1; i++) if (args[i] == name) yield return args[i + 1];
-}
-
-int port = int.TryParse(Arg("--port"), out var parsedPort) ? parsedPort : StykkerPorts.MeshShare;
-int hubPort = int.TryParse(Arg("--hub-port"), out var parsedHub) ? parsedHub : StykkerPorts.Hub;
+var setup = MeshSetup.From(args);
+int port = setup.Port;
+int hubPort = int.TryParse(args.SkipWhile(a => a != "--hub-port").Skip(1).FirstOrDefault(), out var parsedHub) ? parsedHub : StykkerPorts.Hub;
 bool noBrowser = args.Contains("--no-browser");
-bool localOnly = args.Contains("--local-only");
+bool localOnly = setup.LocalOnly;
 string url = $"http://127.0.0.1:{port}/";
-string dataDir = Path.GetFullPath(Arg("--data-dir") ?? Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Stykker", "MeshShare"));
-Directory.CreateDirectory(dataDir);
-var settings = new ServerSettings(dataDir);
-string folder = Path.GetFullPath(Arg("--folder") ?? settings.Folder ?? Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "StykkerMeshShare"));
-if (Arg("--folder") != null) settings.SetFolder(folder);
-string nodeName = Arg("--name") ?? Environment.MachineName;
+string folder = setup.Folder;
+
+// Läuft MeshShare schon als Modul in der Zentrale, nicht ein zweites Mal starten (docs/plan-meshshare-modul.md).
+if (Stykker.Shared.Modules.StandaloneApps.InHub("meshshare"))
+{
+    Console.WriteLine("StykkerMeshShare runs in the Stykker hub. Opening the hub.");
+    if (!noBrowser) ToolHost.OpenBrowser($"http://127.0.0.1:{StykkerPorts.Hub}/hub#meshshare");
+    Environment.ExitCode = 3;
+    return;
+}
 
 // Ein Server je Port: läuft schon einer, öffnet ein zweiter Start nur die Oberfläche.
 using var single = ToolHost.ClaimPort("StykkerMeshShare", port, out bool first);
@@ -65,36 +61,17 @@ if (!first)
     return;
 }
 
-var node = new MeshNode(new MeshOptions { Folder = folder, DataDir = dataDir, NodeName = nodeName });
-if (settings.MinFreeGb is double minFreeGb) node.MinFreeBytes = (long)(minFreeGb * 1024 * 1024 * 1024);
-
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.UseUrls(localOnly ? $"http://127.0.0.1:{port}" : $"http://*:{port}");
 // Die Grenze für den Rumpf bleibt (30 MB); nur /api/upload hebt sie für sich auf.
-if (!Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot"))) builder.WebHost.UseStaticWebAssets();
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
-builder.Services.AddSingleton(node);
-builder.Services.AddSingleton(settings);
-builder.Services.AddSingleton<FolderWatcher>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<FolderWatcher>());
-builder.Services.AddSingleton(sp => new PeerManager(node, settings, port, !localOnly && !args.Contains("--no-discovery"), Args("--peer")));
-builder.Services.AddHostedService(sp => sp.GetRequiredService<PeerManager>());
-builder.Services.AddRazorComponents();
+var node = MeshWeb.AddServices(builder.Services, setup);
 
 var app = builder.Build();
 
-// Zugang: nur das eigene Netz (bis zur Kopplung). Steht vor allem anderen.
-NetworkAccess.Use(app);
-FrameAncestors.Use(app, hubPort);
-app.UseStaticFiles();
-DesignSystemHost.Map(app, DesignSystemHost.Resolve(args, "STYKKERMESHSHARE_DESIGN_SYSTEM"));
-app.UseAntiforgery();
-
-var version = typeof(MeshNode).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
-MeshEndpoints.Map(app, node);
-UiEndpoints.Map(app, node, settings, port, localOnly, version);
-
-app.MapRazorComponents<App>();
+// Zugang (nur das eigene Netz), Frame nur für die Zentrale, Design-System, dann Abgleich, Seite und API unter "/".
+// Dieselbe Kette nimmt die Zentrale für Port 17404, wenn MeshShare dort als Modul läuft.
+MeshWeb.UsePipeline(app, setup, hubPort, DesignSystemHost.Resolve(args, "STYKKERMESHSHARE_DESIGN_SYSTEM"), allowShutdown: true);
 
 try { await app.StartAsync(); }
 catch (IOException ex)

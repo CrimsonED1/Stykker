@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/StykkerMeshShare.Core/StykkerMeshShare.Core.csproj" />
+    <Project Path="src/StykkerMeshShare.Web/StykkerMeshShare.Web.csproj" />
     <Project Path="src/StykkerMeshShare.Server/StykkerMeshShare.Server.csproj" />
     <Project Path="src/StykkerMeshShare.UI/StykkerMeshShare.UI.csproj" />
   </Folder>

@@ -78,13 +78,20 @@ if (!first)
 
 // Die Stykker-Werkzeuge als Module in diesem Prozess (docs/plan-hub-module.md). Eine Zeile je Modul; sie laufen, solange
 // die Zentrale läuft. --no-modules lässt sie weg (Probeläufe ohne Eingriff in diese Maschine).
+// --modules a,b lädt nur diese; --no-takeover lässt laufende eigenständige Apps in Ruhe; --mesh-port, --mesh-folder,
+// --mesh-data-dir, --mesh-local-only, --mesh-peer, --mesh-no-discovery stellen MeshShare für Probeläufe um.
+string designSystem = DesignSystemHost.Resolve(args, "STYKKERHUB_DESIGN_SYSTEM");
+var onlyModules = args.SkipWhile(a => a != "--modules").Skip(1).FirstOrDefault()?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+bool Wanted(string id) => !args.Contains("--no-modules") && (onlyModules == null || onlyModules.Contains(id));
 var moduleList = new List<IStykkerModule>();
-if (!args.Contains("--no-modules"))
-{
-    moduleList.Add(new StykkerSys.Web.SysModule(Console.WriteLine));
-    if (OperatingSystem.IsWindows()) moduleList.Add(new StykkerDisplay.Module.DisplayModule(Console.WriteLine));
-}
+if (Wanted("sys")) moduleList.Add(new StykkerSys.Web.SysModule(Console.WriteLine));
+if (Wanted("display") && OperatingSystem.IsWindows()) moduleList.Add(new StykkerDisplay.Module.DisplayModule(Console.WriteLine));
+if (Wanted("meshshare"))
+    moduleList.Add(new StykkerMeshShare.Server.MeshShareModule(StykkerMeshShare.Server.MeshSetup.From(args, "--mesh-"), port, designSystem,
+        takeOver: !args.Contains("--no-takeover"), Console.WriteLine));
 var modules = new StykkerModules(moduleList, Console.WriteLine);
+// Module mit eigenem Port (MeshShare: 17404) vor dem Bauen vorbereiten: die laufende App ablösen, damit der Port frei ist
+await modules.PrepareAsync(CancellationToken.None);
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
 // Jedes Modul behält den Datenordner seiner eigenständigen App: %LOCALAPPDATA%\Stykker\<Name>
@@ -95,7 +102,7 @@ modules.AddServices(builder.Services, info => new ModuleContext(Path.Combine(
 var hubFile = new HubConfigFile(hubConfig ?? HubModules.DefaultFile(), () => ServiceTargetRule.ReadThisPcAddresses());
 var routes = ServiceForwarding.Plan(hubModules, port, hubFile, Console.WriteLine);
 // Ohne Netzschalter nur die eigene Maschine. Mit ihm auch das Netz – dort prüft PairingGate jede Anfrage.
-builder.WebHost.UseUrls(ServiceForwarding.Urls(port, network, routes));
+builder.WebHost.UseUrls(ServiceForwarding.Urls(port, network, routes).Concat(modules.ExtraUrls()).ToArray());
 // Aus dem Build-Ordner (nicht veröffentlicht): CSS und die Seiten aus den Quellen statt aus wwwroot
 if (!Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot"))) builder.WebHost.UseStaticWebAssets();
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
@@ -116,6 +123,8 @@ var app = builder.Build();
 app.UseWebSockets();
 // Die Weiterleitungen stehen vor der Zugangsprüfung der Zentrale; sie prüfen jede Anfrage auf ihrem Port selbst.
 ServiceForwarding.Use(app, pairing, routes, port, extraHostNames);
+// Ebenso die Ports der Module (MeshShare 17404): dort gilt deren eigene Prüfung, nicht die der Zentrale.
+modules.UsePorts(app);
 // Zugang: diese Maschine ohne Anmeldung, das Netz nur mit Netzschalter und gekoppeltem Gerät. Steht vor allem anderen.
 // Pfade eines Moduls (/display/…) prüfen die Rolle des Geräts in diesem Modul, alles andere die Rolle in "hud".
 PairingGate.Use(app, pairing, new PairingGateOptions("hud", "StykkerHub", Home: "/hub", ExtraHostNames: extraHostNames,
@@ -124,7 +133,7 @@ FrameAncestors.Use(app, hubPort: 0);   // die Zentrale zeigt sich nur selbst in 
 // no-cache: der Browser fragt jedes Mal nach (304, wenn gleich). Ohne die Angabe hält er hub.js nach einem Update
 // noch eine Weile in der alten Fassung.
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache" });
-DesignSystemHost.Map(app, DesignSystemHost.Resolve(args, "STYKKERHUB_DESIGN_SYSTEM"));
+DesignSystemHost.Map(app, designSystem);
 
 // Die Seiten der Razor-Komponenten tragen Anti-Fälschungs-Metadaten: ohne diese Middleware antwortet "/" mit 500.
 app.UseAntiforgery();

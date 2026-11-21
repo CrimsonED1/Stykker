@@ -25,7 +25,7 @@ public static class UiEndpoints
     };
     private static readonly FileExtensionContentTypeProvider Types = new();
 
-    public static void Map(WebApplication app, MeshNode node, ServerSettings settings, int port, bool localOnly, string version)
+    public static void Map(IEndpointRouteBuilder app, MeshNode node, ServerSettings settings, int port, bool localOnly, string version, bool allowShutdown = true)
     {
         app.MapGet("/api/ping", () => Results.Json(new { app = "StykkerMeshShare", module = "meshshare", version }));
 
@@ -130,7 +130,7 @@ public static class UiEndpoints
         app.MapPost("/api/peers/remove", (HttpContext ctx, PeerRequest body, PeerManager peers) => LocalOnly(ctx, "PCs are removed on the PC itself.", () =>
             peers.Remove(body.Address ?? "") ? new Result(true, "Removed.") : new Result(false, "Not in the list.")));
         // Den Server beenden: nur vom PC selbst (das Fenster ruft es bei „Quit“, damit mit der GUI auch der Abgleich endet).
-        app.MapPost("/api/shutdown", (HttpContext ctx, IHostApplicationLifetime lifetime) => LocalOnly(ctx, "Only the PC itself can shut StykkerMeshShare down.", () =>
+        if (allowShutdown) app.MapPost("/api/shutdown", (HttpContext ctx, IHostApplicationLifetime lifetime) => LocalOnly(ctx, "Only the PC itself can shut StykkerMeshShare down.", () =>
         {
             _ = Task.Run(async () => { await Task.Delay(300); lifetime.StopApplication(); });   // erst antworten, dann beenden
             return new Result(true, "StykkerMeshShare shuts down.");

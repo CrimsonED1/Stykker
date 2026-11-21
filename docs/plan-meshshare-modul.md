@@ -94,3 +94,31 @@ erreichbar ist.
 | **M-a** | Port 17404 im Hub mit eigenem Zweig (ohne Kopplung, wie heute)? | Ja; sonst brechen andere PCs und die Handy-App |
 | **M-b** | Echter Ordner erst nach einem Lauf mit Temp-Ordnern und deiner Freigabe? | Ja |
 | **M-c** | Hinweise von MeshShare (neue Dateien, Fehler) im Hub-Tray? | Ja, über ein Untermenü „MeshShare“ |
+
+## 7. Stand der Umsetzung (2026-11-21)
+
+| Wo | Was |
+|---|---|
+| `meshshare/src/StykkerMeshShare.Web` (neu) | Seite (`HtmlRenderer`, ohne Router), Skripte, Stil, Manifest, Symbole (eingebettet), `MeshEndpoints`, `UiEndpoints`, `NetworkAccess`, Dienste; `MeshSetup` (Argumente, auch mit Vorsilbe `--mesh-`), `MeshWeb` (`AddServices`, `MapRoot`, `MapUi`, `UsePipeline`), `MeshShareModule`. Alle Adressen der Seite relativ. |
+| `meshshare/src/StykkerMeshShare.Server` | Dünne Hülle um `MeshWeb` unter `/`; startet nicht, wenn die Zentrale MeshShare hat. Das Fenster bleibt unverändert: es fragt 17404, und dort antwortet dann die Zentrale. |
+| `shared/…/Modules` | `IStykkerPortModule` (zusätzliche Ports, `PrepareAsync`, eigene Kette), `StykkerModules.PrepareAsync`/`ExtraUrls`/`UsePorts`; ein Modul, dessen Vorbereitung scheitert, bekommt keine Dienste. |
+| `hub/…/Program.cs` | MeshShare-Modul; Schalter `--modules`, `--no-takeover` und `--mesh-…` für Probeläufe. |
+
+- Auf 17404 verwirft die Kette des Moduls zuerst den Treffer des Routings der Zentrale; sonst antworteten dort auch
+  `/hub` und der Monitor, und `/` gab 500.
+- Unter `/meshshare/`: Änderungen (alles außer GET) nur für Admins von MeshShare; `/api/shutdown` und `/mesh/…` gibt es
+  dort nicht.
+
+Geprüft (Probelauf nur mit Temp-Ordnern, `--local-only`, Ports 18095/18404/18405; das echte MeshShare lief weiter):
+
+- **Build** ohne Warnungen (Shared, MeshShare, Hub). **Tests:** MeshShare 87/87, Shared 355/355, SYS 38/38.
+- Hub-Modul (A) und eigenständiger Server (B) gleichen in beide Richtungen ab; eine über `/meshshare/api/upload`
+  hochgeladene Datei kommt bei B an; Herunterladen über die Zentrale geht.
+- Port 18404: Seite, Skripte, Symbole, Manifest, `/ds`, `/mesh/hello`, `/api/status` 200; `/hub` 404;
+  `/api/shutdown` nicht vorhanden. Port 18095: `/meshshare/` im Frame mit beiden Dateien und dem zweiten PC;
+  `/meshshare/mesh/hello`, `/mesh/hello` 404; Ausbruch mit `..` 404.
+- Kachel: „In sync“, PCs online, Dateien, Größe; „Sync“ pausiert („Sync paused“) und setzt fort.
+
+Nicht geprüft: ein echter zweiter PC; die Web-App am Handy und `tailscale serve` (17444); eine ältere MeshShare-Version
+als Gegenstelle; das Ablösen einer laufenden App (im Probelauf `--no-takeover`); ein Viewer im Netz; der echte Ordner
+(**M-b:** erst nach deiner Freigabe).

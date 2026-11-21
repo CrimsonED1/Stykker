@@ -53,9 +53,36 @@ public sealed class StykkerModules
 
     public string? ModuleOfPath(string path) => ModuleOfPath(path, _modules.Select(m => m.Info.Id));
 
+    // Vor dem Bauen: Module mit eigenem Port vorbereiten (App ablösen, Port frei machen). Ein Fehler schaltet nur das Modul ab.
+    public async Task PrepareAsync(CancellationToken ct)
+    {
+        foreach (var module in _modules.OfType<IStykkerPortModule>().Where(m => !_failed.ContainsKey(m.Info.Id)))
+        {
+            try { await module.PrepareAsync(ct); }
+            catch (Exception ex) { Fail(module, "prepare", ex); }
+        }
+    }
+
+    // Die zusätzlichen Adressen für UseUrls.
+    public IEnumerable<string> ExtraUrls() =>
+        _modules.OfType<IStykkerPortModule>().Where(m => !_failed.ContainsKey(m.Info.Id))
+            .SelectMany(m => m.ExtraPorts.Select(p => m.ExtraPortsLocalOnly ? $"http://127.0.0.1:{p}" : $"http://*:{p}"));
+
+    // Vor der Prüfung der Zentrale: Anfragen auf dem Port eines Moduls gehen ganz in dessen eigene Kette.
+    public void UsePorts(WebApplication app)
+    {
+        foreach (var module in _modules.OfType<IStykkerPortModule>().Where(m => !_failed.ContainsKey(m.Info.Id)))
+            foreach (var port in module.ExtraPorts)
+            {
+                var p = port;
+                app.MapWhen(c => c.Connection.LocalPort == p, branch => module.MapPort(branch));
+            }
+    }
+
     public void AddServices(IServiceCollection services, Func<ModuleInfo, ModuleContext> context)
     {
-        foreach (var module in _modules)
+        // Ein Modul, dessen Vorbereitung scheiterte (z. B. Port belegt), bekommt keine Dienste: sonst liefe es halb.
+        foreach (var module in _modules.Where(m => !_failed.ContainsKey(m.Info.Id)))
             Guard(module, () => module.AddServices(services, context(module.Info)), "load");
     }
 

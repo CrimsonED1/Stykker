@@ -54,7 +54,7 @@ window.MS = (() => {
         if (busy) return;
         busy = true;
         try {
-            const st = await fetch("/api/status").then((r) => r.json());
+            const st = await fetch("api/status").then((r) => r.json());
             lastStatus = st;
             for (const fn of listeners) {
                 try { fn(st); } catch (e) { console.error(e); }

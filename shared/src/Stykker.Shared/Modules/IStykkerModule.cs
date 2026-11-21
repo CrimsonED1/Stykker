@@ -27,6 +27,22 @@ public interface IStykkerModule
     Task<ModuleTile> RunAsync(string actionId, CancellationToken ct);
 }
 
+// Ein Modul mit eigenem Port neben der Zentrale (MeshShare: der Abgleich zwischen den PCs auf 17404,
+// docs/plan-meshshare-modul.md). Auf diesem Port gilt nicht die Prüfung der Zentrale, sondern die des Moduls.
+public interface IStykkerPortModule : IStykkerModule
+{
+    IReadOnlyList<int> ExtraPorts { get; }
+
+    // true: nur auf 127.0.0.1, sonst im ganzen Netz.
+    bool ExtraPortsLocalOnly { get; }
+
+    // Vor dem Bauen der Web-Anwendung: z. B. die eigenständige App ablösen, damit der Port frei ist.
+    Task PrepareAsync(CancellationToken ct);
+
+    // Die ganze Kette für Anfragen auf diesen Ports (Prüfung, Seiten, API).
+    void MapPort(Microsoft.AspNetCore.Builder.IApplicationBuilder branch);
+}
+
 // Id: klein, Buchstaben, Ziffern und "-"; zugleich der Pfad (/display/) und der Rollenschlüssel in der Kopplung.
 public sealed record ModuleInfo(string Id, string Name, string What, string Color);
 

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- Die Web-Seite von StykkerMeshShare ohne Host: Seite (statisch gerendert), Skripte, API, Abgleich mit den anderen PCs
+       und das Modul für die Zentrale. StykkerMeshShare-Server und die Zentrale (StykkerHub-Server) hängen sie ein
+       (docs/plan-meshshare-modul.md). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StykkerMeshShare.Web</AssemblyName>
+    <RootNamespace>StykkerMeshShare.Server</RootNamespace>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Wann dieser Build entstand (UTC). Die PCs melden es einander; wer älter ist, steht als „outdated“ da. -->
+    <AssemblyMetadata Include="BuildTime" Value="$([System.DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StykkerMeshShare.Core\StykkerMeshShare.Core.csproj" />
+    <ProjectReference Include="..\..\..\shared\src\Stykker.Shared\Stykker.Shared.csproj" />
+  </ItemGroup>
+
+  <!-- Stil, Skripte, Manifest und Symbole eingebettet: so liegen sie unter jedem Präfix neben der Seite. -->
+  <ItemGroup>
+    <EmbeddedResource Include="web\**\*" LogicalName="meshshare/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

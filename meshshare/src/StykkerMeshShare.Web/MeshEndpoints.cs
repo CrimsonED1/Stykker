@@ -8,7 +8,7 @@ public sealed record MeshPauseRequest(bool Paused, string? By);
 
 public static class MeshEndpoints
 {
-    public static void Map(WebApplication app, MeshNode node)
+    public static void Map(IEndpointRouteBuilder app, MeshNode node)
     {
         app.MapGet("/mesh/hello", () => Results.Json(Hello.Of(node, node.Seq)));
         // Angehalten (Sync-Pause): nichts herausgeben. Neuere PCs fragen gar nicht erst (sie sehen es im Hallo).

@@ -23,6 +23,7 @@
     <!-- Die Stykker-Werkzeuge als Module im Prozess (docs/plan-hub-module.md); die Liste steht in Program.cs -->
     <ProjectReference Include="..\..\..\display\src\StykkerDisplay.Module\StykkerDisplay.Module.csproj" />
     <ProjectReference Include="..\..\..\sys\src\StykkerSys.Web\StykkerSys.Web.csproj" />
+    <ProjectReference Include="..\..\..\meshshare\src\StykkerMeshShare.Web\StykkerMeshShare.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

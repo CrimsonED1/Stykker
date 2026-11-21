@@ -23,7 +23,7 @@
 
     async function loadFiles() {
         let answer;
-        try { answer = await fetch("/api/files").then((r) => r.json()); }
+        try { answer = await fetch("api/files").then((r) => r.json()); }
         catch { return; }
         files = answer.files ?? [];
         nodes = answer.nodes ?? [];
@@ -70,8 +70,8 @@
                 const open = !f.here
                     ? `<span title="Not on this PC">${name}</span>`
                     : f.viewable
-                        ? `<a href="/api/download?path=${path}&inline=1" target="_blank" rel="noopener" title="Open ${name}">${name}</a>`
-                        : `<a href="/api/download?path=${path}" title="Download ${name}">${name}</a>`;
+                        ? `<a href="api/download?path=${path}&inline=1" target="_blank" rel="noopener" title="Open ${name}">${name}</a>`
+                        : `<a href="api/download?path=${path}" title="Download ${name}">${name}</a>`;
                 const badge = f.conflict ? `<span class="badge warn" title="Changed on two PCs at the same time; both versions are kept">conflict</span>` : "";
                 const on = many ? nodes.map((n) => {
                     const s = stateOn(f, n.id);
@@ -79,7 +79,7 @@
                     return `<span class="ms-pc" title="${esc(n.name)}${n.self ? " (this PC)" : ""}: ${what}"><i class="ms-dot ${s}"></i>${esc(short(n.name))}</span>`;
                 }).join("") : "";
                 const dl = f.here
-                    ? `<a class="quiet sq ms-dl" href="/api/download?path=${path}" download aria-label="Download ${name}" title="Download"><svg class="ic"><use href="#i-arrow-down" /></svg></a>`
+                    ? `<a class="quiet sq ms-dl" href="api/download?path=${path}" download aria-label="Download ${name}" title="Download"><svg class="ic"><use href="#i-arrow-down" /></svg></a>`
                     : `<span class="ms-dl"></span>`;
                 return `<div class="ms-row ms-frow${sel ? " sel" : ""}${f.here ? "" : " away"}">`
                     + `<input type="checkbox" data-sel="${esc(f.path)}" aria-label="Select ${name}"${sel ? " checked" : ""} />`
@@ -188,19 +188,19 @@
         if (action.kind === "send") {
             const removeHere = body.querySelector("input[name=remove-here]")?.checked ?? false;
             if (!pcs.length) return err("Choose at least one PC.");
-            r = await post("/api/files/send", { paths, to: pcs, removeHere });
+            r = await post("api/files/send", { paths, to: pcs, removeHere });
         } else if (action.kind === "delete") {
             if (!pcs.length) return err("Choose at least one PC.");
-            r = await post("/api/files/delete", { paths, on: pcs });
+            r = await post("api/files/delete", { paths, on: pcs });
         } else if (action.kind === "rename") {
             const name = (body.querySelector("[name=name]").value || "").trim();
             if (!name || name.includes("/") || name.includes("\\")) return err("Enter a name without slashes.");
             const from = paths[0];
             const folder = dir(from);
-            r = await post("/api/files/move", { moves: [{ from, to: folder ? `${folder}/${name}` : name }] });
+            r = await post("api/files/move", { moves: [{ from, to: folder ? `${folder}/${name}` : name }] });
         } else if (action.kind === "move") {
             const folder = (body.querySelector("[name=folder]").value || "").trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
-            r = await post("/api/files/move", { moves: paths.map((from) => ({ from, to: folder ? `${folder}/${base(from)}` : base(from) })) });
+            r = await post("api/files/move", { moves: paths.map((from) => ({ from, to: folder ? `${folder}/${base(from)}` : base(from) })) });
         }
         if (!r?.ok) return err(r?.message ?? "That did not work.");
         toast(r.message ?? "Done");
@@ -306,7 +306,7 @@
                 resolve(ok);
             };
             cancel.addEventListener("click", () => xhr.abort());
-            xhr.open("POST", `/api/upload?path=${encodeURIComponent(item.path)}${query}`);
+            xhr.open("POST", `api/upload?path=${encodeURIComponent(item.path)}${query}`);
             xhr.upload.onprogress = (e) => {
                 if (!e.lengthComputable) return;
                 const p = Math.round((e.loaded / e.total) * 100);

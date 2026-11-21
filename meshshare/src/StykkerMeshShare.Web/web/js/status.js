@@ -178,7 +178,7 @@
         e.preventDefault();
         const value = Number($("minfree-gb").value);
         if (!Number.isFinite(value) || value < 0) { toast("Enter a number of GB, 0 or more.", true); return; }
-        const r = await post("/api/settings/min-free", { gb: value });
+        const r = await post("api/settings/min-free", { gb: value });
         toast(r.message ?? "", !r.ok);
         if (r.ok) $("minfree-form").hidden = true;
         tick();
@@ -186,7 +186,7 @@
 
     $("notes").addEventListener("click", async (e) => {
         if (!e.target.closest("#allow")) return;
-        const r = await post("/api/allow-deletes");
+        const r = await post("api/allow-deletes");
         toast(r.message ?? "Done", !r.ok);
         tick();
     });
@@ -206,7 +206,7 @@
         clearTimeout(checkTimer);
         checkTimer = setTimeout(async () => {
             if (!path.value.trim()) return;
-            const r = await post("/api/folder/check", { path: path.value });
+            const r = await post("api/folder/check", { path: path.value });
             check.textContent = r.message ?? "";
             check.classList.toggle("bad", !r.ok);
             check.classList.toggle("good", !!r.ok);
@@ -219,7 +219,7 @@
         apply.setAttribute("aria-busy", "true");
         apply.disabled = true;
         try {
-            const r = await post("/api/folder", { path: path.value, move });
+            const r = await post("api/folder", { path: path.value, move });
             toast(r.message ?? (r.ok ? "Changed" : "Failed"), !r.ok);
             if (r.ok) { form.hidden = true; MS.filesChanged?.(); }
         } finally {
@@ -233,14 +233,14 @@
     $("add-peer").addEventListener("submit", async (e) => {
         e.preventDefault();
         const input = $("peer-address");
-        const r = await post("/api/peers", { address: input.value });
+        const r = await post("api/peers", { address: input.value });
         toast(r.message ?? (r.ok ? "Added" : "Failed"), !r.ok);
         if (r.ok) input.value = "";
         tick();
     });
     // Sync-Pause: dieser PC (Knopf in der Kopfzeile der Karte) oder ein anderer (Knopf in seiner Zeile).
     async function syncPause(address, paused) {
-        const r = await post("/api/sync-pause", { address, paused });
+        const r = await post("api/sync-pause", { address, paused });
         toast(r.message ?? "", !r.ok);
         tick();
     }
@@ -253,13 +253,13 @@
     $("peers").addEventListener("click", async (e) => {
         const button = e.target.closest("button[data-remove]");
         if (!button) return;
-        const r = await post("/api/peers/remove", { address: button.dataset.remove });
+        const r = await post("api/peers/remove", { address: button.dataset.remove });
         toast(r.message ?? "Removed", !r.ok);
         tick();
     });
 
     $("open-folder").addEventListener("click", async () => {
-        const r = await post("/api/open-folder");
+        const r = await post("api/open-folder");
         if (!r.ok) toast(r.message ?? "Could not open the folder", true);
     });
 })();

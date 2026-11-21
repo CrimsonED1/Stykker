@@ -92,7 +92,7 @@
             ? (now ? [waiting[0], currentPath, ...waiting.slice(1)] : [currentPath, ...waiting])
             : waiting;
         waitingOrder = waiting;
-        const r = await post("/api/queue/order", { paths: order });
+        const r = await post("api/queue/order", { paths: order });
         if (!r.ok) toast(r.message ?? "Could not change the order", true);
         else if (announce) set("queue-live", announce);
         tick();
@@ -118,7 +118,7 @@
             saveOrder([path, ...waitingOrder.filter((p) => p !== path)], true, `${path} loads now`);
         } else if (skip || unskip) {
             const path = (skip ?? unskip).dataset.skip ?? unskip.dataset.unskip;
-            const r = await post("/api/queue/skip", { path, skip: !!skip });
+            const r = await post("api/queue/skip", { path, skip: !!skip });
             toast(r.message ?? "", !r.ok);
             tick();
         }

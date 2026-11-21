@@ -56,7 +56,7 @@ public static class NetworkAccess
             && parts[3].Equals("net", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static void Use(WebApplication app) => app.Use(async (context, next) =>
+    public static void Use(IApplicationBuilder app) => app.Use(async (context, next) =>
     {
         // HTTPS über „tailscale serve“ (für die Web-App am Handy): Tailscale nimmt TLS auf diesem PC an und reicht die
         // Anfrage von 127.0.0.1 weiter, mit der echten Adresse in X-Forwarded-For und dem Schema in

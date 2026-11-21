@@ -15,5 +15,7 @@
     <Project Path="../sys/src/StykkerSys.Core/StykkerSys.Core.csproj" />
     <Project Path="../sys/src/StykkerSys.Platform.Windows/StykkerSys.Platform.Windows.csproj" />
     <Project Path="../sys/src/StykkerSys.Web/StykkerSys.Web.csproj" />
+    <Project Path="../meshshare/src/StykkerMeshShare.Core/StykkerMeshShare.Core.csproj" />
+    <Project Path="../meshshare/src/StykkerMeshShare.Web/StykkerMeshShare.Web.csproj" />
   </Folder>
 </Solution>

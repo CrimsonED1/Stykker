@@ -35,7 +35,7 @@ public static class DesignSystemHost
         ?? DefaultFolder;
 
     // Fehlt der Ordner, läuft die Seite ohne ihre Stile weiter – und die Konsole sagt, wo gesucht wurde.
-    public static void Map(WebApplication app, string folder)
+    public static void Map(IApplicationBuilder app, string folder)
     {
         if (Directory.Exists(folder))
         {
