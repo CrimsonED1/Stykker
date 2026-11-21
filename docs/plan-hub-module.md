@@ -138,7 +138,7 @@ HTTP-Vertrag (`/api/module` mit `contract: 1`), bekommt er Kachel und Aktionen w
 - **Ein Modul neu laden geht nur mit dem ganzen Hub.** Einstellungen, die ohne Neustart wirken sollen, muss das Modul
   selbst neu lesen.
 - **Ein Update betrifft alles:** neue Version = Hub neu starten.
-- **Lizenzen:** seit L0 (unten) alles BUSL-1.1; offen nur der QR-Encoder in `shared/` (früher als Apache-2.0 entschieden).
+- **Lizenzen:** seit L0 (unten) alle Werkzeuge BUSL-1.1; `shared/` bleibt Apache-2.0.
 
 ## 4. Schritte
 
@@ -207,7 +207,8 @@ Von dir entschieden:
 3. **LLM nutzt die gemeinsamen Bausteine** (`Stykker.Shared`: Prüfung, Host-Regel, Frame-Regel) statt eigener, im
    Schritt M5.
 4. **Lizenz: alles BUSL-1.1.** Alle Werkzeuge und `shared/` wechseln auf BUSL-1.1, wie StykkerLLM. Eigener Schritt
-   vor M5 (L0, unten); die Bedingungen (Change Date, Additional Use Grant) übernimmt er von StykkerLLM.
+   vor M5 (L0, unten); die Bedingungen (Change Date, Additional Use Grant) übernimmt er von StykkerLLM. Nachtrag 2026-11-21: `shared/`
+   bleibt doch Apache-2.0 (L0 unten).
 5. **Starter und Hub:** Der Starter startet der Hub und startet es nach einem Absturz neu. Ohne Hub läuft er allein
    weiter, mit seinem Server auf 17405. „Stop when the hub closes“ gibt es beim Starter nicht.
 
@@ -344,10 +345,13 @@ einem echten Dienst (StykkerHome).
 
 ### L0: Lizenz (2026-11-21)
 
-Alle Werkzeuge und `shared/` stehen unter BUSL-1.1 mit den Bedingungen von StykkerLLM (Lizenzgeber, Nutzung privat und
+Alle Werkzeuge stehen unter BUSL-1.1 mit den Bedingungen von StykkerLLM (Lizenzgeber, Nutzung privat und
 nicht kommerziell, Wechsel zu Apache-2.0 vier Jahre nach einer Veröffentlichung); je Werkzeug nur „Licensed Work“
 angepasst, Kontakt über das Repo `Stykker`. README-Tabellen und Lizenzhinweise der READMEs angepasst. Was vor diesem Tag
 unter Apache-2.0 veröffentlicht wurde, bleibt unter Apache-2.0 (eine Lizenz lässt sich nicht rückwirkend ändern).
+`shared/` bleibt Apache-2.0 (entschieden am 2026-11-21 nach der Prüfung): die Werkzeuge unter BUSL-1.1 dürfen
+Apache-Code nutzen, umgekehrt braucht `shared/` nichts aus den Werkzeugen; so wie für den QR-Encoder am 2026-10-14
+schon entschieden.
 
 ### Fenster und Tray (2026-11-21)
 

@@ -13,7 +13,7 @@ Each tool builds on its own and has its own README and license.
 | **StykkerMeshShare** | [`meshshare/`](meshshare/) | A shared folder on every PC, synced between the PCs without a central server; the phone opens it in the browser | BUSL-1.1 |
 | **Stykker Display** | [`display/`](display/) | Turns single displays (a TV) on and off from the tray and keeps the choice across restarts | BUSL-1.1 |
 
-The license of a tool is the `LICENSE` file in its folder. Since 2026-11-21 every tool and `shared/` are under the Business Source License 1.1 with the terms of StykkerLLM (personal and non-commercial use allowed, Apache-2.0 four years after a release), because the hub ships them together with StykkerLLM. Versions published before that date stay under the license they were published with (Apache-2.0).
+The license of a tool is the `LICENSE` file in its folder. Since 2026-11-21 every tool is under the Business Source License 1.1 with the terms of StykkerLLM (personal and non-commercial use allowed, Apache-2.0 four years after a release), because the hub ships them together with StykkerLLM. Versions published before that date stay under the license they were published with (Apache-2.0). The shared code in `shared/` stays under Apache-2.0: the tools under BUSL-1.1 may use it, and others may reuse the building blocks.
 
 Working on the code, by hand or with a coding agent: read [`AGENTS.md`](AGENTS.md) first.
 

@@ -44,7 +44,7 @@ Hub, SYS and StykkerLLM use it. StykkerLLM moved over last (`docs/plan-llm-modul
 | `PairingService.cs` | The rules: a six-digit code that lasts ten minutes and one sign-in, pairing in both directions, devices, roles per tool, hosts. |
 | `PairingCodes.cs` | Codes, tokens and their hash. The hash is the one StykkerLLM stored devices with, so they stay signed in. |
 | `LegacyLlmImport.cs` | Takes over `access.dat` and `hosts.dat` from StykkerLLM's data folder, once. StykkerLLM then renames them to `*.bak`; the file records what it imported. |
-| `QrCode.cs` | QR code without a package (byte mode, versions 1 to 10): `QrCode.Encode(text).ToSvg(...)` for the web, `ToAscii` for a terminal. Taken over from StykkerLLM (`llm/src/StykkerLlm.Core/Server/QrCode.cs` before 2026-10-14, then BUSL-1.1); the code is unchanged, the namespace is `Stykker.Pairing`, and the license here is BUSL-1.1. Used by StykkerLLM. |
+| `QrCode.cs` | QR code without a package (byte mode, versions 1 to 10): `QrCode.Encode(text).ToSvg(...)` for the web, `ToAscii` for a terminal. Taken over from StykkerLLM (`llm/src/StykkerLlm.Core/Server/QrCode.cs` before 2026-10-14, then BUSL-1.1); the code is unchanged, the namespace is `Stykker.Pairing`, and the license here is Apache-2.0. Used by StykkerLLM. |
 
 It has no ASP.NET reference and no package dependency.
 
@@ -69,4 +69,4 @@ Last run on 2026-11-18: 333 of 333 tests passed in `Stykker.Shared.Tests` and 10
 
 The tool's own solution lists the project under a `/shared/` folder, so it builds with the tool.
 
-License: BUSL-1.1 (see [`LICENSE`](LICENSE)).
+License: Apache-2.0 (see [`LICENSE`](LICENSE)).
