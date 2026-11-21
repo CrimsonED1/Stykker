@@ -91,6 +91,7 @@ public static class PairingGate
             {
                 case GateAction.WrongHost:
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    context.Response.ContentType = "text/plain; charset=utf-8";   // ohne Typ bietet ein Handy die Antwort als Datei an
                     await context.Response.WriteAsync("Wrong host name. Open this page by the PC's address.");
                     return;
                 case GateAction.Allow:
@@ -104,6 +105,7 @@ public static class PairingGate
                     return;
                 case GateAction.Forbidden:
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    context.Response.ContentType = "text/plain; charset=utf-8";
                     await context.Response.WriteAsync($"{options.Product} only answers this PC. Turn on network access in the Stykker hub on the PC.");
                     return;
                 case GateAction.Unauthorized:
