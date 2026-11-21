@@ -101,13 +101,17 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
     {
         if (_quit || _window != null) return;
         // Immer die Zentrale mit ihrer Leiste; der Monitor ist darin eine Seite wie die Module
-        var url = $"{Base}/hub" + (opt.Gpu ? "" : "?shell=1");
+        var url = $"{Base}/hub?window=1" + (opt.Gpu ? "" : "&shell=1");
         var window = new PhotinoWindow()
             .SetTitle("StykkerHub")
             .SetUseOsDefaultSize(false)
+            .SetUseOsDefaultLocation(false)   // ohne diese Angabe nimmt Photino kein randloses Fenster an (ArgumentException)
             .SetSize(new System.Drawing.Size(1280, 880))
             .Center()
+            // Randlos wie der Starter: die Leiste des Hubs ist die Titelleiste (ziehen, Doppelklick, –, □, ✕)
+            .SetChromeless(true)
             .SetTemporaryFilesPath(Path.Combine(CacheDir(), "web-shell"));
+        window.RegisterWebMessageReceivedHandler((_, message) => OnWindowMessage(window, message));
         _window = window;
         try
         {
@@ -118,6 +122,28 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
         finally { _window = null; }
         // Ohne Tray gibt es keinen Weg zurück: dann beendet das Schließen alles.
         if (_tray == null) Quit();
+    }
+
+    // Die Titelleiste der Seite (hub.js, nur im Fenster): Knöpfe und Verschieben, als einfache Zeichenketten wie beim Starter.
+    private static void OnWindowMessage(PhotinoWindow window, string message)
+    {
+        try
+        {
+            switch (message)
+            {
+                case "window:minimize": window.SetMinimized(true); return;
+                case "window:maximize": window.SetMaximized(true); return;
+                case "window:restore": window.SetMaximized(false); return;
+                case "window:close": window.Close(); return;
+            }
+            if (message.StartsWith("window:move ", StringComparison.Ordinal))
+            {
+                var parts = message["window:move ".Length..].Split(',');
+                if (parts.Length == 2 && int.TryParse(parts[0], out var dx) && int.TryParse(parts[1], out var dy) && !window.Maximized)
+                    window.Offset(new System.Drawing.Point(dx, dy));
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { }
     }
 
     private void Quit()

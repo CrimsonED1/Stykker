@@ -81,6 +81,13 @@ h2{margin:0;font:600 15px var(--font-mono);letter-spacing:.06em}
 .action-note:empty{display:none}
 @media (max-width:640px){.toggle{padding:8px 12px 8px 8px}}
 
+/* ── Fenster StykkerHub: die Leiste ist die Titelleiste ── */
+html.window header{user-select:none;cursor:default}
+.winbtns{display:inline-flex;gap:2px;margin-left:6px}
+.wbtn{width:34px;height:30px;padding:0;background:none;border:0;border-radius:var(--radius-sm);color:var(--muted);cursor:pointer;font:400 14px var(--font-sans)}
+.wbtn:hover{background:var(--card);color:var(--ink)}
+.wbtn.close:hover{background:var(--bad);color:var(--on-acc,#fff)}
+
 /* ── Leiste ── Sie steht immer oben, auch am Handy und als App. Am Handy: eine Zeile, die Module scrollen waagerecht,
    die Marke wird kurz. Unten rechts die sichere Zone des Geräts frei lassen. */
 @media (max-width:640px),(display-mode:standalone){

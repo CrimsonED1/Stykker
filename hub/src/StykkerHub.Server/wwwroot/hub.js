@@ -460,6 +460,48 @@
   });
 
   // ── Leiste ── Sie steht immer oben, auch am Handy und als App: von dort erreicht man jedes Modul.
+  // Im Fenster StykkerHub (randlos, wie der Starter) ist sie zugleich die Titelleiste: ziehen verschiebt das Fenster,
+  // Doppelklick maximiert, rechts –, □ und ✕. ✕ legt das Fenster ins Tray; der Hub läuft weiter.
+  (function windowBar() {
+    var shell = window.external && typeof window.external.sendMessage === "function";
+    if (!shell || !new URLSearchParams(location.search).has("window")) return;
+    root.classList.add("window");
+    var send = function (m) { try { window.external.sendMessage(m); } catch (e) { } };
+    var maximized = false;
+    var tools = document.querySelector("#bar .tools");
+    var buttons = el("span", { class: "winbtns" });
+    var min = el("button", { type: "button", class: "wbtn", title: "Minimize", "aria-label": "Minimize" }, "–");
+    var max = el("button", { type: "button", class: "wbtn", title: "Maximize", "aria-label": "Maximize" }, "□");
+    var close = el("button", { type: "button", class: "wbtn close", title: "Close to the tray", "aria-label": "Close to the tray" }, "✕");
+    function toggle() {
+      maximized = !maximized;
+      send(maximized ? "window:maximize" : "window:restore");
+      max.textContent = maximized ? "❐" : "□";
+      max.title = maximized ? "Restore" : "Maximize";
+    }
+    min.addEventListener("click", function () { send("window:minimize"); });
+    max.addEventListener("click", toggle);
+    close.addEventListener("click", function () { send("window:close"); });
+    buttons.append(min, max, close);
+    tools.append(buttons);
+
+    var NO_DRAG = "button, input, select, label, a";
+    var drag = false, lastX = 0, lastY = 0;
+    var bar = document.getElementById("bar");
+    bar.addEventListener("mousedown", function (e) {
+      if (e.button !== 0 || e.target.closest(NO_DRAG)) return;
+      drag = true; lastX = e.screenX; lastY = e.screenY;
+      e.preventDefault();
+    });
+    document.addEventListener("mousemove", function (e) {
+      if (!drag) return;
+      var dx = e.screenX - lastX, dy = e.screenY - lastY;
+      lastX = e.screenX; lastY = e.screenY;
+      if (dx || dy) send("window:move " + dx + "," + dy);
+    });
+    document.addEventListener("mouseup", function () { drag = false; });
+    bar.addEventListener("dblclick", function (e) { if (!e.target.closest(NO_DRAG)) toggle(); });
+  })();
 
   document.addEventListener("click", function (e) {
     var button = e.target.closest("button[data-id]");
