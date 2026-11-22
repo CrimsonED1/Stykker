@@ -31,6 +31,9 @@ The rule for what belongs here: code that two tools use, or that would otherwise
 | `Web/LocalControlExchange.cs` | Qwen's Local Control: parses the URL (address with port, secret in the fragment) and trades the secret for a device token with one request (`POST …/workspace/local-control/devices`, User-Agent "Stykker hub"). | StykkerHUD |
 | `Web/ServiceProxyRules.cs` | The rules for a forwarded service, without HTTP: who may open it (host name, origin, this PC, network switch, device, role `admin` for that module), the status and text of a refusal, the cookie filter, the origin rewrite, and `frame-ancestors`. | StykkerHUD |
 | `Web/PairingGate.cs` | The access check of a module: this PC gets in without a sign-in, the network only with the switch on and a paired device. The sign-in page `/pair` with the code, and the other way round (`/pair/request`, `/pair/poll`, never a token in the body). | StykkerHUD, StykkerSYS |
+| `Push/` | Web Push with .NET only: `VapidKeys` (P-256 key pair as base64url), `PushSubscription`, `PushMessage` (TTL, urgency, topic), `WebPushEncryption` (RFC 8291, `aes128gcm`, tested against the RFC's own test vector), `VapidAuthorization` (RFC 8292 JWT and `Authorization` header) and `WebPushSender`, which answers `Delivered`, `Gone` (drop the subscription), `RetryLater` or `Failed`. | Home (a separate repository); planned for StykkerHub |
+| `Logging/FileLog.cs` | A plain log file: one file per day, a writer thread with a queue so logging never blocks, old files deleted after a set number of days. `AddStykkerFileLog(...)` sets folder, file prefix, retention and minimum levels. | Home (a separate repository) |
+| `Web/LocalCertificateAuthority.cs` | HTTPS on the home network without outside help: a small local certificate authority in the user's certificate store issues the server certificate for this PC's addresses and renews it when an address is missing or it expires soon. Names are options; the decision to renew is a plain function. | Home (a separate repository) |
 
 ## Stykker.Pairing
 
@@ -59,7 +62,7 @@ The PDH and tray parts only work on Windows. `Stykker.Shared` targets `net10.0` 
 
 `tests/Stykker.Pairing.LockProbe` is a helper program, not a test project: the pairing tests start it several times at once to write the same file.
 
-Last run on 2026-11-18: 333 of 333 tests passed in `Stykker.Shared.Tests` and 109 of 109 in `Stykker.Pairing.Tests`, the build shows no warnings.
+Last run on 2026-11-22: 366 of 366 tests passed in `Stykker.Shared.Tests` and 109 of 109 in `Stykker.Pairing.Tests`, the build shows no warnings.
 
 ## Using it from a tool
 
