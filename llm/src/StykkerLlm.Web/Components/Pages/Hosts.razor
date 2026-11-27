@@ -79,7 +79,7 @@
             @foreach (var sv in st.Servers)
             {
                 var r = sv;
-                <ServerCard Model="ServerCardModel.From(r, id, h.Name.Length > 0 ? h.Name : h.Entry.Name)" CanWrite="CanWrite"
+                <ServerCard Model="ServerCardModel.From(r, id, h.Name.Length > 0 ? h.Name : h.Entry.Name, st.Sys)" CanWrite="CanWrite"
                             OnStop='() => Act(id, "host.stop", r.Key, null)' OnUnload='m => Act(id, "host.unload", r.Key, m)' />
             }
         }

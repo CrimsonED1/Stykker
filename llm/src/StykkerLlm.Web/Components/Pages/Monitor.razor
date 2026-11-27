@@ -51,7 +51,7 @@
 @foreach (var s in e.Registry.Servers)
 {
     var sv = s;
-    <ServerCard Model="ServerCardModel.From(sv, e.Recorder.Sessions.FirstOrDefault(r => r.Target == sv.Key), UsualFor(sv), e.Library.FindProfile(sv.Info), recentProxy)" CanWrite="CanWrite && !ro"
+    <ServerCard Model="ServerCardModel.From(sv, e.Recorder.Sessions.FirstOrDefault(r => r.Target == sv.Key), UsualFor(sv), e.Library.FindProfile(sv.Info), recentProxy, e.Sys)" CanWrite="CanWrite && !ro"
                 Served="px.IsServed(sv.Key)" ProxyRunning="px.Running" SparkAgo="@SparkAgo"
                 OnServe="() => Serve(sv)" OnSave='() => Act("save", sv.Key, sv.Name)'
                 OnRecord='() => Act(e.Recorder.Sessions.Any(r => r.Target == sv.Key) ? "record.stop" : "record.start", sv.Key)'
@@ -77,7 +77,7 @@
         @foreach (var rs in h.State.Servers)
         {
             var r = rs;
-            <ServerCard Model="ServerCardModel.From(r, hid, hn)" CanWrite="CanWrite && !ro" SparkAgo="@SparkAgo"
+            <ServerCard Model="ServerCardModel.From(r, hid, hn, h.State.Sys)" CanWrite="CanWrite && !ro" SparkAgo="@SparkAgo"
                         OnStop="() => HostStop(hid, r.Key)" OnUnload="m => HostUnload(hid, r.Key, m)" />
         }
     }

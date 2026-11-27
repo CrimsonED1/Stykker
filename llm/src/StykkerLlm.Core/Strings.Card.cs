@@ -8,6 +8,8 @@ public static partial class Strings
     public const string CardCtx = "Context per slot", CardSlots = "Busy slots / slots", CardModels = "Loaded models";
     public const string CardQueue = "Waiting requests (queue)", CardPeak = "Peak t/s", CardAvg = "Average t/s while active";
     public const string CardSum = "Tokens generated", CardDraft = "Draft acceptance (speculative decoding)", CardClients = "Clients";
+    public static string CardCpuSystem(int cores, double? server) =>
+        $"CPU load of the whole PC ({LogicalCores(cores)})" + (server is double p ? $" · model server {Math.Round(p):0} %" : "");
     public const string CardNone = "none";
     public const string CardLocal = "local", CardLocalTip = "Runs on this machine";
     public static string CardHostTip(string host) => $"Runs on model host {host}";

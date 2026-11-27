@@ -152,7 +152,7 @@
     <div class="mgrid">
         @Metric("vram", Strings.CardVram, m.VramGb is double vr ? F1(vr) : null, "G", label: Strings.LblVram)
         @Metric("ram", Strings.CardRam, m.RamGb is double ra ? F1(ra) : null, "G", label: Strings.LblRam)
-        @Metric("cpu", Strings.CardCpu, m.CpuPercent is double cp ? cp.ToString("0", CultureInfo.InvariantCulture) : null, "%", label: Strings.LblCpu)
+        @Metric("cpu", m.Cpu?.Tip ?? Strings.CardCpu, m.Cpu is { } cp ? cp.Percent.ToString("0", CultureInfo.InvariantCulture) : null, "%", label: Strings.LblCpu)
         @Metric("file", Strings.CardFile, m.ModelFileGb is double mf ? F1(mf) : null, "G", label: Strings.LblFile)
         @Metric("ctx", Strings.CardCtx, m.CtxPerSlot is int cx && cx > 0 ? (cx / 1024).ToString(CultureInfo.InvariantCulture) : null, "k", label: Strings.LblCtx)
         @if (m.MultiModel)

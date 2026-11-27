@@ -43,6 +43,8 @@ public sealed class ServerCardModel
     public double? VramGb { get; init; }
     public double? RamGb { get; init; }
     public double? CpuPercent { get; init; }
+    /// <summary>Was die Karte als CPU zeigt: Last des ganzen PCs, Server-Anteil im Tooltip (CardCpu).</summary>
+    public CardCpu.Shown? Cpu { get; init; }
     public double? ModelFileGb { get; init; }
     public int? CtxPerSlot { get; init; }
     public int? Queue { get; init; }
@@ -89,7 +91,7 @@ public sealed class ServerCardModel
         .OrderByDescending(r => r.SecondsLeft ?? 0).FirstOrDefault();
 
     public static ServerCardModel From(ServerWatcher s, RecordingSession? rec, HistoryEntry? usual = null, Profile? profile = null,
-        IEnumerable<ProxyRecord>? proxy = null)
+        IEnumerable<ProxyRecord>? proxy = null, SystemSample? sys = null)
     {
         var slots = s.Slots.Select(Slot).ToList();
         var latency = ServerLatency.Of(s.Finished, proxy ?? Array.Empty<ProxyRecord>(), s.Key);
@@ -105,7 +107,7 @@ public sealed class ServerCardModel
             Kind = s.Kind, Port = s.Info.Port, Url = s.Url,
             Online = s.Online, Loading = s.Loading, Manual = s.Info.Manual,
             Current = s.Current, Peak = s.Peak, Avg = s.AverageActive(), GeneratedTotal = s.GeneratedTotal,
-            VramGb = s.VramGb, RamGb = s.RamGb, CpuPercent = s.CpuPercent, ModelFileGb = s.ModelFileGb,
+            VramGb = s.VramGb, RamGb = s.RamGb, CpuPercent = s.CpuPercent, Cpu = CardCpu.Of(sys, s.CpuPercent), ModelFileGb = s.ModelFileGb,
             CtxPerSlot = s.Slots.Count > 0 ? s.Slots.Max(v => v.CtxMax) : s.Props?.NCtx,
             Queue = s.QueueCount, DraftRate = s.SpecActive ? (double)s.Spec.Accepted / Math.Max(1, s.Spec.Drafted) : null,
             Clients = s.Clients, Slots = slots, Models = s.Models.ToList(), History = hist,
@@ -125,7 +127,7 @@ public sealed class ServerCardModel
             ? (g.ExpertUsedCount!.Value, g.ExpertCount!.Value, ModelAnatomyBuilder.ParamText(ModelAnatomyBuilder.Build(g, null).ActiveParameters))
             : null;
 
-    public static ServerCardModel From(RemoteServer rs, string hostId, string hostName)
+    public static ServerCardModel From(RemoteServer rs, string hostId, string hostName, SystemSample? sys = null)
     {
         var slots = rs.Slots.Select(Slot).ToList();
         int n = Math.Clamp(rs.HistoryCount, 0, rs.History.Length);
@@ -136,7 +138,7 @@ public sealed class ServerCardModel
             HostId = hostId, HostName = hostName,
             Online = rs.Online, Loading = rs.Loading, Manual = rs.Manual,
             Current = rs.Current, Peak = rs.Peak, Avg = rs.AverageActive, GeneratedTotal = rs.GeneratedTotal,
-            VramGb = rs.VramGb, RamGb = rs.RamGb, CpuPercent = rs.CpuPercent, ModelFileGb = rs.ModelFileGb,
+            VramGb = rs.VramGb, RamGb = rs.RamGb, CpuPercent = rs.CpuPercent, Cpu = CardCpu.Of(sys, rs.CpuPercent), ModelFileGb = rs.ModelFileGb,
             CtxPerSlot = rs.Slots.Count > 0 ? rs.Slots.Max(v => v.CtxMax) : rs.Props?.NCtx,
             Queue = rs.QueueCount,
             DraftRate = rs.SpecDrafted is int d && d > 0 && rs.SpecAccepted is int a ? (double)a / d : null,

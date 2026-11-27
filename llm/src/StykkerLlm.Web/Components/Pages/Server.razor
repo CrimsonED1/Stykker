@@ -22,7 +22,7 @@
 else
 {
     var m = ServerCardModel.From(s, Host.Engine.Recorder.Sessions.FirstOrDefault(r => r.Target == s.Key), null,
-        Host.Engine.Library.FindProfile(s.Info), Host.Engine.RecentProxy());
+        Host.Engine.Library.FindProfile(s.Info), Host.Engine.RecentProxy(), Host.Engine.Sys);
     var lat = m.Latency;
     var args = LlamaServerArgs.Parse(s.Info.Args, s.Info.Env);
     bool modelView = s.Kind == BackendKind.LlamaCpp && File.Exists(s.Info.ModelPath ?? "");
