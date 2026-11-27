@@ -14,6 +14,7 @@ public sealed class PairingService
 
     private readonly PairingStore _store;
     private readonly Func<DateTime> _now;
+    private readonly Func<bool> _pairingRequired;
     private readonly object _lock = new();
     // Token offener Anfragen, die dieser Prozess angenommen hat (Anfrage-Id -> Token). Nur im Speicher.
     private readonly Dictionary<string, string> _requestTokens = new();
@@ -24,10 +25,12 @@ public sealed class PairingService
 
     public event Action? Changed;
 
-    public PairingService(PairingStore store, Func<DateTime>? now = null)
+    // pairingRequired: der Schalter aus stykker.json (PairingSwitch). Ohne Angabe ist die Kopplung immer nötig.
+    public PairingService(PairingStore store, Func<DateTime>? now = null, Func<bool>? pairingRequired = null)
     {
         _store = store;
         _now = now ?? (() => DateTime.UtcNow);
+        _pairingRequired = pairingRequired ?? (() => true);
         _store.Changed += () => Changed?.Invoke();
         RotateHostCodeLocked();
     }
@@ -176,6 +179,14 @@ public sealed class PairingService
     }
 
     public bool Validate(string? token, string module, string? address = null) => RoleOf(token, module, address) != null;
+
+    // Muss ein Gerät von außen gekoppelt sein? (stykker.json, "pairingRequired"; Vorgabe ja)
+    public bool PairingRequired => _pairingRequired();
+
+    // Die Rolle eines Aufrufers von außen (der Netzschalter ist schon geprüft): mit Kopplung die des Geräts, ohne Kopplung
+    // Admin für jeden.
+    public string? RemoteRole(string? token, string module, string? address = null) =>
+        PairingRequired ? RoleOf(token, module, address) : PairingRoles.Admin;
 
     // Rolle eines Geräts in einem Modul ändern. Unbekannte Rollen und unbekannte Geräte werden abgewiesen (false);
     // steht die Rolle schon so drin, gilt das als Erfolg – die Aktion bleibt damit wiederholbar.

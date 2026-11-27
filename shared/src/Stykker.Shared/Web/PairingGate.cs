@@ -32,8 +32,9 @@ public sealed record PairingGateOptions(string Module, string Product, string Ho
 //     als App ohne Cookie holt (Manifest, Symbole).
 //   - Vor allem anderen: der Host-Kopf muss ein Name dieser Maschine sein (ServiceProxyRules.HostAllowed). Sonst
 //     DNS-Rebinding: eine fremde Seite zeigt ihren Namen auf 127.0.0.1, und die Anfrage sähe wie Loopback aus.
-// Hinter einer Weiterleitung auf derselben Maschine sähe jede Anfrage wie Loopback aus. Das Modul darf dann nur mit
-// einem Schlüssel des Knotens der weitergereichten Herkunft trauen (Plan, Abschnitt 4.6) – das gibt es noch nicht.
+// Hinter einer Weiterleitung auf derselben Maschine sähe jede Anfrage wie Loopback aus: X-Forwarded-For macht sie zu
+// einer von außen (TrustLocalProxy). Einer weitergereichten Herkunft als Admin trauen darf das Modul erst mit einem
+// Schlüssel des Knotens (Plan, Abschnitt 4.6) – das gibt es noch nicht.
 public static class PairingGate
 {
     // Name und Laufzeit wie bei StykkerLLM: ein dort angemeldetes Gerät bringt genau dieses Cookie mit.
@@ -76,6 +77,7 @@ public static class PairingGate
         string? domainName = IPGlobalProperties.GetIPGlobalProperties().DomainName;
         app.Use(async (context, next) =>
         {
+            TrustLocalProxy(context);
             var request = context.Request;
             var remote = context.Connection.RemoteIpAddress;
             bool loopback = IsLoopback(remote);
@@ -83,7 +85,7 @@ public static class PairingGate
             string path = request.Path.Value ?? "/";
             string? role = loopback
                 ? PairingRoles.Admin
-                : remoteEnabled ? pairing.RoleOf(request.Cookies[CookieName], options.ModuleForPath?.Invoke(path) ?? options.Module, AddressText(remote)) : null;
+                : remoteEnabled ? pairing.RemoteRole(request.Cookies[CookieName], options.ModuleForPath?.Invoke(path) ?? options.Module, AddressText(remote)) : null;
             bool wantsPage = HttpMethods.IsGet(request.Method) && !path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
             string? hostHeader = request.Headers.Host.ToString();
 
@@ -129,6 +131,21 @@ public static class PairingGate
 
     public static bool IsLocal(HttpContext context) => IsLoopback(context.Connection.RemoteIpAddress);
 
+    // Eine Weiterleitung auf dieser Maschine (tailscale serve für HTTPS übers Handy) reicht jede Anfrage von 127.0.0.1
+    // weiter, mit der echten Herkunft in X-Forwarded-For. Ohne diesen Schritt wäre jedes Gerät im Tailnet "diese Maschine"
+    // und Admin ohne Kopplung. Darum: Loopback mit X-Forwarded-For zählt als von außen, mit der dort genannten Adresse.
+    // Steht dort nichts Brauchbares oder wieder Loopback, bleibt es von außen (IPAddress.None) – nie lokal.
+    // X-Forwarded-Proto https setzt das Schema, damit das Gerät-Cookie Secure wird. Geglaubt wird das nur von 127.0.0.1.
+    public static void TrustLocalProxy(HttpContext context)
+    {
+        if (!IsLoopback(context.Connection.RemoteIpAddress) || !context.Request.Headers.TryGetValue("X-Forwarded-For", out var forwarded))
+            return;
+        string first = forwarded.ToString().Split(',')[0].Trim();
+        context.Connection.RemoteIpAddress = IPAddress.TryParse(first, out var real) && !IsLoopback(real) ? real : IPAddress.None;
+        if (string.Equals(context.Request.Headers["X-Forwarded-Proto"].ToString(), "https", StringComparison.OrdinalIgnoreCase))
+            context.Request.Scheme = "https";
+    }
+
     public static bool IsLoopback(IPAddress? address) =>
         address != null && (IPAddress.IsLoopback(address) || (address.IsIPv4MappedToIPv6 && IPAddress.IsLoopback(address.MapToIPv4())));
 
@@ -146,6 +163,12 @@ public static class PairingGate
         response.Headers.CacheControl = "no-store";
         response.ContentType = "text/html; charset=utf-8";
         string code = context.Request.Query["code"].ToString();
+        // Ohne Kopplung (stykker.json) gibt es nichts anzumelden: die Seite führt zur Startseite
+        if (!pairing.PairingRequired)
+        {
+            response.Redirect(options.Home);
+            return;
+        }
         if (code.Length == 0)
         {
             await response.WriteAsync(PairPage(options, ""));

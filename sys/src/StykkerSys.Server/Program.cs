@@ -47,7 +47,10 @@ bool noBrowser = args.Contains("--no-browser");
 bool basic = args.Contains("--basic");
 string url = $"http://127.0.0.1:{port}/";
 // Die gemeinsame Kopplung aller Module (docs/plan-stykkernode.md). --pairing-file nimmt eine andere Ablage (Versuche).
-var pairing = new PairingService(new PairingStore(args.SkipWhile(a => a != "--pairing-file").Skip(1).FirstOrDefault() ?? PairingStore.DefaultFile()));
+// Ob Geräte von außen gekoppelt sein müssen: "pairingRequired" in stykker.json (--hub-config wie bei der Zentrale)
+var pairingSwitch = new PairingSwitch(args.SkipWhile(a => a != "--hub-config").Skip(1).FirstOrDefault() ?? HubModules.DefaultFile());
+var pairing = new PairingService(new PairingStore(args.SkipWhile(a => a != "--pairing-file").Skip(1).FirstOrDefault() ?? PairingStore.DefaultFile()),
+    pairingRequired: () => pairingSwitch.Required);
 // Im Netz nur, wenn der Netzschalter beim Start an ist (er wird in der Zentrale umgelegt und wirkt nach dem nächsten Start).
 bool network = pairing.RemoteEnabled;
 // Port der Zentrale, die diese Seite in einem Frame zeigen darf

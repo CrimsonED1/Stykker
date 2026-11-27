@@ -65,6 +65,9 @@ public static class LlmServer
             ? Stykker.Pairing.HostNames.LoadExtra(hubConfig ?? Stykker.Pairing.HostNames.DefaultFile())
             : Array.Empty<string>();
         var hostRule = HostNameRule.ForThisPc(extraHostNames);
+        // Ob Geräte von außen gekoppelt sein müssen: "pairingRequired" in stykker.json, derselbe Schalter wie für Hub und SYS.
+        // Wie bei den Zusatznamen nur mit --hub-config oder dem Datenordner der Vorgabe; sonst immer mit Kopplung.
+        var pairingSwitch = hubConfig != null || paths.IsDefault ? new Stykker.Pairing.PairingSwitch(hubConfig) : null;
         // Port der Zentrale, die diese Oberfläche in einem Frame zeigt (docs/plan-stykkernode.md); 0 = Einbetten aus
         int hubPort = int.TryParse(args.SkipWhile(a => a != "--hub-port").Skip(1).FirstOrDefault(), out var hp) ? hp : StykkerPorts.Hub;
         AppLog.Init("StykkerLLM-Server", paths);
@@ -147,7 +150,8 @@ public static class LlmServer
         var launcher = app.Services.GetRequiredService<ActionContext>().Launcher;
         engineHost.StartProfile = launcher.StartProfileAsync;
         engineHost.UnloadServer = launcher.UnloadIfIdleAsync;   // Leerlauf-Entladen
-        var gate = new AccessGate(engineHost.Access, engineHost.Key, port, () => ThemeCatalog.Find(engineHost.Engine.Settings.Theme), hostRule);
+        var gate = new AccessGate(engineHost.Access, engineHost.Key, port, () => ThemeCatalog.Find(engineHost.Engine.Settings.Theme), hostRule,
+            pairingSwitch == null ? null : () => pairingSwitch.Required);
 
         // ── Übergang 8078 → 17401 (Auftrag 4.3): auf dem alten Port nur die Wege der Model-Hosts, alles andere 410 ──
         if (legacyOpen)

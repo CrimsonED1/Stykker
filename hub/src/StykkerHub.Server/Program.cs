@@ -57,7 +57,9 @@ bool basic = args.Contains("--basic");
 string url = $"http://127.0.0.1:{port}/hub";   // immer die Zentrale mit ihrer Leiste
 // Die gemeinsame Kopplung aller Module (docs/plan-stykkernode.md). --pairing-file nimmt eine andere Ablage (Versuche).
 string pairingFile = args.SkipWhile(a => a != "--pairing-file").Skip(1).FirstOrDefault() ?? PairingStore.DefaultFile();
-var pairing = new PairingService(new PairingStore(pairingFile));
+// Ob Geräte von außen gekoppelt sein müssen: "pairingRequired" in stykker.json (--hub-config wie unten), wirkt ohne Neustart
+var pairingSwitch = new PairingSwitch(args.SkipWhile(a => a != "--hub-config").Skip(1).FirstOrDefault() ?? HubModules.DefaultFile());
+var pairing = new PairingService(new PairingStore(pairingFile), pairingRequired: () => pairingSwitch.Required);
 // Der Ausweis des Hub-Fensters, bei jedem Start neu (HubWindowKey, /hub/window)
 string windowKey;
 try { windowKey = HubWindowKey.Create(pairingFile, port); }

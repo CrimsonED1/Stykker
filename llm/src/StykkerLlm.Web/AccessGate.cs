@@ -20,8 +20,13 @@ namespace StykkerLlm.Server;
 //  /pair/request          das neue Gerät holt sich einen eigenen Code und zeigt ihn; ein angemeldetes Gerät gibt frei
 //  /pair/poll             … und das neue Gerät fragt nach, bis das Token bereitliegt
 //  /pair/token            wie /pair?code=…, aber mit JSON-Antwort (Programme, die den Code kennen)
-public sealed class AccessGate(AccessControl access, string key, int port, Func<ThemeInfo>? theme = null, HostNameRule? hostRule = null)
+public sealed class AccessGate(AccessControl access, string key, int port, Func<ThemeInfo>? theme = null, HostNameRule? hostRule = null,
+    Func<bool>? pairingRequired = null)
 {
+    // Pairing abgeschaltet (stykker.json, "pairingRequired": false – PairingSwitch, für alle Module gleich): wer durch
+    // Host-Prüfung und Home/VPN kommt, ist Admin
+    private bool PairingOn => pairingRequired?.Invoke() ?? true;
+
     // Die Host-Prüfung: ohne eigene Regel gilt die für diesen PC ohne Zusatznamen
     private readonly HostNameRule _hosts = hostRule ?? HostNameRule.ForThisPc(Array.Empty<string>());
 
@@ -74,6 +79,12 @@ public sealed class AccessGate(AccessControl access, string key, int port, Func<
                 return true;
             }
             var sub = path.Length > 5 ? path[5..].TrimEnd('/').ToLowerInvariant() : "";
+            // Ohne Pairing gibt es nichts anzumelden: die Seite selbst führt zur Startseite
+            if (!PairingOn && sub == "")
+            {
+                ctx.Response.Redirect("/");
+                return true;
+            }
             switch (sub)
             {
                 case "/request": await RequestAsync(ctx); break;
@@ -116,6 +127,11 @@ public sealed class AccessGate(AccessControl access, string key, int port, Func<
         {
             ctx.Items[RoleItem] = who.Value.Role;
             return false;   // weiter
+        }
+        if (!PairingOn)
+        {
+            ctx.Items[RoleItem] = AccessRole.Admin;
+            return false;
         }
 
         // 6) Ohne Berechtigung: Webseite zur Anmeldung, API-Antwort mit 401

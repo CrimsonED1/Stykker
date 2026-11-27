@@ -132,12 +132,13 @@ internal static class ServiceForwarding
                 return;
             }
 
+            PairingGate.TrustLocalProxy(context);
             var remote = context.Connection.RemoteIpAddress;
             bool loopback = PairingGate.IsLoopback(remote);
             bool remoteEnabled = !loopback && pairing.RemoteEnabled;
             // Die Rolle des Geräts in diesem Dienst; ohne Netz gibt es kein Gerät zu prüfen
             string? role = remoteEnabled
-                ? pairing.RoleOf(ServiceProxyRules.DeviceToken(context.Request.Headers.Cookie.ToString()), route.Id, PairingGate.AddressText(remote))
+                ? pairing.RemoteRole(ServiceProxyRules.DeviceToken(context.Request.Headers.Cookie.ToString()), route.Id, PairingGate.AddressText(remote))
                 : null;
             var access = ServiceProxyRules.Decide(loopback, remoteEnabled, role,
                 context.Request.Headers.Origin.ToString(), context.Request.Scheme, context.Request.Host.Value ?? "",
