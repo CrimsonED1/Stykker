@@ -1,9 +1,17 @@
 @* Eine Kennzahl mit Balken in den Hardware-Karten (Markup und Stil: shared/design-system/components/Hardware).
-   Die Zahl steht in der Schrift der Zahlen, die Einheit klein daneben. Fehlt der Wert, steht „–" an seiner Stelle. *@
+   Die Zahl steht in der Schrift der Zahlen, die Einheit klein daneben. Fehlt der Wert, steht „–" an seiner Stelle.
+   Mit Share: der Balken ist gestapelt – die Modell-Server in ihrer Farbe, der Rest des PCs gestreift (HwShare). *@
 <div class="hw-meter" title="@Tip">
     <div class="hw-meter-hd"><span>@Label</span></div>
     <div class="hw-val @(Na ? "na" : "")"><b>@Value</b>@if (!string.IsNullOrEmpty(Unit)) { <small>@Unit</small> }</div>
-    <div class="hw-bar @(Hot ? "hot" : "")"><i style="--w:@(Pct)%"></i></div>
+    @if (Share is { } sh && ShareFmt is { } fmt)
+    {
+        <HwShare Bar="sh" Fmt="fmt" What="@Label" />
+    }
+    else
+    {
+        <div class="hw-bar @(Hot ? "hot" : "")"><i style="--w:@(Pct)%"></i></div>
+    }
     @if (!string.IsNullOrEmpty(Note)) { <div class="hw-note @(NoteWarn ? "warn" : "")" title="@Note">@Note</div> }
 </div>
 
@@ -17,6 +25,9 @@
     [Parameter] public bool NoteWarn { get; set; }
     [Parameter] public string? Tip { get; set; }
     [Parameter] public bool Na { get; set; }
+    // Anteil der Modelle (null = Balken wie bisher) und wie ein Wert darin geschrieben wird ("22 %", "3.1 GB")
+    [Parameter] public Stykker.Shared.Hardware.ShareBar.Bar? Share { get; set; }
+    [Parameter] public Func<double, string>? ShareFmt { get; set; }
 
     private int Pct => (int)(Math.Clamp(Fraction ?? 0, 0, 1) * 100);
     private bool Hot => (Fraction ?? 0) > .92;

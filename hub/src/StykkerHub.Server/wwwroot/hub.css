@@ -29,6 +29,10 @@ nav .mod.ext::before{border-radius:1px;transform:rotate(45deg)}
 [data-theme="titan"] .btn{border-radius:2px}
 
 iframe{flex:1;width:100%;min-height:0;border:0;background:var(--bg)}
+/* Notch und Home-Balken (viewport-fit=cover): das Modul im Frame kennt sie nicht, darum hält der Frame selbst Abstand */
+@supports (margin:env(safe-area-inset-bottom)){
+  iframe{width:auto;margin:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+}
 iframe[hidden],main[hidden]{display:none}
 
 main{flex:1;overflow:auto;width:100%;max-width:1360px;margin:0 auto;padding:16px}
@@ -99,7 +103,7 @@ html.window header{user-select:none;cursor:default}
   nav button{padding:12px 8px 10px}
 }
 /* Am Handy zwei Zeilen: oben Marke und Werkzeuge, darunter alle Module über die ganze Breite. Steht seitlich noch
-   etwas, blendet der Rand aus (Klassen more-l/more-r aus hub.js), damit man sieht, dass die Zeile weitergeht. */
+   etwas, blendet der Rand aus (Klassen more-l/more-r aus /ds/components/edges.js), damit man sieht, dass die Zeile weitergeht. */
 @media (max-width:640px){
   .bar{flex-wrap:wrap;row-gap:0}
   .bar .tools{margin-left:auto}
@@ -168,4 +172,18 @@ td:last-child,th:last-child{text-align:right}
   td{border:0;padding:3px 0}
   td:last-child{text-align:left}
   td[data-k]::before{content:attr(data-k);display:inline-block;width:72px;color:var(--muted);font-size:12px}
+}
+
+/* ── Finger statt Maus ── Eingabefelder mit 16 px (darunter zoomt iOS hinein), Knöpfe und Schalter groß genug.
+   Quer gehaltenes Handy: Leiste und Seite weichen der Notch seitlich aus. */
+@media (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,#services .svc-edit input,#qr-box select{font-size:16px}
+  .btn{min-height:40px;padding:8px 12px}
+  .tools .btn{padding:6px 10px}
+  .seg button{padding:10px 11px}
+  .toggle{min-height:44px}
+}
+@media (pointer:coarse) and (orientation:landscape){
+  .bar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 }

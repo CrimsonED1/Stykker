@@ -80,7 +80,36 @@
   .hw-free{margin-left:0;width:100%}
   .hw-table .hw-name{max-width:150px}
   .hw-sparks{grid-template-columns:minmax(0,1fr)}
+  .hw-spark{height:56px}
+  .hw-note{white-space:normal}
 }
+/* Eine Tabelle, die seitlich weiterrollt: der Rand blendet aus, solange dort noch Spalten stehen (more-l/more-r aus
+   components/edges.js – ohne Skript bleibt die Tabelle einfach rollbar). */
+.hw-scroll.more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}
+.hw-scroll.more-l{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px);mask-image:linear-gradient(to right,transparent,#000 32px)}
+.hw-scroll.more-l.more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
 
 /* Das Fenster ohne Grafikkarte (html.shell): nur Zahlen und Balken bewegen sich, ohne Schatten und Schleifen */
 html.shell .hw-card,html.shell .hw-bar>i,html.shell .hw-spark{box-shadow:none!important;animation:none!important;transition:none!important}
+
+/* Gestapelter Balken: welcher Teil eines Werts auf einzelne Verbraucher entfällt (Stykker.Shared ShareBar; LLM zeigt so
+   die Modell-Server). Je Verbraucher ein Stück in seiner Farbe (style="--w:…;background:…"), dann der Rest des PCs
+   gestreift (.hw-rest), dahinter frei. Darunter die Zahlen in denselben Farben (.hw-share-sub, .r = Rest).
+   .hw-share-tg: kleiner Schalter, der die Aufteilung ein- und ausblendet. */
+.hw-bar.hw-share{display:flex}
+.hw-bar.hw-share>i{flex:none;border-radius:0}
+.hw-bar.hw-share>i+i{box-shadow:-1px 0 0 var(--card,#111a33)}
+.hw-rest,.hw-bar>i.hw-rest{background:repeating-linear-gradient(-45deg,#9aa6c8 0 3px,#c3cbe2 3px 5px)}
+[data-theme=titan] .hw-rest,[data-theme=titan] .hw-bar>i.hw-rest{background:repeating-linear-gradient(-45deg,#5d6669 0 3px,#8a9395 3px 5px)}
+.hw-share-sub{display:flex;flex-wrap:wrap;gap:0 8px;margin-top:3px;font-size:11px;line-height:1.4}
+.hw-share-sub b{font-family:var(--font-mono,"Cascadia Mono",Consolas,monospace);font-weight:500}
+.hw-share-sub .r{color:color-mix(in srgb,var(--ink,#e8eeff) 72%,var(--muted,#8292b8))}
+.hw-share-sub .r b{color:var(--ink,#e8eeff)}
+.hw-vol .hw-share{margin-top:6px}
+.hw-share-tg{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:2px 4px;border:0;background:none;color:var(--muted,#8292b8);font:inherit;font-size:11px;cursor:pointer}
+.hw-share-tg .sw{position:relative;width:24px;height:13px;border-radius:9px;background:var(--track,#24325a);flex:none}
+.hw-share-tg .sw::after{content:"";position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--muted,#8292b8);transition:left .15s}
+.hw-share-tg.on .sw{background:color-mix(in srgb,var(--good,#3ddc97) 40%,transparent)}
+.hw-share-tg.on .sw::after{left:13px;background:var(--good,#3ddc97)}
+.hw-share-tg:disabled{cursor:default;opacity:.6}
+@media (pointer:coarse){.hw-share-tg{min-height:36px}}

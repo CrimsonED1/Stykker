@@ -10,6 +10,7 @@
 <article class="card srv @(st == "gen" || st == "read" ? "busy" : "") @(st == "off" ? "off" : "") @(m.SlowerPct != null || m.SpillGb != null ? "warnstripe" : "")" style="--b:var(@m.BackendVar)">
     <div class="hd5">
         <span class="bk" title="@m.Backend"><Icon Name="@m.BackendIcon" Title="@m.Backend" /></span>
+        @if (ShareColor is { } sc) { <i class="share-dot" style="background:@sc" title="@Strings.HwModels"></i> }
         <span class="ttl" title="@(m.ProfileName is { } pn ? Strings.CardProfileTip(pn, m.Name, m.Model) : m.Model)">
             <span class="name">@m.Title</span>
             @if (m.Subtitle.Length > 0) { <span class="sub">@m.Subtitle</span> }
@@ -184,6 +185,8 @@
     [Parameter] public bool Served { get; set; }
     [Parameter] public bool ProxyRunning { get; set; }
     [Parameter] public string SparkAgo { get; set; } = "";
+    // Farbe des Servers in der Hardware-Leiste (ModelShares); null = keine
+    [Parameter] public string? ShareColor { get; set; }
     [Parameter] public EventCallback OnServe { get; set; }
     [Parameter] public EventCallback OnSave { get; set; }
     [Parameter] public EventCallback OnRecord { get; set; }

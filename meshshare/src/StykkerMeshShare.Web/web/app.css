@@ -27,6 +27,11 @@
 @media(pointer:coarse){
   .ms-drop{min-height:0}.ms-drop-inner{padding:16px 12px}
   .ms-drop-pc,.ms-pc-only{display:none}.ms-drop-phone{display:inline}
+  .ms-target select,.ms-minfree input{font-size:16px}
+}
+/* Quer gehaltenes Handy (viewport-fit=cover): seitlich der Notch ausweichen */
+@media (pointer:coarse) and (orientation:landscape){
+  main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 }
 
 /* Sync-Status */

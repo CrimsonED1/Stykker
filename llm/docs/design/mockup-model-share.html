@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup: Anteil der Modelle in der Hardware-Leiste</title>
+<style>
+/* Mockup, nicht eingebunden. Farben wie tokens.css (Dark). Modellfarben: je laufendem Modell-Server eine feste Farbe aus
+   einer eigenen Reihe (nicht --acc: das bleibt „System gesamt"), Rest des PCs grau. */
+:root{--bg:#060916;--card:#111a33;--card-2:#0e0f26;--border:#4fe3ff40;--line:#24325a;--track:#ffffff1c;--ink:#e8eeff;--muted:#8292b8;
+  --acc:#4fe3ff;--good:#6cffb0;--warn:#ffc857;--m1:#a77bff;--m2:#ffb35c;--m3:#ff6fb5;--rest:#9aa6c8;
+  --mono:"Cascadia Mono",Consolas,monospace;--sans:"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 var(--sans);padding:24px}
+h1{font-size:18px;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 20px;max-width:900px}
+.cols{display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start}
+.col{width:340px}
+.col>h2{font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.col>p.why{color:var(--muted);font-size:12px;margin:-4px 0 12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.hd{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.hd b{font-size:14px}.hd small{color:var(--muted);font:11px var(--mono)}
+.hd .tg{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.sw{width:26px;height:14px;border-radius:9px;background:color-mix(in srgb,var(--good) 40%,transparent);position:relative}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;border-radius:50%;background:var(--good)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:-2px 0 12px;font-size:11.5px}
+.legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.legend .port{color:var(--muted);font-family:var(--mono)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.k{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.v{font:600 22px var(--mono)}.v small{font:400 12px var(--mono);color:var(--muted);margin-left:2px}
+/* Balken: gestapelt – Modelle in ihrer Farbe, dann der Rest des PCs, dann frei */
+.bar{display:flex;height:7px;border-radius:4px;background:var(--track);overflow:hidden;margin:5px 0 4px}
+.bar i{display:block;height:100%}
+.bar i+i{box-shadow:-1px 0 0 var(--card)}
+.sub{font-size:11px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+.sub b{font-family:var(--mono);font-weight:500}
+.m1{background:var(--m1)}.m2{background:var(--m2)}.m3{background:var(--m3)}
+.rest{background:repeating-linear-gradient(-45deg,var(--rest) 0 3px,#c3cbe2 3px 5px)}
+.sub .r{color:#c3cbe2}.sub .r b{color:var(--ink)}
+.legend .r{color:#c3cbe2}
+.c1{color:var(--m1)}.c2{color:var(--m2)}.c3{color:var(--m3)}
+/* Variante B: ein Wert, darunter nur „davon Modelle" als Markierung */
+.mark{position:relative;height:7px;border-radius:4px;background:var(--track);margin:5px 0 4px}
+.mark .all{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--acc);opacity:.35}
+.mark .mod{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--m1)}
+.davon{font-size:11px;color:var(--muted)}.davon b{color:var(--m1);font-family:var(--mono);font-weight:500}
+/* Verlauf: Fläche der Modelle unter der Linie des Systems */
+svg.hist{display:block;width:100%;height:46px;margin-top:8px}
+.sep{height:1px;background:var(--line);margin:12px 0}
+.proc{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:6px 8px;align-items:center;font-size:12px}
+.proc i{width:8px;height:8px;border-radius:2px}
+.proc .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proc .n em{font-style:normal;font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:5px}
+.proc .g{font-family:var(--mono);text-align:right}
+.proc .dim{color:var(--muted)}
+.tip{position:relative;display:inline-block;margin-top:10px;background:var(--card-2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:11.5px;line-height:1.6;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+.tip .r{display:flex;justify-content:space-between;gap:16px}.tip .r span{display:inline-flex;align-items:center;gap:6px}
+.tip .r i{width:8px;height:8px;border-radius:2px}
+.tip b{font-family:var(--mono);font-weight:500}
+.note{max-width:1100px;margin-top:20px;color:var(--muted);font-size:12px}
+.note li{margin:3px 0}
+</style>
+</head>
+<body>
+<h1>Hardware-Leiste: was die Modelle davon verbrauchen</h1>
+<p class="lead">Beispiel: zwei Modell-Server laufen (Qwen3VL-4B auf :18090, gemma-4-e4b auf :18091). Jeder Wert zeigt weiter den ganzen PC; der Teil, der auf die Modelle entfällt, ist in der Farbe des Modells eingefärbt, der Rest grau. Gewählt: Variante A (gestapelt, je Modell); der Rest des PCs ist hell gestreift, damit er sich vom freien Teil abhebt.</p>
+
+<div class="cols">
+<!-- ───────────── Variante A ───────────── -->
+<div class="col">
+  <h2>Variante A · gestapelt je Modell</h2>
+  <p class="why">Am genauesten: jedes Modell hat seine Farbe in jedem Balken.</p>
+
+  <div class="card">
+    <div class="hd"><b>System</b><small>DDR4-2400 · 2×8 GB</small><span class="tg">Modelle hervorheben <span class="sw"></span></span></div>
+    <div class="legend">
+      <span><i class="m1"></i>Qwen3VL-4B <span class="port">:18090</span></span>
+      <span><i class="m2"></i>gemma-4-e4b <span class="port">:18091</span></span>
+      <span class="r"><i class="rest"></i>Rest des PCs</span>
+    </div>
+    <div class="two">
+      <div>
+        <div class="k">CPU-Last</div>
+        <div class="v">47<small>%</small></div>
+        <div class="bar"><i class="m1" style="width:22%"></i><i class="m2" style="width:9%"></i><i class="rest" style="width:16%"></i></div>
+        <div class="sub"><span class="c1"><b>22</b>%</span><span class="c2"><b>9</b>%</span><span class="r">Rest <b>16</b>%</span></div>
+      </div>
+      <div>
+        <div class="k">Arbeitsspeicher</div>
+        <div class="v">8,2<small>/ 16 GB</small></div>
+        <div class="bar"><i class="m1" style="width:19%"></i><i class="m2" style="width:12%"></i><i class="rest" style="width:20%"></i></div>
+        <div class="sub"><span class="c1"><b>3,1</b> GB</span><span class="c2"><b>1,9</b> GB</span><span class="r">Rest <b>3,2</b></span></div>
+      </div>
+    </div>
+    <svg class="hist" viewBox="0 0 300 46" preserveAspectRatio="none" aria-label="Verlauf CPU, Modelle als Fläche">
+      <path d="M0 46 L0 30 L30 28 L60 22 L90 24 L120 14 L150 12 L180 16 L210 10 L240 12 L270 18 L300 16 L300 46Z" fill="var(--rest)" opacity=".55"/>
+      <path d="M0 46 L0 38 L30 36 L60 30 L90 32 L120 22 L150 20 L180 24 L210 18 L240 20 L270 26 L300 24 L300 46Z" fill="var(--m2)" opacity=".75"/>
+      <path d="M0 46 L0 42 L30 41 L60 36 L90 38 L120 30 L150 28 L180 32 L210 26 L240 28 L270 34 L300 32 L300 46Z" fill="var(--m1)" opacity=".85"/>
+      <path d="M0 30 L30 28 L60 22 L90 24 L120 14 L150 12 L180 16 L210 10 L240 12 L270 18 L300 16" fill="none" stroke="var(--acc)" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <div class="sep"></div>
+    <div class="k" style="margin-bottom:6px">RAM je Prozess</div>
+    <div class="proc">
+      <i class="m1"></i><span class="n">llama-server<em>Qwen3VL-4B</em></span><span class="g c1">3,1 GB</span>
+      <i class="m2"></i><span class="n">llama-server<em>gemma-4-e4b</em></span><span class="g c2">1,9 GB</span>
+      <i class="rest"></i><span class="n dim">claude</span><span class="g dim">1,3 GB</span>
+      <i class="rest"></i><span class="n dim">msedgewebview2</span><span class="g dim">0,9 GB</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hd"><b>GPU</b><small>RTX 4070 · 12 GB</small></div>
+    <div class="two">
+      <div>
+        <div class="k">Auslastung</div>
+        <div class="v">81<small>%</small></div>
+        <div class="bar"><i class="m1" style="width:58%"></i><i class="m2" style="width:19%"></i><i class="rest" style="width:4%"></i></div>
+        <div class="sub"><span class="c1"><b>58</b>%</span><span class="c2"><b>19</b>%</span><span class="r">Rest <b>4</b>%</span></div>
+      </div>
+      <div>
+        <div class="k">VRAM</div>
+        <div class="v">9,6<small>/ 12 GB</small></div>
+        <div class="bar"><i class="m1" style="width:44%"></i><i class="m2" style="width:30%"></i><i class="rest" style="width:6%"></i></div>
+        <div class="sub"><span class="c1"><b>5,3</b> GB</span><span class="c2"><b>3,6</b> GB</span><span class="r">Rest <b>0,7</b></span></div>
+      </div>
+    </div>
+    <div class="tip">
+      <div><b style="font-family:var(--sans);font-weight:600">VRAM 9,6 von 12 GB</b></div>
+      <div class="r"><span><i class="m1"></i>Qwen3VL-4B :18090</span><b>5,3 GB</b></div>
+      <div class="r"><span><i class="m2"></i>gemma-4-e4b :18091</span><b>3,6 GB</b></div>
+      <div class="r"><span><i class="rest"></i>Rest (Windows, Browser …)</span><b>0,7 GB</b></div>
+      <div class="r" style="color:var(--muted)"><span>frei</span><b>2,4 GB</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hd"><b>Disks</b><small>2 Laufwerke</small></div>
+    <div class="k">S: lesen</div>
+    <div class="v">412<small>MB/s</small></div>
+    <div class="bar"><i class="m2" style="width:70%"></i><i class="rest" style="width:4%"></i></div>
+    <div class="sub"><span class="c2"><b>398</b> MB/s gemma lädt</span><span class="r">Rest <b>14</b></span></div>
+  </div>
+</div>
+
+</div>
+
+<div class="note">
+  <b style="color:var(--ink)">Zum Entscheiden</b>
+  <ul>
+    <li>Quelle der Anteile: CPU, RAM, Platte je Prozess (wie SYS), GPU-Last und VRAM je Prozess über die Windows-Grafikzähler (wie heute „VRAM je Prozess"). Ein Modell = der Prozess seines Servers (llama-server, Ollama, LM Studio …).</li>
+    <li>Farben: feste Reihe Violett, Orange, Pink … je Modell-Server in Startreihenfolge; dieselbe Farbe auch auf der Karte des laufenden Servers, damit man sie zuordnen kann. Cyan bleibt „ganzer PC".</li>
+    <li>Schalter „Modelle hervorheben" im Kartenkopf – aus = Leiste wie heute.</li>
+    <li>Läuft kein Modell, sieht alles aus wie heute.</li>
+  </ul>
+</div>
+</body>
+</html>

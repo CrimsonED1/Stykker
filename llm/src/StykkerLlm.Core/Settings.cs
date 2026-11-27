@@ -233,6 +233,8 @@ public sealed class AppSettings
     // Prompt-Seite: letzter Arbeitsordner und ob die Werkzeuge an waren. AutoApprove und der API-Schlüssel bleiben aus Absicht draußen
     public string PromptWorkdir { get; set; } = "";
     public bool PromptToolsOn { get; set; }
+    // Hardware-Leiste: der Teil jedes Werts, den die Modell-Server verbrauchen, in ihrer Farbe (Schalter im Kartenkopf)
+    public bool HwModelShare { get; set; } = true;
 
     [JsonIgnore] public StorageLimits Limits => StorageLimits.FromMb(MaxLogFiles, MaxLogsMb, MaxRecordings, MaxRecordingsMb, MaxRecordingMb, MaxCsvMb);
     [JsonIgnore] public TimeSpan StartTimeout => TimeSpan.FromMinutes(StartTimeoutMin > 0 ? StartTimeoutMin : 10);

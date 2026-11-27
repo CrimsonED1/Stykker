@@ -13,7 +13,9 @@
 
 @* Monitor wie im Fenster (docs/ui.md, Bereiche 2–8): Proxy, Saved, Running, GPU, System, Recent requests, History *@
 
-@{ var e = Host.Engine; var px = e.Proxies; bool ro = Host.ReadOnly; }
+@{ var e = Host.Engine; var px = e.Proxies; bool ro = Host.ReadOnly;
+   // Modell-Server mit ihrer Farbe für die Hardware-Leiste (ModelShares); leer, wenn der Schalter aus ist
+   var shares = e.Settings.HwModelShare ? ModelShares.Of(e.Registry.Servers) : Array.Empty<ModelShares.Model>(); }
 
 @if (Host.Engine.CurrentNotice is { } nn && !_noticeHidden)
 {
@@ -56,7 +58,7 @@
                 OnServe="() => Serve(sv)" OnSave='() => Act("save", sv.Key, sv.Name)'
                 OnRecord='() => Act(e.Recorder.Sessions.Any(r => r.Target == sv.Key) ? "record.stop" : "record.start", sv.Key)'
                 OnStop='() => Act("stop", sv.Key)'
-                OnUnload='m => ActArg2("unload", sv.Key, m)' />
+                OnUnload='m => ActArg2("unload", sv.Key, m)' ShareColor="@(shares.FirstOrDefault(x => x.Key == sv.Key)?.Color)" />
 }
 
 @* Server auf den Model-Hosts (docs/plan-hosts-gateway.md): dieselbe Karte mit Host-Badge; Stop geht an den Host *@
@@ -265,12 +267,26 @@
     <div class="mon-area mon-hw" id="hw">
     <h3 class="sec">@Strings.SectionHardware</h3>
     <section class="hw-card">
+        @* Die laufenden Modelle mit ihrer Farbe und der Schalter: aus = Leiste wie früher. Läuft kein Modell, fehlt die Zeile. *@
+        @if (e.Registry.Servers.Any(s => s.Online && s.Pid != null))
+        {
+        <div class="hw-models">
+            @foreach (var m in shares)
+            {
+                <span title="@m.Key"><i style="background:@m.Color"></i>@m.Name <span class="port">:@m.Port</span></span>
+            }
+            @if (shares.Count > 0) { <span class="r"><i class="hw-rest"></i>@Strings.HwRestOfPc</span> }
+            <button type="button" class="hw-share-tg @(e.Settings.HwModelShare ? "on" : "")" aria-pressed="@(e.Settings.HwModelShare ? "true" : "false")"
+                    disabled="@(!CanWrite || ro)" title="@Strings.HwModelsTip" @onclick="ToggleModelShare"><span class="sw"></span>@Strings.HwModels</button>
+        </div>
+        }
         @if (e.Gpu is { } g)
         {
             <div class="hw-head">@Strings.Gpu <span class="hw-sub">@g.Name · @g.MemTotalGb.ToString("0", CultureInfo.InvariantCulture) GB</span><a class="hw-more" href="gpu" title="@Strings.GpuDetails">@Strings.HwDetails <Icon Name="open" /></a></div>
             <div class="hw-meters">
                 <HwMeter Label="@Strings.GpuLoad" Value="@g.Util.ToString("0", CultureInfo.InvariantCulture)" Unit="%" Fraction="@(g.Util / 100)" />
-                <HwMeter Label="@Strings.GpuVram" Value="@g.MemUsedGb.ToString("0.0", CultureInfo.InvariantCulture)" Unit="@("/ " + g.MemTotalGb.ToString("0", CultureInfo.InvariantCulture) + " GB")" Fraction="@(g.MemUsedGb / Math.Max(1, g.MemTotalGb))" Note="@Strings.HwFree(Math.Max(0, g.MemTotalGb - g.MemUsedGb))" />
+                <HwMeter Label="@Strings.GpuVram" Value="@g.MemUsedGb.ToString("0.0", CultureInfo.InvariantCulture)" Unit="@("/ " + g.MemTotalGb.ToString("0", CultureInfo.InvariantCulture) + " GB")" Fraction="@(g.MemUsedGb / Math.Max(1, g.MemTotalGb))" Note="@Strings.HwFree(Math.Max(0, g.MemTotalGb - g.MemUsedGb))"
+                         Share="@ModelShares.Vram(shares, g.MemUsedGb, g.MemTotalGb)" ShareFmt="ShareGb" />
                 <HwMeter Label="@Strings.GpuPower" Value="@g.PowerW.ToString("0", CultureInfo.InvariantCulture)" Unit="@("/ " + g.PowerLimitW.ToString("0", CultureInfo.InvariantCulture) + " W")" Fraction="@(g.PowerW / Math.Max(1, g.PowerLimitW))" />
                 <HwMeter Label="@Strings.GpuTemp" Value="@g.TempC.ToString("0", CultureInfo.InvariantCulture)" Unit="°C" Fraction="@Math.Clamp(g.TempC / 90.0, 0, 1)" Note="@(g.Throttled ? g.ThrottleText() : Strings.GpuClocksFree)" NoteWarn="@g.Throttled" />
             </div>
@@ -286,8 +302,10 @@
                 }
             </div>
             <div class="hw-meters">
-                <HwMeter Label="@Strings.CpuLoad" Value="@sy.CpuPercent.ToString("0", CultureInfo.InvariantCulture)" Unit="%" Fraction="@(sy.CpuPercent / 100)" Note="@Strings.LogicalCores(sy.Cores)" Tip="@CoreTip(sy)" />
-                <HwMeter Label="@Strings.Memory" Value="@sy.RamUsedGb.ToString("0.0", CultureInfo.InvariantCulture)" Unit="@("/ " + sy.RamTotalGb.ToString("0", CultureInfo.InvariantCulture) + " GB")" Fraction="@sy.RamFrac" Note="@Strings.HwFree(Math.Max(0, sy.RamTotalGb - sy.RamUsedGb))" />
+                <HwMeter Label="@Strings.CpuLoad" Value="@sy.CpuPercent.ToString("0", CultureInfo.InvariantCulture)" Unit="%" Fraction="@(sy.CpuPercent / 100)" Note="@Strings.LogicalCores(sy.Cores)" Tip="@CoreTip(sy)"
+                         Share="@ModelShares.Cpu(shares, sy.CpuPercent)" ShareFmt="SharePct" />
+                <HwMeter Label="@Strings.Memory" Value="@sy.RamUsedGb.ToString("0.0", CultureInfo.InvariantCulture)" Unit="@("/ " + sy.RamTotalGb.ToString("0", CultureInfo.InvariantCulture) + " GB")" Fraction="@sy.RamFrac" Note="@Strings.HwFree(Math.Max(0, sy.RamTotalGb - sy.RamUsedGb))"
+                         Share="@ModelShares.Ram(shares, sy.RamUsedGb, sy.RamTotalGb)" ShareFmt="ShareGb" />
             </div>
             @if (sy.CoreLoads is { Length: > 0 } cores)
             {
@@ -321,6 +339,10 @@
                         <span>@Strings.DisksWrite <b>@DiskRate(v.WriteBytesPerSec)</b></span>
                         <span>@Strings.DisksBusy <b>@DiskPercent(v.BusyPercent)</b></span>
                     </div>
+                    @if (ModelShares.DiskRead(shares, e.DiskProcesses, v.Letter, v.ReadBytesPerSec) is { } rb)
+                    {
+                        <HwShare Bar="rb" Fmt="DiskFormat.Rate" What="@($"{v.Letter}: {Strings.DisksRead}")" />
+                    }
                 </div>
             }
             @foreach (var line in hints)
@@ -589,6 +611,17 @@
 
 
 @code {
+    // Zahlen im gestapelten Balken der Hardware-Leiste
+    private static string SharePct(double v) => v.ToString("0", CultureInfo.InvariantCulture) + " %";
+    private static string ShareGb(double v) => v.ToString("0.0", CultureInfo.InvariantCulture) + " GB";
+
+    private void ToggleModelShare()
+    {
+        if (!CanWrite || Host.ReadOnly) return;
+        Host.Engine.Settings.HwModelShare = !Host.Engine.Settings.HwModelShare;
+        Host.Engine.Settings.Save();
+    }
+
     private Timer? _t;
     private string _q = "", _flash = "";
     // Monitor-Erweiterungen: Client-Blöcke (Fenster und Shell-Form), Modellfilter der Anfragen, aufgeklappte Anfragen

@@ -25,6 +25,8 @@
 
 /* In der Zentrale (Frame, ?embed=1): die Marke und die Themenwahl stehen schon in deren Leiste. */
 .embed .top .brand,.embed .top .seg[aria-label="Theme"]{display:none}
+/* Der Reiter „Hub“ führt in die Zentrale – im Frame ist man schon dort (und am Handy zeigt 127.0.0.1 aufs Handy). */
+.embed .top nav a[title^="StykkerHub"]{display:none}
 
 /* Handy: das Raster oben hat 10 Spalten, das Design-System blendet am Handy einige Zellen aus – dann rutscht alles
    und der Name verschwindet. Darum hier ein eigenes Raster mit dem Wichtigsten: Symbol, Name, CPU %, Speicher, Menü.
@@ -39,4 +41,15 @@
   /* Der Hinweis zu nicht gelisteten Prozessen: am Handy kleiner, damit die Liste nicht erst unter der Hälfte beginnt */
   .sys-note{padding:8px 10px;font-size:var(--t-xs);line-height:1.4}
   #procs .req.child .cl{margin-left:0}
+  /* Der Hinweis: zwei Zeilen, Antippen klappt ihn ganz auf (sys.js) */
+  .sys-note:not(.alarm) .txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+  .sys-note.open .txt{display:block}
+}
+/* Finger: Zeilenmenü und Aufklapp-Winkel groß genug zum Treffen; die Menüspalte wird dafür breiter. */
+@media (pointer:coarse){
+  #procs .req .act{width:36px;height:36px}
+  #procs .req .chev{width:32px;height:32px;min-width:32px;font-size:var(--t-sm)}
+}
+@media (pointer:coarse) and (max-width:640px){
+  #procs .req{grid-template-columns:18px minmax(0,1fr) 44px 58px 36px}
 }

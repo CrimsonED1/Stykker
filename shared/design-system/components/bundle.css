@@ -835,3 +835,20 @@ html.shell[data-theme="titan"] .spark .tip{box-shadow:none}
 [data-theme="titan"] .req.head{letter-spacing:.04em;font-size:10px}
 [data-theme="titan"] .hr .nm .info .chipi::before{content:none}
 [data-theme="titan"] nav a{color:var(--muted)}[data-theme="titan"] nav a.active{color:var(--ink)}
+
+/* ── Finger statt Maus (Handy, Tablet) ── Eingabefelder mit 16 px: darunter zoomt iOS beim Antippen in die Seite.
+   Knöpfe, Reiter und Schalter groß genug zum Treffen (Ziel 36–44 px), auch wenn sie mit der Maus klein bleiben. */
+/* Seitlich rollende Zeilen (data-edges): der Rand blendet aus, wo es weitergeht (more-l/more-r aus components/edges.js) */
+[data-edges].more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}
+[data-edges].more-l{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px);mask-image:linear-gradient(to right,transparent,#000 32px)}
+[data-edges].more-l.more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
+@media (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px}
+  .search input{height:38px}
+  .search .kbd{display:none}
+  button,.btn{min-height:36px}
+  .seg button{height:34px;padding:0 10px}
+  nav a{padding:10px 12px}
+  nav a.active::after{bottom:-3px}
+  .more-row button{height:36px}
+}

@@ -391,6 +391,12 @@
         }
     });
 
+    // Am Handy ist der Hinweis auf zwei Zeilen gekürzt (app.css): Antippen zeigt ihn ganz.
+    document.addEventListener("click", (event) => {
+        const note = event.target.closest?.("#notes .sys-note");
+        if (note) note.classList.toggle("open");
+    });
+
     for (const button of document.querySelectorAll(".seg button[data-sort]")) {
         button.addEventListener("click", () => {
             view.sort = button.dataset.sort;
