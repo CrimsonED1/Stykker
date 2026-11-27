@@ -97,6 +97,17 @@ html.window header{user-select:none;cursor:default}
   nav{scrollbar-width:none}
   nav::-webkit-scrollbar{display:none}
   nav button{padding:12px 8px 10px}
+}
+/* Am Handy zwei Zeilen: oben Marke und Werkzeuge, darunter alle Module über die ganze Breite. Steht seitlich noch
+   etwas, blendet der Rand aus (Klassen more-l/more-r aus hub.js), damit man sieht, dass die Zeile weitergeht. */
+@media (max-width:640px){
+  .bar{flex-wrap:wrap;row-gap:0}
+  .bar .tools{margin-left:auto}
+  nav{order:3;flex-basis:100%;margin:0 -10px;padding:0 6px;border-top:1px solid var(--line)}
+  nav.more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+  nav.more-l{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px);mask-image:linear-gradient(to right,transparent,#000 36px)}
+  nav.more-l.more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
+  nav button{padding:11px 10px 9px;min-height:44px}
   nav .sep{margin:10px 4px}
   .tools .btn{padding:4px 7px}
   main{padding-bottom:calc(16px + env(safe-area-inset-bottom))}

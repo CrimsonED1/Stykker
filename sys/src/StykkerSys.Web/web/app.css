@@ -25,3 +25,18 @@
 
 /* In der Zentrale (Frame, ?embed=1): die Marke und die Themenwahl stehen schon in deren Leiste. */
 .embed .top .brand,.embed .top .seg[aria-label="Theme"]{display:none}
+
+/* Handy: das Raster oben hat 10 Spalten, das Design-System blendet am Handy einige Zellen aus – dann rutscht alles
+   und der Name verschwindet. Darum hier ein eigenes Raster mit dem Wichtigsten: Symbol, Name, CPU %, Speicher, Menü.
+   Zellen je Zeile: 1 Symbol, 2 Name, 3 PID, 4 CPU, 5 Speicher, 6 GPU, 7 VRAM/Threads, 8 Zustand, 9 CPU-Zeit, 10 Menü. */
+@media (max-width:640px){
+  #procs .req{grid-template-columns:18px minmax(0,1fr) 44px 58px 26px;gap:8px}
+  #procs .req>:nth-child(3),#procs .req>:nth-child(6),#procs .req>:nth-child(7),
+  #procs .req>:nth-child(8),#procs .req>:nth-child(9){display:none}
+  #procs .req>.dur,#procs .req.head>:nth-child(4){display:flex;justify-content:flex-end}
+  #procs .req .dur .bar{display:none}
+  #procs .req>:nth-child(5){display:block;text-align:right;font:var(--t-xs) var(--mono)}
+  /* Der Hinweis zu nicht gelisteten Prozessen: am Handy kleiner, damit die Liste nicht erst unter der Hälfte beginnt */
+  .sys-note{padding:8px 10px;font-size:var(--t-xs);line-height:1.4}
+  #procs .req.child .cl{margin-left:0}
+}

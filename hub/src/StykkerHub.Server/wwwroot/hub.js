@@ -50,7 +50,23 @@
       if (m.id === id) button.setAttribute("aria-current", "page");
       nav.append(button);
     });
+    // Das offene Modul ins Bild holen (am Handy passt nicht jede Schaltfläche in die Zeile)
+    var current = nav.querySelector('[aria-current="page"]');
+    if (current && nav.scrollWidth > nav.clientWidth) {
+      var left = current.offsetLeft - nav.offsetLeft, right = left + current.offsetWidth;
+      if (left < nav.scrollLeft || right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = left - (nav.clientWidth - current.offsetWidth) / 2;
+    }
+    navEdges();
   }
+
+  // Ausblenden am Rand, solange die Zeile seitlich weitergeht
+  function navEdges() {
+    var max = nav.scrollWidth - nav.clientWidth;
+    nav.classList.toggle("more-l", max > 1 && nav.scrollLeft > 1);
+    nav.classList.toggle("more-r", max > 1 && nav.scrollLeft < max - 1);
+  }
+  nav.addEventListener("scroll", navEdges, { passive: true });
+  window.addEventListener("resize", navEdges);
 
   // Kachel eines Moduls im Prozess (docs/plan-hub-module.md, 3.4): kein Laufzustand, nur ein Hinweis, wenn etwas nicht
   // stimmt; Überschrift, Zeilen, Werte und Schalter aus /api/hub/modules.

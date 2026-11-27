@@ -1131,3 +1131,6 @@ html[data-theme=titan] .mdl-verdict{border-radius:0;font-family:var(--font-mono)
 html[data-theme=titan] .dt-be,html[data-theme=titan] .dt-chip,html[data-theme=titan] .dt-opt,html[data-theme=titan] .dt-st i{border-radius:0}
 html[data-theme=titan] .dt-kl{font-family:var(--font-mono)}
 html[data-theme=titan] .dt-kpi .spark{background:none;border:0}html[data-theme=titan] .dt-kpi .spark polyline.line{stroke:var(--acc)}html[data-theme=titan] .dt-kpi .spark .area{fill:rgb(var(--acc-rgb)/.1)}
+
+/* Handy: die Auswahl des Benchmark-Ziels darf nicht breiter als die Karte werden (lange Profilnamen) */
+.bench-setup .row select{min-width:0;flex:1 1 180px;width:100%}

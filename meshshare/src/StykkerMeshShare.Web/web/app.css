@@ -222,3 +222,12 @@ html.window .tchip:hover{color:var(--ink)}
   .ms-frow .ms-dl{display:none}
   .ms-sel-acts{margin-left:0;width:100%}
 }
+
+/* Handy: Kopf der Statuskarte – „Pause sync“ und „Change folder“ in eine eigene Zeile unter Zustand und Ordner,
+   damit der Zustand nicht in zwei Wörter pro Zeile gequetscht und der Ordnerpfad nicht abgeschnitten wird. */
+@media(max-width:600px){
+  .ms-head{flex-wrap:wrap}
+  .ms-head .ms-state{flex:1 1 calc(100% - 60px)}
+  .ms-head #sync-btn{margin-left:auto}
+  .ms-disk{flex-wrap:wrap;row-gap:4px}
+}
