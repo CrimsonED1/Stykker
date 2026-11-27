@@ -15,6 +15,25 @@ public static class SystemMath
         return Math.Clamp(100.0 * (dTotal - dIdle) / dTotal, 0, 100);
     }
 
+    // „Prozessor-Nutzung“ wie im Task-Manager aus den Instanzen von \Processor Information(*)\% Processor Utility:
+    // "_Total" ist die Gesamtlast, "Gruppe,Kern" (etwa "0,3") je logischem Kern, "0,_Total" (Summe einer Gruppe) fällt weg.
+    // Anders als die reine Prozessorzeit rechnet Utility den Takt ein (Turbo über, Stromsparen unter Nennfrequenz) –
+    // deshalb steht der Task-Manager unter Last oft deutlich höher. Werte auf 0–100 begrenzt, wie im Task-Manager.
+    public static (double? Total, double[]? Cores) Utility(IEnumerable<(string Name, double Value)> instances)
+    {
+        double? total = null;
+        var cores = new List<(int Group, int Core, double Load)>();
+        foreach (var (name, value) in instances)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value)) continue;
+            var load = Math.Clamp(value, 0, 100);
+            if (name == "_Total") { total = load; continue; }
+            var parts = name.Split(',');
+            if (parts.Length == 2 && int.TryParse(parts[0], out int g) && int.TryParse(parts[1], out int c)) cores.Add((g, c, load));
+        }
+        return (total, cores.Count == 0 ? null : cores.OrderBy(x => x.Group).ThenBy(x => x.Core).Select(x => x.Load).ToArray());
+    }
+
     // Auslastung eines Kerns aus den Zeiten je Kern (Leerlauf und Gesamt, Gesamt enthält den Leerlauf).
     public static double CoreLoad(long totalDelta, long idleDelta) =>
         totalDelta > 0 ? Math.Clamp(100.0 * (totalDelta - idleDelta) / totalDelta, 0, 100) : 0;

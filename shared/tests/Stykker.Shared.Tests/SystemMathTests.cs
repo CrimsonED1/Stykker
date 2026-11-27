@@ -57,4 +57,33 @@ public class SystemMathTests
     [Fact]
     public void TopProgramsWithZeroCountIsEmpty() =>
         Assert.Empty(SystemMath.TopPrograms(new[] { (200, "app", 1L << 30) }, 0));
+
+    [Fact]
+    public void UtilityTakesTotalAndOrdersCoresByGroupAndNumber()
+    {
+        // Instanzen wie auf einem PC mit 2 Prozessorgruppen; "0,_Total" (Summe der Gruppe) zählt nicht als Kern
+        var (total, cores) = SystemMath.Utility(new[]
+        {
+            ("1,0", 50.0), ("0,_Total", 40.0), ("0,1", 20.0), ("_Total", 37.5), ("0,10", 60.0), ("0,0", 10.0), ("1,_Total", 50.0),
+        });
+        Assert.Equal(37.5, total);
+        Assert.Equal(new[] { 10.0, 20.0, 60.0, 50.0 }, cores);
+    }
+
+    [Fact]
+    public void UtilityIsCappedLikeTheTaskManager()
+    {
+        // mit Turbo kann der Zähler über 100 gehen; der Task-Manager zeigt höchstens 100
+        var (total, cores) = SystemMath.Utility(new[] { ("_Total", 131.0), ("0,0", 140.0), ("0,1", -2.0), ("0,2", double.NaN) });
+        Assert.Equal(100.0, total);
+        Assert.Equal(new[] { 100.0, 0.0 }, cores);
+    }
+
+    [Fact]
+    public void UtilityWithoutInstancesGivesNothing()
+    {
+        var (total, cores) = SystemMath.Utility(Array.Empty<(string, double)>());
+        Assert.Null(total);
+        Assert.Null(cores);
+    }
 }

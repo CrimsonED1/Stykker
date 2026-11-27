@@ -4,10 +4,11 @@ using Stykker.Shared.Hardware;
 
 namespace Stykker.Shared.Windows;
 
-// Prozessor und Arbeitsspeicher des ganzen Rechners: Gesamtauslastung (GetSystemTimes-Differenz), je Kern
-// (NtQuerySystemInformation, nur für den Tooltip), RAM und Commit (GlobalMemoryStatusEx) und die größten
-// Programme nach Arbeitsspeicher. Lesend, ohne Administratorrechte. Typ und Takt der Riegel (SMBIOS) liest nur
-// StykkerLLM; sie gehören nicht hierher.
+// Prozessor und Arbeitsspeicher des ganzen Rechners: Auslastung gesamt und je Kern als „Prozessor-Nutzung“ wie im
+// Task-Manager (PDH \Processor Information(*)\% Processor Utility, Takt eingerechnet), RAM und Commit
+// (GlobalMemoryStatusEx) und die größten Programme nach Arbeitsspeicher. Fehlt der Zähler, bleibt die reine
+// Prozessorzeit (GetSystemTimes-Differenz, je Kern NtQuerySystemInformation). Lesend, ohne Administratorrechte. Typ und
+// Takt der Riegel (SMBIOS) liest nur StykkerLLM; sie gehören nicht hierher.
 public sealed class SystemCounters
 {
     [StructLayout(LayoutKind.Sequential)]
@@ -32,6 +33,22 @@ public sealed class SystemCounters
     private long[]? _coreIdle, _coreTotal;
     private double[]? _coreLoads;
 
+    // PDH-Abfrage für die Prozessor-Nutzung: null = noch nicht versucht, false = nicht verfügbar (dann Prozessorzeit).
+    // Ein Raten-Zähler braucht zwei Abtastungen; die erste nach dem Öffnen oder nach Reset() liefert noch nichts.
+    private bool? _pdhOk;
+    private IntPtr _pdhQuery, _pdhCounter;
+    private bool _pdhPrimed;
+
+    // Nach einer Pause (niemand hat zugesehen): die nächste Differenz wäre über die ganze Pause gemittelt – neu anfangen.
+    public void Reset()
+    {
+        _have = false;
+        _coreIdle = null;
+        _coreTotal = null;
+        _coreLoads = null;
+        _pdhPrimed = false;
+    }
+
     // Ein Takt: null, wenn die Zeiten nicht zu lesen sind (dann gibt es keine Zahl, die man zeigen könnte).
     public SystemLoad? Read()
     {
@@ -41,11 +58,28 @@ public sealed class SystemCounters
             _idle = idle; _kernel = kernel; _user = user; _have = true;
         }
         try { ReadCores(); } catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
+        try { ReadUtility(); } catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { _pdhOk = false; }
         var m = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
         if (!GlobalMemoryStatusEx(ref m)) return null;
         const double gb = SystemMath.Gib;
         return new SystemLoad(_cpu, Cores, _coreLoads, (m.TotalPhys - m.AvailPhys) / gb, m.TotalPhys / gb,
             (m.TotalPageFile - m.AvailPageFile) / gb, m.TotalPageFile / gb);
+    }
+
+    // Prozessor-Nutzung wie im Task-Manager; überschreibt die Prozessorzeit, sobald zwei Abtastungen da sind.
+    private void ReadUtility()
+    {
+        if (_pdhOk == false) return;
+        if (_pdhOk == null)
+        {
+            _pdhOk = Pdh.Open(@"\Processor Information(*)\% Processor Utility", out _pdhQuery, out _pdhCounter);
+            if (_pdhOk == false) { Pdh.Close(_pdhQuery); return; }
+        }
+        if (!Pdh.Collect(_pdhQuery)) return;
+        if (!_pdhPrimed) { _pdhPrimed = true; return; }
+        var (total, cores) = SystemMath.Utility(Pdh.Values(_pdhCounter, Pdh.FmtDouble));
+        if (total is double t) _cpu = t;
+        if (cores != null) _coreLoads = cores;
     }
 
     private void ReadCores()
