@@ -86,25 +86,45 @@
 
   // Die Titelleiste zieht das Fenster; Tabs, Knöpfe und Eingabefelder nicht
   var NO_DRAG = 'button, input, select, label, a';
+  // Ziehen übernimmt Windows ("window:drag"); "window:move" bleibt für andere Systeme
   var winDrag = false, lastX = 0, lastY = 0;
   $('tbar').addEventListener('mousedown', function (ev) {
     if (ev.button !== 0 || ev.target.closest(NO_DRAG)) return;
+    ev.preventDefault();
+    if (ev.detail >= 2) { winDrag = false; toggleMaximize(); return; }   // nach dem Windows-Ziehen kommt kein dblclick
     winDrag = true;
     lastX = ev.screenX;
     lastY = ev.screenY;
-    ev.preventDefault();
+    send('window:drag');
   });
   document.addEventListener('mousemove', function (ev) {
     if (!winDrag) return;
+    if (ev.buttons === 0) { winDrag = false; return; }
     var dx = ev.screenX - lastX, dy = ev.screenY - lastY;
     lastX = ev.screenX;
     lastY = ev.screenY;
     if (dx !== 0 || dy !== 0) send('window:move ' + dx + ',' + dy);
   });
   document.addEventListener('mouseup', function () { winDrag = false; });
-  $('tbar').addEventListener('dblclick', function (ev) {
-    if (!ev.target.closest(NO_DRAG)) toggleMaximize();
-  });
+    // Ränder zum Vergrößern: randlose Fenster haben keinen Rahmen. Unsichtbare Zonen (6 px, Ecken 12 px) schicken
+    // "window:resize <Rand>", Windows zieht dann selbst wie an einem echten Rahmen.
+    (function () {
+      var zones = { n: "top:0;left:12px;right:12px;height:6px;cursor:ns-resize", s: "bottom:0;left:12px;right:12px;height:6px;cursor:ns-resize",
+        w: "left:0;top:12px;bottom:12px;width:6px;cursor:ew-resize", e: "right:0;top:12px;bottom:12px;width:6px;cursor:ew-resize",
+        nw: "left:0;top:0;width:12px;height:12px;cursor:nwse-resize", ne: "right:0;top:0;width:12px;height:12px;cursor:nesw-resize",
+        sw: "left:0;bottom:0;width:12px;height:12px;cursor:nesw-resize", se: "right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize" };
+      Object.keys(zones).forEach(function (edge) {
+        var z = document.createElement("div");
+        z.className = "win-resize";
+        z.style.cssText = "position:fixed;z-index:2147483647;" + zones[edge];
+        z.addEventListener("mousedown", function (e) {
+          if (e.button !== 0 || maximized) return;
+          e.preventDefault(); e.stopPropagation();
+          send("window:resize " + edge);
+        });
+        document.body.appendChild(z);
+      });
+    })();
 
   // ---------- Programme: Zeile, Status, Knöpfe ----------
 

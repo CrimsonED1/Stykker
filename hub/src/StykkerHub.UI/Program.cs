@@ -113,6 +113,20 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr window);
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+    private const int WM_NCLBUTTONDOWN = 0x00A1;
+    private static readonly IntPtr HTCAPTION = 2;
+
+    private static IntPtr? ResizeHit(string edge) => edge switch
+    {
+        "w" => 10, "e" => 11, "n" => 12, "nw" => 13, "ne" => 14, "s" => 15, "sw" => 16, "se" => 17, _ => null,
+    };
+
     // Auf dem Hauptthread: ist das Fenster offen, nach vorn; sonst öffnen.
     private void ShowWindow()
     {
@@ -166,8 +180,25 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
                 case "window:maximize": window.SetMaximized(true); return;
                 case "window:restore": window.SetMaximized(false); return;
                 case "window:close": window.Close(); return;
+                case "window:drag":
+                    // Windows verschiebt das Fenster selbst, als wäre die Leiste seine Titelleiste: über Monitore mit
+                    // anderer Skalierung hinweg und mit Andocken. Kehrt erst nach dem Loslassen zurück.
+                    if (OperatingSystem.IsWindows() && !window.Maximized)
+                    {
+                        ReleaseCapture();
+                        SendMessage(window.WindowHandle, WM_NCLBUTTONDOWN, HTCAPTION, IntPtr.Zero);
+                    }
+                    return;
+                case var m when m.StartsWith("window:resize ", StringComparison.Ordinal):
+                    // Rand des randlosen Fensters: Windows vergrößert selbst (WM_NCLBUTTONDOWN mit HTLEFT … HTBOTTOMRIGHT)
+                    if (OperatingSystem.IsWindows() && !window.Maximized && ResizeHit(m["window:resize ".Length..]) is { } hit)
+                    {
+                        ReleaseCapture();
+                        SendMessage(window.WindowHandle, WM_NCLBUTTONDOWN, hit, IntPtr.Zero);
+                    }
+                    return;
             }
-            if (message.StartsWith("window:move ", StringComparison.Ordinal))
+            if (message.StartsWith("window:move ", StringComparison.Ordinal) && !OperatingSystem.IsWindows())
             {
                 var parts = message["window:move ".Length..].Split(',');
                 if (parts.Length == 2 && int.TryParse(parts[0], out var dx) && int.TryParse(parts[1], out var dy) && !window.Maximized)

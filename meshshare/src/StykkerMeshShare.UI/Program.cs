@@ -111,6 +111,21 @@ internal sealed class WindowApp(Options opt, EventWaitHandle openSignal)
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr window);
 
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+    // Windows zieht bzw. vergrößert selbst, als hätte man Titelleiste oder Rahmen angefasst (WM_NCLBUTTONDOWN).
+    // Kehrt nach dem Loslassen zurück. Die alten Schritte per "window:move" passten nicht über Monitore mit anderer Skalierung.
+    private static void NativeMove(PhotinoWindow window, int hit)
+    {
+        if (hit == 0 || !OperatingSystem.IsWindows() || window.Maximized) return;
+        ReleaseCapture();
+        SendMessage(window.WindowHandle, 0x00A1, hit, IntPtr.Zero);
+    }
+
     // Läuft auf dem Hauptthread und kehrt erst zurück, wenn das Fenster geschlossen ist.
     private void OpenWindow()
     {
@@ -165,6 +180,12 @@ internal sealed class WindowApp(Options opt, EventWaitHandle openSignal)
                 case "window:maximize": window.SetMaximized(true); return;
                 case "window:restore": window.SetMaximized(false); return;
                 case "window:close": window.Close(); return;
+                case "window:drag": NativeMove(window, 2); return;   // HTCAPTION
+                case var m when m.StartsWith("window:resize ", StringComparison.Ordinal):
+                    // Rand des randlosen Fensters (HTLEFT 10 … HTBOTTOMRIGHT 17)
+                    NativeMove(window, m["window:resize ".Length..] switch
+                    { "w" => 10, "e" => 11, "n" => 12, "nw" => 13, "ne" => 14, "s" => 15, "sw" => 16, "se" => 17, _ => 0 });
+                    return;
                 case "window:ready": _ready = true; SendState(window, window.Maximized); return;
             }
             // Antwort auf die Frage beim Schließen: „window:close-tray“ / „window:close-quit“, mit „ remember“ gemerkt.

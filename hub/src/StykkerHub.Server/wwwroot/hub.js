@@ -475,6 +475,7 @@
     var close = el("button", { type: "button", class: "wbtn close", title: "Close to the tray", "aria-label": "Close to the tray" }, "✕");
     function toggle() {
       maximized = !maximized;
+      document.documentElement.classList.toggle("win-max", maximized);
       send(maximized ? "window:maximize" : "window:restore");
       max.textContent = maximized ? "❐" : "□";
       max.title = maximized ? "Restore" : "Maximize";
@@ -486,21 +487,45 @@
     tools.append(buttons);
 
     var NO_DRAG = "button, input, select, label, a";
+    // Ziehen: "window:drag" lässt Windows selbst verschieben (wie eine echte Titelleiste – auch auf andere Monitore,
+    // mit anderer Skalierung und Andocken). Die Schritte per "window:move" bleiben für andere Systeme; Windows ignoriert sie.
     var drag = false, lastX = 0, lastY = 0;
     var bar = document.getElementById("bar");
     bar.addEventListener("mousedown", function (e) {
       if (e.button !== 0 || e.target.closest(NO_DRAG)) return;
-      drag = true; lastX = e.screenX; lastY = e.screenY;
       e.preventDefault();
+      if (e.detail >= 2) { drag = false; toggle(); return; }   // Doppelklick: nach dem Windows-Ziehen kommt kein dblclick mehr
+      drag = true; lastX = e.screenX; lastY = e.screenY;
+      send("window:drag");
     });
     document.addEventListener("mousemove", function (e) {
       if (!drag) return;
+      if (e.buttons === 0) { drag = false; return; }   // das Loslassen hat Windows beim Ziehen verschluckt
       var dx = e.screenX - lastX, dy = e.screenY - lastY;
       lastX = e.screenX; lastY = e.screenY;
       if (dx || dy) send("window:move " + dx + "," + dy);
     });
     document.addEventListener("mouseup", function () { drag = false; });
-    bar.addEventListener("dblclick", function (e) { if (!e.target.closest(NO_DRAG)) toggle(); });
+
+    // Ränder zum Vergrößern: randlose Fenster haben keinen Rahmen. Unsichtbare Zonen (6 px, Ecken 12 px) schicken
+    // "window:resize <Rand>", Windows zieht dann selbst wie an einem echten Rahmen.
+    (function () {
+      var zones = { n: "top:0;left:12px;right:12px;height:6px;cursor:ns-resize", s: "bottom:0;left:12px;right:12px;height:6px;cursor:ns-resize",
+        w: "left:0;top:12px;bottom:12px;width:6px;cursor:ew-resize", e: "right:0;top:12px;bottom:12px;width:6px;cursor:ew-resize",
+        nw: "left:0;top:0;width:12px;height:12px;cursor:nwse-resize", ne: "right:0;top:0;width:12px;height:12px;cursor:nesw-resize",
+        sw: "left:0;bottom:0;width:12px;height:12px;cursor:nesw-resize", se: "right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize" };
+      Object.keys(zones).forEach(function (edge) {
+        var z = document.createElement("div");
+        z.className = "win-resize";
+        z.style.cssText = "position:fixed;z-index:2147483647;" + zones[edge];
+        z.addEventListener("mousedown", function (e) {
+          if (e.button !== 0 || document.documentElement.classList.contains("win-max")) return;
+          e.preventDefault(); e.stopPropagation();
+          send("window:resize " + edge);
+        });
+        document.body.appendChild(z);
+      });
+    })();
   })();
 
   document.addEventListener("click", function (e) {

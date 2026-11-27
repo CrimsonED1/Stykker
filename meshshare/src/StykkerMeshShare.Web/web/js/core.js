@@ -146,23 +146,35 @@ window.MS = (() => {
                 }
             });
         } catch { }
-        // Ziehen an der Leiste bewegt das Fenster; Knöpfe, Felder und Links nicht.
+        // Ziehen an der Leiste: Windows verschiebt selbst ("window:drag", wie eine echte Titelleiste – auch auf Monitore
+        // mit anderer Skalierung, mit Andocken). Knöpfe, Felder und Links nicht. Doppelklick maximiert.
         const bar = document.querySelector(".top");
         const noDrag = "button, input, select, label, a";
-        let drag = false, x = 0, y = 0;
         bar.addEventListener("mousedown", (e) => {
             if (e.button !== 0 || e.target.closest(noDrag)) return;
-            drag = true; x = e.screenX; y = e.screenY;
             e.preventDefault();
+            if (e.detail >= 2) toggle();
+            else send("window:drag");
         });
-        document.addEventListener("mousemove", (e) => {
-            if (!drag) return;
-            const dx = e.screenX - x, dy = e.screenY - y;
-            x = e.screenX; y = e.screenY;
-            if (dx || dy) send(`window:move ${dx},${dy}`);
-        });
-        document.addEventListener("mouseup", () => { drag = false; });
-        bar.addEventListener("dblclick", (e) => { if (!e.target.closest(noDrag)) toggle(); });
+        // Ränder zum Vergrößern: randlose Fenster haben keinen Rahmen. Unsichtbare Zonen (6 px, Ecken 12 px) schicken
+        // "window:resize <Rand>", Windows zieht dann selbst wie an einem echten Rahmen.
+        (function () {
+          var zones = { n: "top:0;left:12px;right:12px;height:6px;cursor:ns-resize", s: "bottom:0;left:12px;right:12px;height:6px;cursor:ns-resize",
+            w: "left:0;top:12px;bottom:12px;width:6px;cursor:ew-resize", e: "right:0;top:12px;bottom:12px;width:6px;cursor:ew-resize",
+            nw: "left:0;top:0;width:12px;height:12px;cursor:nwse-resize", ne: "right:0;top:0;width:12px;height:12px;cursor:nesw-resize",
+            sw: "left:0;bottom:0;width:12px;height:12px;cursor:nesw-resize", se: "right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize" };
+          Object.keys(zones).forEach(function (edge) {
+            var z = document.createElement("div");
+            z.className = "win-resize";
+            z.style.cssText = "position:fixed;z-index:2147483647;" + zones[edge];
+            z.addEventListener("mousedown", function (e) {
+              if (e.button !== 0 || maximized) return;
+              e.preventDefault(); e.stopPropagation();
+              send("window:resize " + edge);
+            });
+            document.body.appendChild(z);
+          });
+        })();
         send("window:ready");
     }
 

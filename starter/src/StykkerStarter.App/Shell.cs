@@ -132,6 +132,12 @@ internal sealed class Shell : IDisposable
         _log.Write("window: closed");
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
     // Nachricht von der Seite. Läuft auf dem Hauptthread, also im Fenster selbst.
     private void OnMessage(object? sender, string message)
     {
@@ -155,7 +161,38 @@ internal sealed class Shell : IDisposable
         if (message == "window:maximize") { _window?.SetMaximized(true); return; }
         if (message == "window:restore") { _window?.SetMaximized(false); return; }
         if (message == "window:close") { _window?.Close(); return; }
-        if (message.StartsWith("window:move "))
+        if (message == "window:drag")
+        {
+            // Windows verschiebt selbst, als wäre die Leiste die Titelleiste: auch auf Monitore mit anderer Skalierung,
+            // mit Andocken. Die Schritte per "window:move" (Browser-Pixel) passten dort nicht. Kehrt nach dem Loslassen zurück.
+            try
+            {
+                if (OperatingSystem.IsWindows() && _window is { Maximized: false } w)
+                {
+                    ReleaseCapture();
+                    SendMessage(w.WindowHandle, 0x00A1 /* WM_NCLBUTTONDOWN */, 2 /* HTCAPTION */, IntPtr.Zero);
+                }
+            }
+            catch { }
+            return;
+        }
+        if (message.StartsWith("window:resize "))
+        {
+            // Rand des randlosen Fensters: Windows vergrößert selbst (HTLEFT 10 … HTBOTTOMRIGHT 17)
+            int hit = message.Substring("window:resize ".Length) switch
+            { "w" => 10, "e" => 11, "n" => 12, "nw" => 13, "ne" => 14, "s" => 15, "sw" => 16, "se" => 17, _ => 0 };
+            try
+            {
+                if (hit != 0 && OperatingSystem.IsWindows() && _window is { Maximized: false } w)
+                {
+                    ReleaseCapture();
+                    SendMessage(w.WindowHandle, 0x00A1 /* WM_NCLBUTTONDOWN */, hit, IntPtr.Zero);
+                }
+            }
+            catch { }
+            return;
+        }
+        if (message.StartsWith("window:move ") && !OperatingSystem.IsWindows())
         {
             var parts = message.Substring("window:move ".Length).Split(',');
             if (parts.Length == 2 &&
