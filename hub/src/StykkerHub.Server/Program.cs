@@ -223,7 +223,7 @@ app.MapGet("/api/hub", async (HttpContext context) =>
     }));
     // Module im Prozess laufen immer: gleich nach dem Monitor, vor den Werkzeugen auf eigenen Ports und den Diensten.
     // Ein Eintrag gleicher Id aus stykker.json wird vom Modul ersetzt.
-    var inProcess = modules.All.Select(m => new { id = m.Info.Id, name = m.Info.Name, url = m.Info.Port is int p ? $"{context.Request.Scheme}://{host}:{p}/" : $"/{m.Info.Id}/", external = m.Info.Service, up = true, inProcess = true, kind = m.Info.Service ? "service" : "module", hasPage = m.Info.HasPage });
+    var inProcess = modules.All.Select(m => new { id = m.Info.Id, name = m.Info.Name, url = m.Info.Port is int p ? $"{context.Request.Scheme}://{host}:{StykkerPorts.ForScheme(context.Request.Scheme, p)}/" : $"/{m.Info.Id}/", external = m.Info.Service, up = true, inProcess = true, kind = m.Info.Service ? "service" : "module", hasPage = m.Info.HasPage });
     var list = answers.Where(a => a.id == HubModules.MonitorId)
         .Concat(inProcess)
         .Concat(answers.Where(a => a.id != HubModules.MonitorId && modules.All.All(m => m.Info.Id != a.id)));

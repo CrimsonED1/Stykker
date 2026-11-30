@@ -12,4 +12,11 @@ public static class StykkerPorts
     public const int Sys = 17402;   // StykkerSYS
     public const int MeshShare = 17404;   // StykkerMeshShare: Web, API und der Abgleich zwischen den PCs (TCP), Suche im LAN (UDP)
     public const int MeshShareHttps = 17444;   // StykkerMeshShare über HTTPS (tailscale serve, für die Web-App am Handy)
+
+    // Über HTTPS (tailscale serve auf diesem PC) liegt jedes Werkzeug 40 Ports höher: die Zentrale 17440, LLM 17441,
+    // MeshShare 17444. Der eigene Port ist schon belegt, weil das Werkzeug dort selbst im Netz lauscht.
+    public const int HttpsOffset = 40;
+    public static int OverHttps(int port) => port + HttpsOffset;
+    // Der Port, unter dem der Browser ein Werkzeug erreicht: über HTTPS der verschobene, sonst der eigene
+    public static int ForScheme(string scheme, int port) => scheme == "https" ? OverHttps(port) : port;
 }

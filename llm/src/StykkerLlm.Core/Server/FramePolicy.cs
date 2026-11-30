@@ -14,7 +14,8 @@ public static class FramePolicy
         if (hubPort is <= 0 or > 65535) return Self;
         if (scheme is not ("http" or "https")) return Self;
         var name = HostName(host);
-        return name == null ? Self : $"{Self} {scheme}://{name}:{hubPort}";
+        // Über HTTPS (tailscale serve) liegt die Zentrale auf ihrem verschobenen Port (StykkerPorts.OverHttps)
+        return name == null ? Self : $"{Self} {scheme}://{name}:{Stykker.Pairing.StykkerPorts.ForScheme(scheme, hubPort)}";
     }
 
     // "pc:17401" -> "pc", "[::1]:17401" -> "[::1]"; null bei allem, was kein Name und keine Adresse ist

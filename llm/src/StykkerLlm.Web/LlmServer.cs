@@ -175,6 +175,14 @@ public static class LlmServer
             });
         }
 
+        // ── Weiterleitung auf diesem PC (tailscale serve, HTTPS fürs Handy): mit X-Forwarded-For gilt die Anfrage als
+        //    von außen, mit der echten Adresse, nie als dieser PC; X-Forwarded-Proto https setzt das Schema ──
+        app.Use(async (ctx, next) =>
+        {
+            Stykker.Shared.Web.PairingGate.TrustLocalProxy(ctx);
+            await next();
+        });
+
         // ── Einbetten: mit --hub-port darf die Zentrale (derselbe Rechnername, dieser Port) die Oberfläche in einem Frame zeigen ──
         if (hubPort > 0)
         {
