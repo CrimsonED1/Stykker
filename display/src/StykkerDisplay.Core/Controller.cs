@@ -57,6 +57,13 @@ public static class Controller
         settings.Save();
     }
 
+    /// <summary>Ob ein gemerkter Monitor gerade anders geschaltet ist als gewünscht (ohne zu schreiben).</summary>
+    public static bool Deviates(IEnumerable<Monitor> monitors)
+    {
+        var settings = Settings.Load();
+        return monitors.Any(m => settings.Monitors.TryGetValue(m.Id, out var s) && s.On != m.Active);
+    }
+
     /// <summary>Hat der Benutzer in den Windows-Einstellungen geschaltet, gilt das als neuer Wunsch.</summary>
     public static void AdoptActual(IEnumerable<Monitor> monitors)
     {

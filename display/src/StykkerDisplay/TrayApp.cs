@@ -14,6 +14,7 @@ public sealed class TrayApp : ApplicationContext
     private DateTime _ownChangeUntil = DateTime.MinValue;
     private DateTime _enforceUntil;
     private readonly EventWaitHandle _quit;
+    private readonly PowerEvents? _power;
 
     public TrayApp()
     {
@@ -46,6 +47,17 @@ public sealed class TrayApp : ApplicationContext
         {
             if (e.Mode == PowerModes.Resume) { _enforceUntil = DateTime.Now.AddSeconds(30); _debounce.Start(); }
         };
+        // Bei Modern Standby gibt es kein Resume, aber der Bildschirm geht wieder an: genauso durchsetzen.
+        try
+        {
+            _power = new PowerEvents(() => ui?.Post(_ =>
+            {
+                _enforceUntil = DateTime.Now.AddSeconds(30);
+                _debounce.Stop();
+                _debounce.Start();
+            }, null), Log.Write);
+        }
+        catch (Exception ex) { Log.Write($"power events: {ex.Message}"); }
 
         // Nach der Anmeldung stellt Windows die Anordnung manchmal verspätet her; darum eine Weile durchsetzen.
         _enforceUntil = DateTime.Now.AddSeconds(30);
@@ -153,6 +165,7 @@ public sealed class TrayApp : ApplicationContext
     {
         SystemEvents.DisplaySettingsChanged -= OnSystemDisplayEvent;
         _quit.Dispose();
+        _power?.Dispose();
         _icon.Visible = false;
         _icon.Dispose();
         base.ExitThreadCore();
