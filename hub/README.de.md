@@ -80,6 +80,7 @@ Standardmäßig erreicht niemand außerhalb dieses PCs StykkerHub oder StykkerSY
 | `src/StykkerHub.Platform.Windows/` | Die Windows-Seite: CPU und Speicher (`kernel32`, `ntdll`), GPU (`nvml.dll`), Datenträgerdurchsatz (`pdh.dll`), Netzwerkzähler. Jeder Teil ist verzichtbar: fehlt einer, zeigt sein Wert `–`. |
 | `src/StykkerHub.Server/` | Blazor Server auf `http://127.0.0.1:17400`, mit Tray-Symbol. Liefert den Monitor, die Zentrale unter `/hub` und `/api/snapshot`. Nur an diesem PC, außer der Netzschalter ist beim Start an (siehe [Zugang aus dem Netz](#zugang-aus-dem-netz)). Leitet die fremden Dienste aus `stykker.json` weiter (`ServiceForwarding.cs`; die Regeln stehen in `shared/…/Web/ServiceProxyRules.cs`). |
 | `src/StykkerHub.UI/` | `StykkerHub.exe`, das Photino-Fenster (WebView2) um diese Seiten. |
+| `tests/StykkerHub.Tests/` | Tests für das, was ohne laufenden Server geht, etwa die Kachel von LLM. `dotnet test` mit `-p:UseAppHost=false`, wenn sich der Testhost nicht meldet. |
 | `../shared/` | `Stykker.Shared`: GPU-Zählerabfragen, PDH-Wrapper, Tray-Symbol, Design-System-Hosting, Messschleife. Siehe [dessen README](../shared/README.md). |
 | `tools/shot.mjs` | Misst die gerenderte Seite (Werte, Farben, Geometrie, beide Themen) und schreibt die Bilder. |
 | `tools/check-ui.mjs` | Verhaltensprüfungen der laufenden Seite: Kerne beim Start zugeklappt, Aufklappen zeigt je Kern eine Zeile, die Durchsatzbalken haben Breiten und Wert/Spitze-Text, keine Kennzahl läuft über ihre Spalte, die Grafikkarte meldet ihre Engine-Aufteilung. |
