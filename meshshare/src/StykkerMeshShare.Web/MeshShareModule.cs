@@ -104,11 +104,12 @@ public sealed class MeshShareModule : IStykkerPortModule
         if (node.FolderProblem is { } problem) { state = TileState.Bad; headline = problem; }
         else if (node.TransfersPaused) { state = TileState.Warn; headline = "Sync paused"; }
         else if (progress is { } t) headline = $"Receiving {Path.GetFileName(t.Path)}";
-        else if (queue.Count > 0) headline = $"{queue.Count} files waiting";
+        else if (queue.Count > 0) headline = queue.Count == 1 ? "1 file waiting" : $"{queue.Count} files waiting";
         else headline = "In sync";
         if (node.LowSpace && state == TileState.Ok) state = TileState.Warn;
 
-        var lines = new List<string> { $"{online} of {peers.Count} PCs online" };
+        // Ohne anderen PC kein "0 of 0": derselbe Text wie auf der Seite von MeshShare
+        var lines = new List<string> { peers.Count == 0 ? "No other PC yet" : $"{online} of {peers.Count} PCs online" };
         if (node.LowSpace) lines.Add("Low disk space: receiving is held.");
         if (_notice != null) lines.Add(_notice);
         var metrics = new List<ModuleMetric>
@@ -129,11 +130,12 @@ public sealed class MeshShareModule : IStykkerPortModule
         return Task.FromResult(Tile());
     }
 
+    // Mit Punkt wie der Rest der Oberfläche: sonst zeigte die Kachel auf einem deutschen Windows "38,2 GB"
     private static string Size(long bytes) => bytes switch
     {
-        >= 1L << 40 => $"{bytes / (double)(1L << 40):0.0} TB",
-        >= 1L << 30 => $"{bytes / (double)(1L << 30):0.0} GB",
-        >= 1L << 20 => $"{bytes / (double)(1L << 20):0} MB",
-        _ => $"{bytes / 1024.0:0} KB",
+        >= 1L << 40 => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bytes / (double)(1L << 40):0.0} TB"),
+        >= 1L << 30 => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bytes / (double)(1L << 30):0.0} GB"),
+        >= 1L << 20 => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bytes / (double)(1L << 20):0} MB"),
+        _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bytes / 1024.0:0} KB"),
     };
 }
