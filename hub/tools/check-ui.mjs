@@ -31,7 +31,8 @@ try {
     page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
     page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text()}`); });
 
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+    // Ohne embed leitet die Seite seit der Zentrale auf /hub#monitor um (hud.js); geprüft wird der Monitor selbst
+    await page.goto(`http://127.0.0.1:${port}/?embed=1`, { waitUntil: "load" });
     await page.waitForTimeout(2500);
 
     const closed = await page.evaluate(() => ({
