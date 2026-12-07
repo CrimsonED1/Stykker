@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- Gemeinsame Metadaten. Nur Metadaten: kein Verhalten. -->
+  <PropertyGroup>
+    <Version Condition="'$(Version)' == ''">0.1.0</Version>
+    <Authors>CrimsonED1</Authors>
+    <Company>CrimsonED1</Company>
+    <Product>Stykker Scan</Product>
+    <Copyright>Copyright (c) CrimsonED1</Copyright>
+    <Description>Scans pages on the PC's flatbed scanner from the hub and saves them as one PDF.</Description>
+    <Deterministic>true</Deterministic>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+</Project>

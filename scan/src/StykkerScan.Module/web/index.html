@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan – Stykker</title>
+<!-- Die Seite des Moduls Scan in der Zentrale (/scan/). Alle Adressen relativ: sie läuft unter dem Präfix.
+     Farben aus dem Design-System der Zentrale (/ds/tokens.css), mit Ersatzwerten. Ablauf: Seite scannen → Vorschau →
+     "Scan next page" oder "Done – save PDF". -->
+<link rel="stylesheet" href="/ds/tokens.css">
+<style>
+:root{--bg:#060916;--card:#111a33;--card-2:#0e0f26;--line:#24325a;--ink:#e8eeff;--muted:#8292b8;--good:#6cffb0;--bad:#ff5c7a;--warn:#ffc65c;--track:#ffffff1c;--acc:#4fe3ff}
+[data-theme="titan"]{--bg:#d9dcdb;--card:#cbd0cf;--card-2:#bfc5c4;--line:#a9b0b1;--ink:#1a1e20;--muted:#484f52;--good:#256030;--bad:#962817;--warn:#8a5a00;--track:#7e878940;--acc:#bd5017}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px;font-weight:600}
+h2{font-size:15px;margin:22px 0 8px;font-weight:600}
+.muted{color:var(--muted)}
+.mono{font-family:"Cascadia Mono",Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.embed header{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.status{display:flex;align-items:center;gap:10px;min-height:28px}
+.status b{font-size:16px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--good)}.dot.busy{background:var(--acc);animation:pulse 1s ease-in-out infinite}.dot.bad{background:var(--bad)}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.dot.busy{animation:none}}
+.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:14px}
+.pages:empty{display:none}
+.page{position:relative;background:var(--card-2);border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center}
+.page img{display:block;width:100%;aspect-ratio:210/297;object-fit:contain;background:#fff;border-radius:4px}
+.page .n{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
+.page button{position:absolute;top:2px;right:2px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;line-height:1;cursor:pointer}
+.page.next{display:grid;place-items:center;aspect-ratio:auto;min-height:120px;border-style:dashed;color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button.big{flex:1 1 200px;min-height:52px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);color:var(--ink);font:600 15px inherit;cursor:pointer}
+button.big.primary{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+button.big.done{border-color:var(--good);color:var(--good)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.quiet{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;padding:8px 0;min-height:44px}
+label.l{display:block;margin-top:14px;color:var(--muted);font-size:12px}
+input[type=text]{width:100%;margin-top:4px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card-2);color:var(--ink);font:inherit;font-size:16px}
+.error{color:var(--bad);min-height:1.4em;margin:10px 0 0}
+.files{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.files a{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none}
+.files a span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{margin-top:14px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Scan</h1><p class="muted">Scan pages on this PC's scanner and save them as one PDF.</p></header>
+
+  <section class="card">
+    <div class="status"><span class="dot" id="dot"></span><b id="headline">…</b></div>
+    <div class="muted" id="sub"></div>
+    <div class="pages" id="pages"></div>
+    <label class="l" for="name" id="name-label" hidden>File name (optional)</label>
+    <input type="text" id="name" autocomplete="off" hidden>
+    <div class="acts">
+      <button class="big primary" id="scan" type="button">Scan page</button>
+      <button class="big done" id="finish" type="button" hidden>Done – save PDF</button>
+    </div>
+    <button class="quiet" id="discard" type="button" hidden>Discard these pages</button>
+    <p class="error" id="error" role="alert"></p>
+  </section>
+
+  <h2>Saved PDFs</h2>
+  <ul class="files" id="files"></ul>
+  <p class="muted" id="no-files">None yet.</p>
+  <p class="note">Put one page face down on the glass, then scan. Each PDF is also kept in the Scans folder on the PC.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var q = new URLSearchParams(location.search);
+  if (q.get("embed") === "1") document.documentElement.classList.add("embed");
+  if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = null, timer = 0, lastStamp = null, lastBusy = false;
+
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  function draw(s) {
+    state = s;
+    var n = s.pages.length;
+    $("dot").className = "dot " + (s.busy ? "busy" : s.scanner ? "ok" : "bad");
+    $("headline").textContent = s.busy ? "Scanning page " + (n + 1) + " …"
+      : !s.scanner ? "No scanner found"
+      : n === 0 ? "Ready to scan"
+      : n + (n === 1 ? " page scanned" : " pages scanned");
+    $("sub").textContent = s.busy ? "This takes about half a minute at " + s.dpi + " dpi."
+      : !s.scanner ? "Connect the scanner to the PC and turn it on."
+      : n === 0 ? (s.scanner + " · colour, " + s.dpi + " dpi")
+      : "More pages? Put the next one on the glass. Otherwise save the PDF.";
+
+    $("scan").textContent = n === 0 ? "Scan page" : "Scan next page";
+    $("scan").disabled = s.busy || !s.scanner;
+    $("finish").hidden = n === 0;
+    $("finish").disabled = s.busy;
+    $("discard").hidden = n === 0 || s.busy;
+    $("name").hidden = $("name-label").hidden = n === 0;
+    if (!$("name").placeholder) $("name").placeholder = "Scan " + new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "-");
+
+    // Vorschau nur neu zeichnen, wenn sich die Seiten geändert haben
+    if (s.stamp !== lastStamp || s.busy !== lastBusy) {
+      lastStamp = s.stamp; lastBusy = s.busy;
+      var box = $("pages");
+      box.replaceChildren();
+      s.pages.forEach(function (p) {
+        var tile = el("div", "page");
+        var img = el("img");
+        img.alt = "Page " + p.number;
+        img.src = "api/pages/" + p.number + "?v=" + encodeURIComponent(s.stamp);
+        var remove = el("button", null, "×");
+        remove.type = "button";
+        remove.title = remove.ariaLabel = "Remove page " + p.number;
+        remove.disabled = s.busy;
+        remove.addEventListener("click", function () { post("api/pages/" + p.number + "/remove"); });
+        tile.append(img, el("span", "n", "Page " + p.number), remove);
+        box.append(tile);
+      });
+      if (s.busy) box.append(el("div", "page next", "Page " + (n + 1) + " …"));
+    }
+    if (s.error) $("error").textContent = s.error;
+
+    var files = $("files");
+    files.replaceChildren();
+    s.recent.forEach(function (f) {
+      var li = el("li"), a = el("a");
+      a.href = "api/files/" + encodeURIComponent(f.name);
+      a.download = f.name;
+      a.append(el("span", null, f.name), el("span", "muted mono", f.written + " · " + f.kb + " KB"));
+      li.append(a);
+      files.append(li);
+    });
+    $("no-files").hidden = s.recent.length > 0;
+
+    clearTimeout(timer);
+    timer = setTimeout(load, s.busy ? 1000 : 5000);
+  }
+
+  function load() {
+    return fetch("api/state", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(draw)
+      .catch(function () { $("error").textContent = "The hub does not answer."; clearTimeout(timer); timer = setTimeout(load, 5000); });
+  }
+
+  function post(url) {
+    $("error").textContent = "";
+    return fetch(url, { method: "POST" })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (answer) { if (!answer.ok) $("error").textContent = answer.message || "That did not work."; return answer; })
+      .finally(load);
+  }
+
+  $("scan").addEventListener("click", function () {
+    $("scan").disabled = true;
+    post("api/scan");
+  });
+
+  $("finish").addEventListener("click", function () {
+    $("finish").disabled = true;
+    var name = $("name").value.trim();
+    post("api/finish" + (name ? "?name=" + encodeURIComponent(name) : "")).then(function (answer) {
+      if (!answer.ok) return;
+      $("name").value = "";
+      $("name").placeholder = "";
+      // Herunterladen: über einen Link, das geht auch im Frame und am Handy
+      var a = el("a");
+      a.href = "api/files/" + encodeURIComponent(answer.file);
+      a.download = answer.file;
+      document.body.append(a);
+      a.click();
+      a.remove();
+    });
+  });
+
+  $("discard").addEventListener("click", function () {
+    if (confirm("Discard the scanned pages? Nothing is saved.")) post("api/discard");
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

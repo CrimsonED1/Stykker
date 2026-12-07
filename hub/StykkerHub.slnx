@@ -12,6 +12,7 @@
   <Folder Name="/modules/">
     <Project Path="../display/src/StykkerDisplay.Core/StykkerDisplay.Core.csproj" />
     <Project Path="../display/src/StykkerDisplay.Module/StykkerDisplay.Module.csproj" />
+    <Project Path="../scan/src/StykkerScan.Module/StykkerScan.Module.csproj" />
     <Project Path="../sys/src/StykkerSys.Core/StykkerSys.Core.csproj" />
     <Project Path="../sys/src/StykkerSys.Platform.Windows/StykkerSys.Platform.Windows.csproj" />
     <Project Path="../sys/src/StykkerSys.Web/StykkerSys.Web.csproj" />

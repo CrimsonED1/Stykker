@@ -97,6 +97,9 @@ bool Wanted(string id) => !args.Contains("--no-modules") && (onlyModules == null
 var moduleList = new List<IStykkerModule>();
 if (Wanted("sys")) moduleList.Add(new StykkerSys.Web.SysModule(Console.WriteLine, takeOver: !args.Contains("--no-takeover")));
 if (Wanted("display") && OperatingSystem.IsWindows()) moduleList.Add(new StykkerDisplay.Module.DisplayModule(Console.WriteLine, takeOver: !args.Contains("--no-takeover")));
+// Scan: der Flachbett-Scanner dieses PCs (WIA), PDFs nach Dokumente\Scans oder --scan-folder
+if (Wanted("scan") && OperatingSystem.IsWindows())
+    moduleList.Add(new StykkerScan.Module.ScanModule(Console.WriteLine, args.SkipWhile(a => a != "--scan-folder").Skip(1).FirstOrDefault()));
 if (Wanted("meshshare"))
     moduleList.Add(new StykkerMeshShare.Server.MeshShareModule(StykkerMeshShare.Server.MeshSetup.From(args, "--mesh-"), port, designSystem,
         takeOver: !args.Contains("--no-takeover"), Console.WriteLine));
