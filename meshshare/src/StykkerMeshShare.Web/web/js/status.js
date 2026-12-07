@@ -60,6 +60,7 @@
         $("add-peer").hidden = !n.local;   // PCs verwaltet man nur am PC selbst
         currentFolder = n.folder;
         const active = st.peers.filter((p) => !p.duplicate);
+        const known = n.known ?? [];   // PCs aus früheren Abgleichen, auch wenn sie gerade fehlen
         const online = active.filter((p) => p.online).length;
         set("v-peers", `${online}/${active.length}`);
         set("v-peer-count", String(active.length));
@@ -73,7 +74,7 @@
         else if (syncing) lamp("sync");
         else if (n.transfersPaused) lamp("scan", `Sync paused${n.pausedBy ? ` by ${n.pausedBy}` : ""}`);
         else if (n.pending) lamp("scan");
-        else if (!active.length) lamp("alone");
+        else if (!active.length) lamp(known.length ? "away" : "alone", known.length ? "No other PC connected" : undefined);
         else if (!online) lamp("away");
         else lamp("idle", `Up to date · checked ${ago(n.lastScan)}`);
 
@@ -116,7 +117,9 @@
                     ${space}<span class="ms-peer-acts">${pauseBtn}${remove}</span>
                 </div>`;
             }).join("")
-            : `<div class="empty"><div><b>No other PC yet</b>Start StykkerMeshShare on another PC in the home network, or add one by name.</div></div>`);
+            : known.length
+                ? `<div class="empty"><div><b>No other PC connected</b>${esc(known.join(", "))} synced with this PC before. Start StykkerMeshShare there, or add it by name.</div></div>`
+                : `<div class="empty"><div><b>No other PC yet</b>Start StykkerMeshShare on another PC in the home network, or add one by name.</div></div>`);
 
         html($("activity"), st.activity.length
             ? st.activity.map((a) => `<div class="ms-act"><span class="k ${esc(a.kind)}">${esc(activityText(a))}</span><span class="p" title="${esc(a.path)}">${esc(a.path)}</span><span class="t" title="${esc(new Date(a.time).toLocaleString())}">${esc(ago(a.time))}</span></div>`).join("")

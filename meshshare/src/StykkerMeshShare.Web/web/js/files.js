@@ -39,7 +39,10 @@
         if (st.node.seq !== lastSeq) {
             lastSeq = st.node.seq;
             loadFiles();
-        } else renderFiles();   // „kommt gerade an“ ändert sich mit jedem Takt
+        } else {
+            renderFiles();   // „kommt gerade an“ ändert sich mit jedem Takt
+            if (others().filter((n) => connected(n.id)).map((n) => n.id).join(",") !== chipsFor) renderChips();
+        }
     });
 
     // Wie eine Datei auf einem PC steht: y hat sie, h kommt gerade an, w soll sie bekommen, "" nicht da.
@@ -239,12 +242,19 @@
     // ── An wen: alle PCs oder bestimmte (gemerkt in diesem Browser) ──
     let sendTo = [];
     try { sendTo = JSON.parse(localStorage.getItem("meshshare.sendTo") || "[]"); } catch { sendTo = []; }
+    const connected = (id) => !!status?.peers?.some((p) => p.id === id && p.online && !p.duplicate);
+    let chipsFor = "";   // welche Ziele gerade verbunden sind: ändert es sich, neu zeichnen
     function renderChips() {
         const targets = others();
+        chipsFor = targets.filter((n) => connected(n.id)).map((n) => n.id).join(",");
         if (nodes.length) sendTo = sendTo.filter((id) => targets.some((n) => n.id === id));
         html($("to-chips"), targets.length
             ? `<span class="muted">To</span><button type="button" class="ms-chip${sendTo.length ? "" : " on"}" data-to="" aria-pressed="${!sendTo.length}">Every PC</button>`
-                + targets.map((n) => `<button type="button" class="ms-chip${sendTo.includes(n.id) ? " on" : ""}" data-to="${esc(n.id)}" aria-pressed="${sendTo.includes(n.id)}">${esc(n.name)}</button>`).join("")
+                + targets.map((n) => {
+                    // Bekannt, aber gerade nicht verbunden: wählbar, die Dateien warten dann auf ihn.
+                    const away = !connected(n.id);
+                    return `<button type="button" class="ms-chip${sendTo.includes(n.id) ? " on" : ""}${away ? " away" : ""}" data-to="${esc(n.id)}" aria-pressed="${sendTo.includes(n.id)}"${away ? ` title="Not connected now. It gets the files once it is back."` : ""}>${esc(n.name)}</button>`;
+                }).join("")
             : "");
         $("remove-here-box").hidden = !sendTo.length;
         MS.set("remove-here-text", `Remove from ${self()?.name ?? "this PC"} once it arrived`);

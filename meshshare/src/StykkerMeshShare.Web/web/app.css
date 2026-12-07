@@ -199,6 +199,7 @@ html.window .tchip:hover{color:var(--ink)}
 .ms-to>.muted{font-size:var(--t-xs);margin-right:2px}
 .ms-chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:transparent;color:var(--ink);font:inherit;font-size:var(--t-sm);cursor:pointer}
 .ms-chip:hover{border-color:var(--acc)}
+.ms-chip.away{border-style:dashed;color:var(--muted)}
 .ms-chip.on{background:color-mix(in srgb,var(--acc) 18%,transparent);border-color:var(--acc);color:var(--acc)}
 .ms-keep{display:flex;gap:8px;align-items:center;font-size:var(--t-sm);margin-top:8px;cursor:pointer}
 

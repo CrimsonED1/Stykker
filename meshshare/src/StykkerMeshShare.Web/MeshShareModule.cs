@@ -108,8 +108,9 @@ public sealed class MeshShareModule : IStykkerPortModule
         else headline = "In sync";
         if (node.LowSpace && state == TileState.Ok) state = TileState.Warn;
 
-        // Ohne anderen PC kein "0 of 0": derselbe Text wie auf der Seite von MeshShare
-        var lines = new List<string> { peers.Count == 0 ? "No other PC yet" : $"{online} of {peers.Count} PCs online" };
+        // Ohne anderen PC kein "0 of 0": derselbe Text wie auf der Seite von MeshShare. Kennt dieser PC schon andere
+        // (frühere Abgleiche), sind sie nur gerade nicht verbunden.
+        var lines = new List<string> { PeerLine(online, peers.Count, node.KnownNodes.Count(k => !k.Self)) };
         if (node.LowSpace) lines.Add("Low disk space: receiving is held.");
         if (_notice != null) lines.Add(_notice);
         var metrics = new List<ModuleMetric>
@@ -121,6 +122,9 @@ public sealed class MeshShareModule : IStykkerPortModule
         var actions = new List<ModuleAction> { new("sync", "Sync", "toggle", On: !node.TransfersPaused) };
         return new ModuleTile(state, headline, lines, metrics, actions);
     }
+
+    internal static string PeerLine(int online, int peers, int known) =>
+        peers > 0 ? $"{online} of {peers} PCs online" : known > 0 ? "No other PC connected" : "No other PC yet";
 
     public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct)
     {

@@ -24,6 +24,22 @@ public class ManageTests
         return (mesh, a, b, c);
     }
 
+    // Die Seite trennt „noch kein anderer PC“ von „gerade keiner verbunden“: Wer einmal abgeglichen hat, bleibt bekannt,
+    // auch nach einem Neustart und ohne Gegenstelle.
+    [Fact]
+    public async Task KnownPcsSurviveARestart()
+    {
+        var (mesh, a, b, c) = await ThreePcs();
+        using var _ = mesh;
+        Mesh.Write(a, "x.txt", "x");
+        await mesh.Converge();
+
+        using var again = new MeshNode(mesh.Options("A"));
+        var known = again.KnownNodes;
+        Assert.True(known[0].Self);
+        Assert.Equal(["B", "C"], known.Where(n => !n.Self).Select(n => n.Name));
+    }
+
     [Fact]
     public async Task ASentFileOnlyReachesItsTarget()
     {

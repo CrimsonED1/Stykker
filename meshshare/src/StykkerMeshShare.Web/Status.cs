@@ -30,7 +30,10 @@ public static class Status
                 node.Disk is { } disk ? new DiskDto(disk.Root, disk.Free, disk.Total, node.MinFreeBytes, node.LowSpace) : null,
                 localOnly,
                 // Ordner, Gegenstellen und angehaltene Löschungen ändert man nur am PC selbst.
-                local),
+                local,
+                // Alle anderen PCs, mit denen dieser schon einmal abgeglichen hat (auch wenn sie gerade nicht in der Liste
+                // der Gegenstellen stehen). Die Seite kann damit „noch keiner“ von „gerade keiner verbunden“ trennen.
+                node.KnownNodes.Where(k => !k.Self).Select(k => k.Name).ToArray()),
             peers.Peers.Select(p => new PeerDto(p.Address, p.Name, p.Online, p.Syncing, p.Manual, p.Duplicate,
                 p.NodeId == null ? null : NetworkRoute.Label(p.Route), p.LastSync, p.LastError, p.Free, p.Total, p.Receiving, p.Paused, p.PausedBy, p.Build, p.Progress, p.NodeId)).ToArray(),
             queue.Select(q => new QueueDto(q.Path, q.Size, q.From, q.Done)).ToArray(),
@@ -43,7 +46,8 @@ public static class Status
 public sealed record StatusDto(NodeDto Node, PeerDto[] Peers, QueueDto[] Queue, QueueDto[] Paused, string[] Skipped, ActivityDto[] Activity);
 
 public sealed record NodeDto(string Name, string Folder, int Files, long Bytes, long Seq, DateTime? LastScan, string? Problem,
-    int HeldDeletes, TransferDto? Transfer, bool Pending, bool TransfersPaused, string? PausedBy, string Build, DiskDto? Disk, bool LocalOnly, bool Local);
+    int HeldDeletes, TransferDto? Transfer, bool Pending, bool TransfersPaused, string? PausedBy, string Build, DiskDto? Disk, bool LocalOnly, bool Local,
+    string[] Known);
 
 // Laufwerk des geteilten Ordners: frei, gesamt, die Grenze und ob sie unterschritten ist (dann wird nichts angenommen).
 public sealed record DiskDto(string Root, long Free, long Total, long MinFree, bool Low);
