@@ -9,7 +9,7 @@
 #procs .req{grid-template-columns:20px minmax(0,1.3fr) 72px minmax(50px,1fr) 52px 52px 86px 22px 40px 26px}
 #procs .req .act{padding:0;height:20px;width:22px;justify-content:center;font-size:12px}
 #procs .req .menu>div{right:0;left:auto;min-width:240px}
-#procs .req .mdl .chipi{height:18px;padding:0 5px}
+#procs .req .mdl .chipi{height:18px;padding:0 5px;flex:none;overflow:visible}   /* der Name kürzt sich, das Zeichen nicht ("BelowNo…" am Handy) */
 /* Die Kopfzeile hat keine Symbole, die VRAM und Threads trennen: der Abstand kommt von hier. */
 #procs .req.head .ex>span+span{margin-left:10px;white-space:nowrap}
 

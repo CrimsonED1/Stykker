@@ -78,7 +78,7 @@
         const heat = p.cpuPercent >= 50 ? "var(--bad)" : p.cpuPercent >= 15 ? "var(--warn)" : "var(--muted)";
         return `<div class="req${child ? " child" : ""}" data-pid="${p.pid}" data-row="p${p.pid}" style="--b:${heat}">
             <span class="cl" title="${esc(p.path || "Process")}"><svg class="ic"><use href="#i-cpu" /></svg></span>
-            <span class="mdl"><i></i><span>${esc(p.name)}</span>${p.priority && p.priority !== "Normal" ? `<span class="chipi warnc" title="Priority: ${esc(p.priority)}">${esc(p.priority)}</span>` : ""}</span>
+            <span class="mdl"><i></i><span>${esc(p.name)}</span>${p.priority && p.priority !== "Normal" ? `<span class="chipi warnc" title="Priority: ${esc(priorityText(p.priority))}">${esc(priorityText(p.priority))}</span>` : ""}</span>
             <span class="hostc"><span class="chipi">${p.pid}</span></span>
             <span class="dur"><span class="bar"><i></i></span><span class="pc">–</span></span>
             <span class="pp">–</span>
@@ -181,10 +181,15 @@
             chip.className = "chipi warnc";
             mdl.appendChild(chip);
         }
-        if (chip.textContent !== wanted) {
-            chip.textContent = wanted;
-            chip.title = "Priority: " + wanted;
+        if (chip.textContent !== priorityText(wanted)) {
+            chip.textContent = priorityText(wanted);
+            chip.title = "Priority: " + priorityText(wanted);
         }
+    }
+
+    // Die Priorität kommt als Name aus .NET ("BelowNormal"); im Zeichen steht sie so, wie das Menü sie nennt
+    function priorityText(priority) {
+        return { BelowNormal: "Below normal", AboveNormal: "Above normal", RealTime: "Realtime" }[priority] || priority;
     }
 
     // Die Kennung einer Gruppe kommt aus Name und Pfad, nicht aus ihrer Position: sonst hinge das Aufklappen beim
