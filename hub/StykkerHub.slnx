@@ -5,6 +5,9 @@
     <Project Path="src/StykkerHub.Server/StykkerHub.Server.csproj" />
     <Project Path="src/StykkerHub.UI/StykkerHub.UI.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StykkerHub.Tests/StykkerHub.Tests.csproj" />
+  </Folder>
   <Folder Name="/shared/">
     <Project Path="../shared/src/Stykker.Shared/Stykker.Shared.csproj" />
     <Project Path="../shared/src/Stykker.Pairing/Stykker.Pairing.csproj" />

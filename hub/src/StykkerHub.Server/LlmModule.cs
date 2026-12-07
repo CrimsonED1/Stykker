@@ -123,9 +123,10 @@ public static class LlmTile
                     online.Add((Text(s, "name"), Text(s, "model"), Text(s, "backend")));
             }
         string headline = online.Count > 0
-            ? (online[0].Model is { Length: > 0 } m && m != "–" ? m : online[0].Name) + (online[0].Backend.Length > 0 ? " · " + online[0].Backend : "")
+            ? (ModelName(online[0].Model) is { Length: > 0 } m ? m : online[0].Name) + (online[0].Backend.Length > 0 ? " · " + online[0].Backend : "")
             : servers == 0 ? "No model server" : "No model server running";
-        lines.Add($"{online.Count} of {servers} model servers online");
+        // Ohne Server kein "0 of 0", sondern wo man einen einträgt
+        lines.Add(servers == 0 ? "Add one on the LLM page." : $"{online.Count} of {servers} model servers online");
         if (notice != null) lines.Add(notice);
 
         var metrics = new List<ModuleMetric>();
@@ -141,6 +142,19 @@ public static class LlmTile
         if (state.TryGetProperty("proxy", out var proxy) && proxy.ValueKind == JsonValueKind.Object && Number(proxy, "port") is double port)
             metrics.Add(new ModuleMetric("Proxy", string.Create(Inv, $":{port:0}")));
         return new ModuleTile(TileState.Ok, headline, lines, metrics);
+    }
+
+    // Der Name des Modells für die Kachel: llama.cpp meldet die Modelldatei mit ganzem Pfad ("C:\…\x-Q4_K_M.gguf"). Die
+    // Kachel zeigt nur den Dateinamen ohne .gguf, wie der Proxy ihn anbietet; ein Pfad gehört nicht auf die Übersicht
+    // (er ist lang und nennt die Ordner des PCs). Namen wie "qwen3:8b" (Ollama) oder "org/model" (vLLM) bleiben.
+    public static string ModelName(string? model)
+    {
+        if (model is not { Length: > 0 } || model == "–") return "";
+        bool gguf = model.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase);
+        bool path = model.Contains('\\') || (model.Length > 2 && model[1] == ':' && model[2] == '/') || model.StartsWith('/');
+        if (!gguf && !path) return model;
+        string name = StykkerLlm.Core.ProcPath.FileName(model);
+        return gguf && name.Length > ".gguf".Length ? name[..^".gguf".Length] : name;
     }
 
     private static string Text(JsonElement e, string name) =>
