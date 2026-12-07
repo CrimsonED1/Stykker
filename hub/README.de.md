@@ -25,7 +25,8 @@ Die Zentrale ist die eine Adresse für die Stykker-Werkzeuge dieser Maschine: `/
 
 - **Leiste.** Eine Leiste oben nennt die Module und ist immer da. Im Fenster (`StykkerHub.exe`) ist sie die Titelleiste: ziehen verschiebt das Fenster, Doppelklick maximiert, rechts –, □, ✕ (✕ legt das Fenster ins Tray; die Zentrale läuft weiter).
 - **Übersicht.** Ohne gewähltes Modul zeigt die Zentrale je Modul eine Kachel mit seinen Werten und Aktionen (etwa ein Schalter je Monitor). Module laufen immer; ein Zustand erscheint nur, wenn etwas nicht stimmt.
-- **Frame.** Ein gewähltes Modul öffnet sich im Frame unter der Leiste. Die Wahl steht in der Adresse (`#sys`); ein Neuladen bleibt also beim selben Modul.
+- **Frame.** Ein gewähltes Modul öffnet sich im Frame unter der Leiste. Die Wahl steht in der Adresse (`#sys`); ein Neuladen bleibt also beim selben Modul. Ein Dienst, der nicht antwortet, kommt nicht in den Frame: an seiner Stelle steht ein Hinweis mit „Try again“, und sobald er antwortet, erscheint er.
+- **Keine Verbindung.** Antwortet die Zentrale selbst nicht, bleibt der letzte Stand stehen, die Leiste zeigt „Not connected“, und die Seite fragt alle 3 Sekunden nach. Eine Seite im Hintergrund fragt nichts.
 - **Module** kommen aus `%APPDATA%\Stykker\stykker.json`:
 
   ```json

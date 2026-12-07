@@ -25,7 +25,8 @@ The hub is the single address for the Stykker tools of this machine: `/hub` on t
 
 - **Bar.** A bar at the top lists the modules and is always there. In the window (`StykkerHub.exe`) it is the title bar: drag it to move the window, double-click to maximise, and use –, □, ✕ on its right (✕ puts the window in the tray; the hub keeps running).
 - **Overview.** With no module chosen, the hub shows one tile per module with its figures and actions (for example a switch per display). Modules always run, so a tile only shows a state when something is wrong.
-- **Frame.** A chosen module opens in a frame below the bar. The choice is kept in the address (`#sys`), so a reload stays on the same module.
+- **Frame.** A chosen module opens in a frame below the bar. The choice is kept in the address (`#sys`), so a reload stays on the same module. A service that does not answer is not put in the frame: the hub says so in its place, with "Try again", and shows the service once it answers.
+- **No connection.** When the hub itself does not answer, the page keeps the last state, the bar shows "Not connected", and the page asks again every 3 seconds. A page in the background asks nothing.
 - **Modules** come from `%APPDATA%\Stykker\stykker.json`:
 
   ```json
