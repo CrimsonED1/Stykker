@@ -55,7 +55,10 @@ h2{margin:0;font:600 15px var(--font-mono);letter-spacing:.06em}
 .tile.up::before{background:var(--good)}
 .tile.down{border-style:dashed;border-color:var(--line)}
 .tile-top{display:flex;align-items:center;gap:10px}
-.state{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--line);border-radius:var(--radius-xs);font-size:12px;color:var(--muted)}
+/* Ein langer Name kürzt sich, der Zustand bricht nie um ("Not running" stand sonst in zwei Zeilen) */
+.tile-top h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile-top>.muted{white-space:nowrap}
+.state{margin-left:auto;flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--line);border-radius:var(--radius-xs);font-size:12px;color:var(--muted)}
 .tile.up .state{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent)}
 .state i{width:8px;height:8px;border-radius:50%;background:var(--na)}
 .tile.up .state i{background:var(--good)}
