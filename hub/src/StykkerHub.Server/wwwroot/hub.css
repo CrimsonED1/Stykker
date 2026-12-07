@@ -162,6 +162,13 @@ td:last-child,th:last-child{text-align:right}
 /* Mit einem weiteren Modul kommt eine Spalte dazu: die Tabelle scrollt waagerecht, statt die Spalten zu quetschen */
 #devices{overflow-x:auto;margin-bottom:var(--gap)}
 #devices table{min-width:640px}
+/* Beim waagerechten Scrollen bleiben Gerät und "Remove" stehen; nur die Rollen-Spalten wandern */
+@media (min-width:641px){
+  #devices tr>:first-child{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:-14px 0 0 var(--card)}
+  #devices tr>:last-child{position:sticky;right:0;z-index:1;background:var(--card);box-shadow:14px 0 0 var(--card)}
+  #devices>.label{position:sticky;left:0}
+  #devices table{border-collapse:separate;border-spacing:0}   /* sonst malt Chrome den Schatten der Zellen nicht */
+}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-xs);overflow:hidden;white-space:nowrap}
 .seg button{padding:2px 7px;border:0;background:none;cursor:pointer;font:600 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--na)}
 .seg button.on{background:var(--card-2);color:var(--ink)}
