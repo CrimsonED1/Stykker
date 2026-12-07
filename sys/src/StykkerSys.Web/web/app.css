@@ -1,8 +1,11 @@
 /* StykkerSYS — nur was das Design-System nicht hergibt: die Werkzeugzeile über der Liste, die Spaltenbreiten der
    Prozessliste und die Zeilenmenüs. Farben, Maße, Schriften und Formen kommen ausschließlich aus tokens.css/bundle.css. */
-.sys-tools{display:flex;align-items:center;gap:8px;margin:8px 0 2px}
-.sys-tools .search{flex:1}
+/* Passt das Suchfeld nicht mehr ganz neben die Sortierung (Handy), rutscht die Sortierung in die nächste Zeile,
+   statt den Platzhalter abzuschneiden. */
+.sys-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 2px}
+.sys-tools .search{flex:1 1 180px}
 .sys-note{margin:0 0 10px}
+.sys-note .more{display:none}
 
 /* Die Liste hat zehn Spalten: Zeichen, Name, PID, CPU, Speicher, GPU, VRAM und Threads, Zustand, CPU-Zeit, Aktionen.
    Die Aktionen sind die zehnte Spalte; die Priorität steht als kleines Zeichen neben dem Namen, wenn sie nicht Normal ist. */
@@ -41,9 +44,10 @@
   /* Der Hinweis zu nicht gelisteten Prozessen: am Handy kleiner, damit die Liste nicht erst unter der Hälfte beginnt */
   .sys-note{padding:8px 10px;font-size:var(--t-xs);line-height:1.4}
   #procs .req.child .cl{margin-left:0}
-  /* Der Hinweis: zwei Zeilen, Antippen klappt ihn ganz auf (sys.js) */
-  .sys-note:not(.alarm) .txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
-  .sys-note.open .txt{display:block}
+  /* Der Hinweis: nur der erste Satz, „Why?“ klappt die Begründung auf (sys.js) */
+  .sys-note .why{display:none}
+  .sys-note.open .why{display:inline}
+  .sys-note .more{display:inline;border:0;background:none;padding:0 0 0 4px;color:var(--acc);font:inherit;cursor:pointer;text-decoration:underline}
 }
 /* Finger: Zeilenmenü und Aufklapp-Winkel groß genug zum Treffen; die Menüspalte wird dafür breiter. */
 @media (pointer:coarse){

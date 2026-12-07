@@ -250,11 +250,20 @@
     }
 
     // ── Hinweise: was die Liste nicht messen konnte ──
+    let notesOpen = false;
     function renderNotes(s) {
         const host = $("notes");
         if (!host) return;
-        const out = (s.notes || []).map((note) =>
-            `<div class="notice sys-note"><span class="badge warn plain">Hint</span><span class="txt">${esc(note)}</span></div>`);
+        // Erster Satz immer, die Begründung am Handy erst auf Antippen (app.css). Offen bleibt offen, auch wenn sich
+        // die Zahlen im Satz ändern und der Hinweis neu gezeichnet wird.
+        const out = (s.notes || []).map((note) => {
+            const cut = note.indexOf(". ") + 1;
+            const head = cut > 0 ? note.slice(0, cut) : note;
+            const why = cut > 0 ? note.slice(cut) : "";
+            return `<div class="notice sys-note${notesOpen ? " open" : ""}"><span class="badge warn plain">Hint</span><span class="txt">${esc(head)}`
+                + (why ? `<span class="why">${esc(why)}</span><button type="button" class="more" aria-expanded="${notesOpen}">${notesOpen ? "Less" : "Why?"}</button>` : "")
+                + `</span></div>`;
+        });
         const key = out.join("");
         if (host.dataset.key !== key) { host.dataset.key = key; host.innerHTML = key; }
     }
@@ -396,10 +405,15 @@
         }
     });
 
-    // Am Handy ist der Hinweis auf zwei Zeilen gekürzt (app.css): Antippen zeigt ihn ganz.
+    // Am Handy steht vom Hinweis nur der erste Satz (app.css): „Why?“ zeigt die Begründung.
     document.addEventListener("click", (event) => {
-        const note = event.target.closest?.("#notes .sys-note");
-        if (note) note.classList.toggle("open");
+        if (!event.target.closest?.("#notes .sys-note .more")) return;
+        notesOpen = !notesOpen;
+        for (const note of document.querySelectorAll("#notes .sys-note")) {
+            note.classList.toggle("open", notesOpen);
+            const more = note.querySelector(".more");
+            if (more) { more.textContent = notesOpen ? "Less" : "Why?"; more.setAttribute("aria-expanded", String(notesOpen)); }
+        }
     });
 
     for (const button of document.querySelectorAll(".seg button[data-sort]")) {
