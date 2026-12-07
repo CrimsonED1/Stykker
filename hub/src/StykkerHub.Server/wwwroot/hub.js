@@ -109,11 +109,13 @@
     }
     var foot = el("div", { class: "tile-foot" });
     foot.append(el("span", { class: "mono" }, m.kind === "service" ? "service" : "module"));
-    if (data.hasPage !== false) foot.append(el("button", { type: "button", class: "btn", "data-id": m.id }, "Open"));
+    // Ob es eine Seite gibt, sagt schon /api/hub: die Kachel zeigt sonst „Open“ beim Starter, bis ihre Daten da sind
+    var hasPage = m.hasPage !== false && data.hasPage !== false;
+    if (hasPage) foot.append(el("button", { type: "button", class: "btn", "data-id": m.id }, "Open"));
     // Der Monitor (die Seite der Zentrale mit den Verläufen) ist über SYS erreichbar, er hat keine eigene Kachel
     if (m.id === "sys" && modules.some(function (x) { return x.id === "monitor"; }))
       foot.append(el("button", { type: "button", class: "btn", "data-id": "monitor" }, "Monitor"));
-    if (data.hasPage !== false) foot.append(el("a", { class: "btn", href: m.url, target: "_blank", rel: "noopener" }, "New tab"));
+    if (hasPage) foot.append(el("a", { class: "btn", href: m.url, target: "_blank", rel: "noopener" }, "New tab"));
     tile.append(foot);
     var note = el("div", { class: "muted action-note", "aria-live": "polite" });
     note.id = "note-" + m.id;
@@ -123,19 +125,21 @@
 
   function runAction(id, action, button) {
     button.disabled = true;
+    function fail(message) {
+      var note = document.getElementById("note-" + id);
+      if (note) note.textContent = message;
+      button.disabled = false;
+    }
     fetch("/api/hub/modules/" + encodeURIComponent(id) + "/actions/" + encodeURIComponent(action), { method: "POST" })
       .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
       .then(function (answer) {
-        if (!answer.ok) {
-          var note = document.getElementById("note-" + id);
-          if (note) note.textContent = answer.message || "That did not work.";
-          button.disabled = false;
-          return;
-        }
+        if (!answer.ok) { fail(answer.message || "That did not work."); return; }
         if (answer.tile && tileOf[id]) tileOf[id].tile = answer.tile;
         drawTiles();
         setTimeout(loadTiles, 1500);
-      });
+      })
+      // Ohne Antwort (Zentrale weg, Netz weg) bliebe der Knopf sonst für immer gesperrt
+      .catch(function () { fail("The hub did not answer. Try again."); });
   }
 
   function loadTiles() {
@@ -179,10 +183,15 @@
       tile.append(foot);
       tiles.append(tile);
     });
-    var own = modules.filter(function (m) { return !m.inProcess; });
-    var up = own.filter(function (m) { return m.up; }).length;
-    var inside = modules.length - own.length;
-    document.getElementById("summary").textContent = (inside ? inside + " in the hub · " : "") + up + " of " + own.length + " others running";
+    // Der Monitor ist die Zentrale selbst: er zählt weder hier noch dort
+    var inside = modules.filter(function (m) { return m.inProcess; }).length;
+    var others = modules.filter(function (m) { return !m.inProcess && m.id !== "monitor"; });
+    var up = others.filter(function (m) { return m.up; }).length;
+    var parts = [];
+    if (inside) parts.push(inside + " in the hub");
+    if (others.length) parts.push(up + " of " + others.length + " others running");
+    document.getElementById("summary").textContent = parts.join(" · ");
+    if (!ordered.length) tiles.append(el("p", { class: "muted empty" }, "No module is loaded in this hub."));
   }
 
   function show() {
@@ -200,11 +209,31 @@
     if (!module) drawTiles();
   }
 
+  // Antwortet die Zentrale nicht, bleibt der letzte Stand stehen; die Leiste sagt es, und es wird öfter nachgefragt.
+  var offline = false, firstLoad = true;
+  function setOffline(on) {
+    offline = on;
+    document.getElementById("offline").hidden = !on;
+    // Noch nie geladen: statt einer leeren Seite die Übersicht mit dem Hinweis
+    if (on && !modules.length && !frame.src) {
+      overview.hidden = false;
+      document.getElementById("summary").textContent = "The hub does not answer. Trying again …";
+    }
+  }
   function load() {
+    // Kacheln gleich mit anfragen; beim ersten Mal erst zeichnen, wenn beide da sind (sonst stehen kurz leere Kacheln da)
+    var tiles = loadTiles();
     return fetch("/api/hub", { cache: "no-store" })
-      .then(function (r) { return r.json(); })
-      .then(function (data) { modules = data.modules || []; show(); return Promise.all([loadTiles(), loadAccess()]); })
-      .catch(function () { /* die Zentrale antwortet gerade nicht: der letzte Stand bleibt stehen */ });
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (data) { return firstLoad ? tiles.then(function () { return data; }) : data; })
+      .then(function (data) {
+        firstLoad = false;
+        modules = data.modules || [];
+        setOffline(false);
+        show();
+        return loadAccess();
+      })
+      .catch(function () { setOffline(true); });
   }
 
   // ── Geräte und Netz: nur an der Maschine selbst (die Antwort sagt, ob wir dort sind) ──
@@ -255,7 +284,7 @@
     var key = JSON.stringify([access.devices, access.modules]);
     if (key === devicesKey) return;
     devicesKey = key;
-    devices.replaceChildren();
+    devices.replaceChildren(el("span", { class: "label" }, "Paired devices"));
     if (!access.devices.length) {
       devices.append(el("span", { class: "muted" }, "No device is paired yet. Turn on network access, open an address on the phone and type the code."));
       return;
@@ -282,7 +311,7 @@
       var remove = el("button", { type: "button", class: "btn" }, "Remove");
       remove.addEventListener("click", function () { post("/api/hub/devices/" + encodeURIComponent(device.id), "DELETE"); });
       var last = el("td"); last.append(remove);
-      row.append(el("td", { "data-k": "Last seen" }, when(device.lastSeen)), last);
+      row.append(el("td", { "data-k": "Last seen", class: "when" }, when(device.lastSeen)), last);
       body.append(row);
     });
     table.append(body);
@@ -559,10 +588,15 @@
   });
   drawTheme();
 
-  load();
-  setInterval(load, 15000);
-  setInterval(function () { if (!overview.hidden) loadTiles(); }, 5000);
+  // Nachfragen nur, solange die Seite zu sehen ist (wie der Monitor): ein Tab im Hintergrund kostet nichts. Ist die
+  // Zentrale weg, alle 3 s statt alle 15 s; kommt die Seite wieder nach vorn, sofort.
+  (function poll() {
+    // Der nächste Abruf richtet sich nach dem Ergebnis dieses: erst danach wissen wir, ob die Zentrale da ist
+    (document.hidden ? Promise.resolve() : load()).then(function () { setTimeout(poll, offline ? 3000 : 15000); });
+  })();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+  setInterval(function () { if (!document.hidden && !offline && !overview.hidden) loadTiles(); }, 5000);
   // Auf der Übersicht am PC kommen Geräte und Wartende schneller: das Handy wartet auf die Freigabe
-  setInterval(function () { if (!overview.hidden && !document.getElementById("access").hidden) loadAccess(); }, 3000);
+  setInterval(function () { if (!document.hidden && !offline && !overview.hidden && !document.getElementById("access").hidden) loadAccess(); }, 3000);
   setInterval(tickWaiting, 1000);
 })();

@@ -28,6 +28,7 @@
     <div class="brand"><b>◆</b> STYKKER <b>HUB</b></div>
     <nav id="nav" aria-label="Modules" data-edges></nav>
     <div class="tools">
+      <span class="offline" id="offline" role="status" hidden title="The hub does not answer. The page shows the last state and tries again.">Not connected</span>
       <button type="button" class="btn" id="theme"></button>
     </div>
   </div>
@@ -38,7 +39,7 @@
   <div class="tiles" id="tiles"></div>
   <!-- Nur an der Maschine selbst: Netzschalter, Code und Geräte. Ein Gerät im Netz bekommt diesen Teil nicht. -->
   <section id="access" hidden>
-    <div class="head sub"><h1>Devices</h1><span class="muted">One list for the monitor and SYS. A new device may watch; make it an admin where it should act.</span></div>
+    <div class="head sub"><h1>Devices</h1><span class="muted">One list for every module. A new device may watch; make it an admin where it should act.</span></div>
     <div class="access">
       <div class="panel">
         <span class="label">Network access</span>
