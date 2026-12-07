@@ -97,6 +97,16 @@
   <p class="muted note">StykkerLLM keeps its own sign-in for now. The node from the plan is not built yet.</p>
 </main>
 
+<!-- Statt des Frames, wenn das gewählte Modul nicht antwortet -->
+<section id="down" hidden>
+  <div class="panel">
+    <span class="label">Not available</span>
+    <b id="down-title"></b>
+    <p class="muted" id="down-text"></p>
+    <button type="button" class="btn" id="down-retry">Try again</button>
+  </div>
+</section>
+
 <iframe id="frame" title="Module" hidden allow="clipboard-read; clipboard-write"
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"></iframe>
 

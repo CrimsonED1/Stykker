@@ -6,6 +6,7 @@
   var nav = document.getElementById("nav");
   var frame = document.getElementById("frame");
   var overview = document.getElementById("overview");
+  var down = document.getElementById("down");   // statt des Frames, wenn das gewählte Modul nicht antwortet
   var modules = [];
   var tileOf = {};   // Kacheln der Module im Prozess, nach Id
   var shown = null;   // Adresse, die der Frame gerade zeigt: ein Statusabruf lädt das Modul nicht neu
@@ -197,9 +198,19 @@
   function show() {
     var id = selected();
     var module = modules.filter(function (m) { return m.id === id; })[0];
+    // Ein Dienst, der nicht antwortet, kommt nicht in den Frame (dort stünde nur die Fehlerseite des Browsers), sondern
+    // ein Hinweis mit "Try again". Sobald er antwortet (Abruf alle 15 s), erscheint er von selbst.
+    var unavailable = !!module && !module.up;
     overview.hidden = !!module;
-    frame.hidden = !module;
-    var address = module ? frameAddress(module) : null;
+    frame.hidden = !module || unavailable;
+    down.hidden = !unavailable;
+    if (unavailable) {
+      document.getElementById("down-title").textContent = module.name + " does not answer";
+      document.getElementById("down-text").textContent = module.external
+        ? "Start " + module.name + " and it appears here. The hub looks again every 15 seconds."
+        : module.name + " is not running. The hub looks again every 15 seconds.";
+    }
+    var address = module && !unavailable ? frameAddress(module) : null;
     if (address !== shown) {
       shown = address;
       if (address) frame.src = address; else frame.removeAttribute("src");
@@ -576,10 +587,17 @@
     show();
   });
   window.addEventListener("hashchange", show);
+  document.getElementById("down-retry").addEventListener("click", function () { load(); });
 
   // ── Thema: dasselbe wie im Monitor, und das Modul im Frame folgt ──
   var themeButton = document.getElementById("theme");
-  function drawTheme() { themeButton.textContent = root.dataset.theme === "titan" ? "Dark" : "Titan"; }
+  function drawTheme() {
+    themeButton.textContent = root.dataset.theme === "titan" ? "Dark" : "Titan";
+    // Die Statusleiste des Handys (installierte App) in der Farbe der Leiste, auch im hellen Thema
+    var meta = document.querySelector('meta[name="theme-color"]');
+    var top = getComputedStyle(root).getPropertyValue("--bg-top").trim();
+    if (meta && top) meta.setAttribute("content", top);
+  }
   themeButton.addEventListener("click", function () {
     root.dataset.theme = root.dataset.theme === "titan" ? "dark" : "titan";
     try { localStorage.setItem("stykkerhud.theme", root.dataset.theme); } catch (e) { }
