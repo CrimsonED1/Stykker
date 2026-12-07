@@ -50,6 +50,8 @@
       <div class="panel">
         <span class="label">Add a device</span>
         <div class="row"><span class="digits" id="code"></span><button type="button" class="btn" id="code-new">New code</button></div>
+        <!-- Ohne Netz erreicht kein Gerät die Zentrale: dann zuerst der Hinweis auf den Schalter -->
+        <p class="muted" id="code-off" hidden>Turn on network access first: until then no other device can reach the hub.</p>
         <p class="muted">Open one of the addresses on the new device and type this code. Valid for <span class="mono" id="code-left"></span>, and once.</p>
         <!-- Nur mit eingeschaltetem Netz: der QR-Code führt das Handy zur Anmeldung mit diesem Code -->
         <div id="qr-box" hidden>

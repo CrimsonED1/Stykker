@@ -278,13 +278,14 @@
     toggle.textContent = access.remote ? "Turn off" : "Turn on";
     toggle.onclick = function () { post("/api/hub/remote?on=" + !access.remote); };
     document.getElementById("remote-note").textContent = access.remote !== access.listening
-      ? "Restart StykkerHub and StykkerSYS for this to take effect: the port is opened or closed at start."
+      ? "Restart the hub for this to take effect: the port is opened or closed at start."
       : access.remote ? "Open one of these on the device:" : "Nothing outside this PC can reach the hub.";
     var addresses = document.getElementById("addresses");
     addresses.replaceChildren();
     if (access.remote && access.listening) access.addresses.forEach(function (a) { addresses.append(el("span", null, a)); });
 
     document.getElementById("code").textContent = access.code;
+    document.getElementById("code-off").hidden = access.remote;
     document.getElementById("code-left").textContent = Math.floor(access.expiresIn / 60) + ":" + String(access.expiresIn % 60).padStart(2, "0");
     document.getElementById("code-new").onclick = function () { post("/api/hub/code"); };
     drawQr(access);
