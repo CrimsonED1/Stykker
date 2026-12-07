@@ -36,7 +36,7 @@ public sealed class StarterService : IStykkerModule
         bool running = Running();
         var programs = StarterList.Read(Path.Combine(Root, "starter.json"));
         // Ein Programm läuft, wenn ein Prozess aus seinem Kopienordner kommt (so zählt der Starter selbst, nach Ordner)
-        var folders = RunningFolders();
+        List<string> folders = programs.Count == 0 ? [] : RunningFolders();
         int up = programs.Count(p => folders.Any(f => f.StartsWith(Path.Combine(Root, p.Id) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)));
         var lines = new List<string> { programs.Count == 0 ? "No programs" : string.Join(", ", programs.Select(p => p.Name)) };
         if (!running) lines.Add("The Starter is not running.");
@@ -45,16 +45,16 @@ public sealed class StarterService : IStykkerModule
             lines, Actions: actions);
     }
 
+    // Die Programmdateien aller Prozesse über den Prozessgriff (ProcessPath), nicht über MainModule: das las je Prozess die
+    // Modulliste und brauchte unter Last länger als die 2 s, die eine Kachel hat; die Kachel zeigte dann "No answer.".
     private static List<string> RunningFolders()
     {
         var result = new List<string>();
+        if (!OperatingSystem.IsWindows()) return result;
         foreach (var p in Process.GetProcesses())
         {
             using (p)
-            {
-                try { if (p.MainModule?.FileName is { } file) result.Add(file); }
-                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { }
-            }
+                if (Stykker.Shared.Windows.ProcessPath.Of(p.Id) is { } file) result.Add(file);
         }
         return result;
     }
