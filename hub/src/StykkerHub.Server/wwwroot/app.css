@@ -14,6 +14,8 @@
 
 /* Ein Symbol in einer Balken-Beschriftung (Datenträger, Netzwerk). */
 .ctx .num .ic{width:14px;height:14px}
+/* Der Name einer Balkenzeile (Arbeitsspeicher: RAM, Commit), leiser als der Wert */
+.ctx .num .k{color:var(--muted);font-size:var(--t-xs);letter-spacing:.04em}
 
 /* Die Engine-Aufteilung der Grafikkarte fehlt ohne die Leistungsindikatoren: leere Behälter müssen dann wirklich
    verschwinden – das display:flex/grid des Design-Systems schlägt sonst das hidden-Attribut. */

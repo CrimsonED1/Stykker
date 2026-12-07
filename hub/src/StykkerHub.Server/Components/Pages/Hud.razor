@@ -53,13 +53,14 @@
 
             <div class="sec">Memory</div>
             <div class="card">
-                <div class="ctx">
+                @* Zwei Balken ohne Namen ließen raten, welcher der Arbeitsspeicher ist: RAM und Zusagen (Commit) stehen dabei *@
+                <div class="ctx" title="Physical memory in use">
                     <div class="bar"><i id="t-ram"></i></div>
-                    <span class="num" id="v-ram-text">– / – GB</span>
+                    <span class="num"><span class="k">RAM</span> <span id="v-ram-text">– / – GB</span></span>
                 </div>
-                <div class="ctx" style="margin-top:6px">
+                <div class="ctx" style="margin-top:6px" title="Commit charge: memory promised to programs, in RAM or in the page file">
                     <div class="bar"><i id="t-commit"></i></div>
-                    <span class="num" id="v-commit-text">– / – GB</span>
+                    <span class="num"><span class="k">Commit</span> <span id="v-commit-text">– / – GB</span></span>
                 </div>
             </div>
 
