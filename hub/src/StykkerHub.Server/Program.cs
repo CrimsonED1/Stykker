@@ -148,6 +148,8 @@ modules.UsePorts(app);
 PairingGate.Use(app, pairing, new PairingGateOptions("hud", "StykkerHub", Home: "/hub", ExtraHostNames: extraHostNames,
     ModuleForPath: modules.ModuleOfPath));
 FrameAncestors.Use(app, hubPort: 0);   // die Zentrale zeigt sich nur selbst in einem Frame (den Monitor)
+// Leere 400 der Schnittstellen (Bindung) bekommen eine Meldung; nach der Zugangsprüfung, vor den Endpunkten
+app.UseStatusCodePages(EmptyBadRequest.WriteAsync);
 // no-cache: der Browser fragt jedes Mal nach (304, wenn gleich). Ohne die Angabe hält er hub.js nach einem Update
 // noch eine Weile in der alten Fassung.
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache" });
