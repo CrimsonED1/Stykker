@@ -96,6 +96,28 @@ public class ScanTests : IDisposable
         Assert.Equal(expected, ScanSession.FileName(name, new DateTime(2026, 12, 3, 10, 15, 0)));
 
     [Fact]
+    public async Task A_page_scanned_while_saving_stays_for_the_next_pdf()
+    {
+        ScanSession? session = null;
+        bool scannedDuringSave = false;
+        // Die Uhr fragt Finish erst nach dem Kopieren der Seiten: genau dann scannt ein zweites Gerät eine Seite
+        session = new ScanSession(() => Page(), _folder, () =>
+        {
+            if (!scannedDuringSave) { scannedDuringSave = true; session!.ScanAsync().GetAwaiter().GetResult(); }
+            return new DateTime(2026, 12, 3, 10, 15, 0);
+        });
+        await session.ScanAsync();
+        await session.ScanAsync();
+        session.Finish(null);
+        Assert.True(scannedDuringSave);
+        Assert.Single(session.Pages);   // vorher: 0, die neue Seite war ungespeichert weg
+    }
+
+    [Fact]
+    public void Recent_files_of_a_missing_folder_are_empty() =>
+        Assert.Empty(new ScanSession(() => Page(), Path.Combine(_folder, "gone")).Recent());
+
+    [Fact]
     public void An_existing_name_gets_a_number()
     {
         Directory.CreateDirectory(_folder);

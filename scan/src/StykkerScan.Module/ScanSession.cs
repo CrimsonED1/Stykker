@@ -69,7 +69,8 @@ public sealed class ScanSession(Func<ScannedPage> scan, string folder, Func<Date
         Directory.CreateDirectory(folder);
         string file = FreeName(folder, FileName(name, _now()));
         File.WriteAllBytes(Path.Combine(folder, file), pdf);
-        lock (_gate) _pages.Clear();
+        // Nur die gespeicherten Seiten weg: eine Seite, die währenddessen dazukam (zweites Gerät), bleibt für das nächste PDF
+        lock (_gate) _pages.RemoveAll(p => pages.Any(saved => ReferenceEquals(saved, p)));
         Error = null;
         return file;
     }
@@ -78,9 +79,14 @@ public sealed class ScanSession(Func<ScannedPage> scan, string folder, Func<Date
     public IReadOnlyList<(string Name, long Bytes, DateTime Written)> Recent(int count = 10)
     {
         if (!Directory.Exists(folder)) return [];
-        return new DirectoryInfo(folder).GetFiles("*.pdf")
-            .OrderByDescending(f => f.LastWriteTime).Take(count)
-            .Select(f => (f.Name, f.Length, f.LastWriteTime)).ToList();
+        // Ordner gerade weg oder gesperrt: leere Liste statt eines Fehlers für die ganze Seite
+        try
+        {
+            return new DirectoryInfo(folder).GetFiles("*.pdf")
+                .OrderByDescending(f => f.LastWriteTime).Take(count)
+                .Select(f => (f.Name, f.Length, f.LastWriteTime)).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
 
     // Der Pfad einer PDF im Ordner, nur für einen bloßen Dateinamen, den es dort gibt (kein "..", kein Unterordner)
