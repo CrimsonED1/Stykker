@@ -283,11 +283,14 @@ app.MapGet("/api/hub/qr", (HttpContext context, string? address) =>
     context.Response.Headers.CacheControl = "no-store";
     return Results.Content(QrCode.Encode($"http://{address}:{port}/pair?code={pairing.Code}").ToSvg(6, 3), "image/svg+xml; charset=utf-8");
 });
-app.MapPost("/api/hub/remote", (HttpContext context, bool on) =>
+app.MapPost("/api/hub/remote", (HttpContext context, string? on) =>
 {
     if (!Local(context)) return Results.StatusCode(StatusCodes.Status403Forbidden);
-    pairing.SetRemote(on);
-    return Results.Json(new { remote = on });
+    // Fehlt on oder ist es kein true/false: eine Meldung statt einer leeren 400
+    if (!bool.TryParse(on, out bool remote))
+        return Results.Json(new { ok = false, message = "Add on=true or on=false." }, statusCode: StatusCodes.Status400BadRequest);
+    pairing.SetRemote(remote);
+    return Results.Json(new { remote });
 });
 // Sauber beenden (das Fenster „Shut down“): die Module enden geordnet. Nur an dieser Maschine und von der eigenen Seite.
 app.MapPost("/api/hub/shutdown", (HttpContext context, IHostApplicationLifetime lifetime) =>

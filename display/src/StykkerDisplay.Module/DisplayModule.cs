@@ -119,15 +119,18 @@ public sealed class DisplayModule : IStykkerModule
                 }),
             });
         });
-        routes.MapPost("/api/displays/{id}", (HttpContext context, string id, bool on) =>
+        routes.MapPost("/api/displays/{id}", (HttpContext context, string id, string? on) =>
         {
             if (!LocalRequests.SameOrigin(context) || !PairingGate.IsAdmin(context))
                 return Results.Json(new { ok = false, message = "Only an admin of Display may switch displays." }, statusCode: StatusCodes.Status403Forbidden);
+            // Fehlt on oder ist es kein true/false: eine Meldung statt einer leeren 400
+            if (!bool.TryParse(on, out bool turnOn))
+                return Results.Json(new { ok = false, message = "Add on=true or on=false." }, statusCode: StatusCodes.Status400BadRequest);
             var monitor = Displays.List().FirstOrDefault(m => ShortId(m) == id);
-            if (monitor == null) return Results.NotFound();
+            if (monitor == null) return Results.Json(new { ok = false, message = "That display is not connected." }, statusCode: StatusCodes.Status404NotFound);
             try
             {
-                Switch(monitor, on);
+                Switch(monitor, turnOn);
                 return Results.Json(new { ok = true });
             }
             catch (Exception ex)
