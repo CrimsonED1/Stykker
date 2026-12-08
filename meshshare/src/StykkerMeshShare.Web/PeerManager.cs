@@ -78,14 +78,31 @@ public sealed class PeerManager : IHostedService, IDisposable
     public Task StartAsync(CancellationToken cancellationToken)
     {
         foreach (var peer in _peers.Values) _ = RunAsync(peer);
-        _ = Task.Run(() => WatchLoopAsync(_stop.Token));
+        _ = Survive("watch", WatchLoopAsync, _stop.Token);
         if (_discovery)
         {
             NetworkChange.NetworkAddressChanged += OnNetworkChanged;
-            _ = Task.Run(() => ListenAsync(_stop.Token));
-            _ = Task.Run(() => AnnounceAsync(_stop.Token));
+            _ = Survive("discovery listen", ListenAsync, _stop.Token);
+            _ = Survive("discovery announce", AnnounceAsync, _stop.Token);
         }
         return Task.CompletedTask;
+    }
+
+    // Eine Hintergrundschleife, die an einem unerwarteten Fehler nicht still endet: er wird gemeldet, und nach einer
+    // Pause läuft sie neu an (vorher hörte z. B. die Suche nach anderen PCs bis zum Neustart einfach auf).
+    internal static async Task Survive(string what, Func<CancellationToken, Task> loop, CancellationToken ct,
+        Action<string>? report = null, TimeSpan? pause = null)
+    {
+        report ??= message => Console.Error.WriteLine(message);
+        await Task.Yield();
+        while (!ct.IsCancellationRequested)
+        {
+            try { await loop(ct).ConfigureAwait(false); return; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex) { report($"[peers] {what} failed, again in a moment: {ex.GetType().Name}: {ex.Message}"); }
+            try { await Task.Delay(pause ?? TimeSpan.FromSeconds(10), ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
