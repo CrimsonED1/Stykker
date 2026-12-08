@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\StykkerMeshShare.Core\StykkerMeshShare.Core.csproj" />
+    <!-- Für die Texte der Kachel in der Zentrale (MeshShareModule) -->
+    <ProjectReference Include="..\..\src\StykkerMeshShare.Web\StykkerMeshShare.Web.csproj" />
   </ItemGroup>
 
 </Project>

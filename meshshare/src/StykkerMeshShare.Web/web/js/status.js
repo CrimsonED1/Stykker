@@ -62,7 +62,7 @@
         const active = st.peers.filter((p) => !p.duplicate);
         const known = n.known ?? [];   // PCs aus früheren Abgleichen, auch wenn sie gerade fehlen
         const online = active.filter((p) => p.online).length;
-        set("v-peers", `${online}/${active.length}`);
+        set("v-peers", `${online}/${Math.max(active.length, known.length)}`);   // wie die Kachel in der Zentrale
         set("v-peer-count", String(active.length));
         $("v-peers-chip").classList.toggle("on", online > 0);
 

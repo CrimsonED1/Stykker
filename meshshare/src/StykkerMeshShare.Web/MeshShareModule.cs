@@ -108,14 +108,13 @@ public sealed class MeshShareModule : IStykkerPortModule
         else headline = "In sync";
         if (node.LowSpace && state == TileState.Ok) state = TileState.Warn;
 
-        // Ohne anderen PC kein "0 of 0": derselbe Text wie auf der Seite von MeshShare. Kennt dieser PC schon andere
-        // (frühere Abgleiche), sind sie nur gerade nicht verbunden.
-        var lines = new List<string> { PeerLine(online, peers.Count, node.KnownNodes.Count(k => !k.Self)) };
+        var (peerLine, peerMetric) = PeerText(online, peers.Count, node.KnownNodes.Count(k => !k.Self));
+        var lines = new List<string> { peerLine };
         if (node.LowSpace) lines.Add("Low disk space: receiving is held.");
         if (_notice != null) lines.Add(_notice);
         var metrics = new List<ModuleMetric>
         {
-            new("PCs online", $"{online}/{peers.Count}"),
+            new("PCs online", peerMetric),
             new("files", totals.Files.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new("folder", Size(totals.Bytes)),
         };
@@ -123,8 +122,15 @@ public sealed class MeshShareModule : IStykkerPortModule
         return new ModuleTile(state, headline, lines, metrics, actions);
     }
 
-    internal static string PeerLine(int online, int peers, int known) =>
-        peers > 0 ? $"{online} of {peers} PCs online" : known > 0 ? "No other PC connected" : "No other PC yet";
+    // Zeile und Kennzahl zu den anderen PCs. Ohne anderen PC kein "0 of 0", derselbe Text wie auf der Seite. Die PCs aus
+    // früheren Abgleichen zählen mit, auch wenn ihre Adresse gerade fehlt: sonst stünde "0/0" da, obwohl zwei bekannt sind.
+    public static (string Line, string Metric) PeerText(int online, int peers, int known)
+    {
+        int total = Math.Max(peers, known);
+        if (total == 0) return ("No other PC yet", "–");
+        if (peers == 0) return ("No other PC connected", $"0/{total}");
+        return ($"{online} of {total} PCs online", $"{online}/{total}");
+    }
 
     public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct)
     {
