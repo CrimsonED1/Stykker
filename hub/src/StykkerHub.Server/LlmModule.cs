@@ -54,7 +54,13 @@ public sealed class LlmModule : IStykkerModule
             // Die eigenständige App ablösen (Entscheidung 2): Server und Fenster bitten, nach 10 s den Prozess auf
             // Port und Proxy-Port beenden (nie nach dem Programmnamen).
             bool closed = false;
-            if (OperatingSystem.IsWindows()) _marker = StandaloneApps.TakeOver(Info.Id, [_port, LlmProxyPort], _takeOver, _log, out closed);
+            // Scheitert das Ablösen, startet der Server trotzdem (der Port sagt dann, ob er frei ist); vorher endete hier
+            // der ganze Start ohne ein Wort im Protokoll.
+            try
+            {
+                if (OperatingSystem.IsWindows()) _marker = StandaloneApps.TakeOver(Info.Id, [_port, LlmProxyPort], _takeOver, _log, out closed);
+            }
+            catch (Exception ex) { _log($"llm: taking over from the standalone app: {ex.Message}"); }
             if (closed)
             {
                 _notice = "StykkerLLM was running on its own and was closed; it runs in the hub now.";

@@ -36,12 +36,17 @@ public sealed class SysModule : IStykkerModule
         _ = Task.Run(() =>
         {
             if (!OperatingSystem.IsWindows()) return;
-            _marker = StandaloneApps.TakeOver(Info.Id, [Stykker.Pairing.StykkerPorts.Sys], _takeOver, _log, out bool closed);
-            if (closed)
+            // Ein Fehler hier blieb ungesehen (loser Task): jetzt steht er im Protokoll, SYS läuft trotzdem
+            try
             {
-                _notice = "StykkerSYS was running on its own and was closed; it runs in the hub now.";
-                _log("sys: " + _notice);
+                _marker = StandaloneApps.TakeOver(Info.Id, [Stykker.Pairing.StykkerPorts.Sys], _takeOver, _log, out bool closed);
+                if (closed)
+                {
+                    _notice = "StykkerSYS was running on its own and was closed; it runs in the hub now.";
+                    _log("sys: " + _notice);
+                }
             }
+            catch (Exception ex) { _log($"sys: taking over from the standalone app: {ex.Message}"); }
         }, ct);
         return Task.CompletedTask;
     }
