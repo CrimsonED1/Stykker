@@ -184,9 +184,11 @@
       tile.append(foot);
       tiles.append(tile);
     });
-    // Der Monitor ist die Zentrale selbst: er zählt weder hier noch dort
-    var inside = modules.filter(function (m) { return m.inProcess; }).length;
-    var others = modules.filter(function (m) { return !m.inProcess && m.id !== "monitor"; });
+    // Der Monitor ist die Zentrale selbst: er zählt weder hier noch dort. Ein Dienst im Prozess (Starter) steht bei den
+    // Diensten und zählt darum bei den anderen, nicht bei "in the hub".
+    function insideHub(m) { return m.inProcess && m.kind !== "service"; }
+    var inside = modules.filter(insideHub).length;
+    var others = modules.filter(function (m) { return !insideHub(m) && m.id !== "monitor"; });
     var up = others.filter(function (m) { return m.up; }).length;
     var parts = [];
     if (inside) parts.push(inside + " in the hub");
