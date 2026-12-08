@@ -15,13 +15,18 @@ public static class ProcessPath
     {
         IntPtr handle = OpenProcess(QueryLimitedInformation, false, pid);
         if (handle == IntPtr.Zero) return null;
-        try
-        {
-            var buffer = new StringBuilder(1024);
-            int size = buffer.Capacity;
-            return QueryFullProcessImageNameW(handle, 0, buffer, ref size) ? buffer.ToString(0, size) : null;
-        }
+        try { return OfHandle(handle); }
         finally { CloseHandle(handle); }
+    }
+
+    // Für einen Griff, den der Aufrufer schon offen hat (er braucht mindestens PROCESS_QUERY_LIMITED_INFORMATION) und
+    // selbst schließt.
+    public static string? OfHandle(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero) return null;
+        var buffer = new StringBuilder(1024);
+        int size = buffer.Capacity;
+        return QueryFullProcessImageNameW(handle, 0, buffer, ref size) ? buffer.ToString(0, size) : null;
     }
 
     private const uint QueryLimitedInformation = 0x1000;

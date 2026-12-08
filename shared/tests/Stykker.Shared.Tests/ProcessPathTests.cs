@@ -17,6 +17,15 @@ public class ProcessPathTests
     }
 
     [Fact]
+    public void An_open_handle_gives_the_same_path()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var self = Process.GetCurrentProcess();
+        Assert.Equal(ProcessPath.Of(self.Id), ProcessPath.OfHandle(self.Handle));
+        Assert.Null(ProcessPath.OfHandle(IntPtr.Zero));
+    }
+
+    [Fact]
     public void A_process_that_is_gone_has_none()
     {
         if (!OperatingSystem.IsWindows()) return;

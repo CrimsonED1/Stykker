@@ -13,8 +13,6 @@ public sealed class WindowsPlatform : IPlatform
 {
     [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    private static extern bool QueryFullProcessImageNameW(IntPtr h, uint flags, StringBuilder name, ref uint size);
     [DllImport("kernel32.dll")] private static extern bool GetProcessTimes(IntPtr h, out long create, out long exit, out long kernel, out long user);
     [DllImport("kernel32.dll")] private static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte[] buf, IntPtr size, out IntPtr read);
     [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(IntPtr h, int cls, byte[] info, int len, out int ret);
@@ -106,12 +104,7 @@ public sealed class WindowsPlatform : IPlatform
         finally { CloseHandle(h); }
     }
 
-    private static string? ImagePath(IntPtr h)
-    {
-        var sb = new StringBuilder(1024);
-        uint len = (uint)sb.Capacity;
-        return QueryFullProcessImageNameW(h, 0, sb, ref len) ? sb.ToString() : null;
-    }
+    private static string? ImagePath(IntPtr h) => ProcessPath.OfHandle(h);   // Stykker.Shared, wie in SYS und im Hub
 
     private static byte[]? ReadMem(IntPtr h, IntPtr addr, int size)
     {
