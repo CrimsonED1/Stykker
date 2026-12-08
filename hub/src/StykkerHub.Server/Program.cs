@@ -243,7 +243,7 @@ app.MapGet("/api/hub/access", (HttpContext context) =>
     if (!PairingGate.IsLocal(context)) return Results.Json(new { local = false });
     pairing.Maintain();
     // Die Spalten der Geräteliste: Monitor, SYS, LLM und jedes weitere Modul aus stykker.json. Rollen je Spalte.
-    var columns = AccessColumns(hubFile.Current(), modules.All.Select(m => (m.Info.Id, m.Info.Name)));
+    var columns = DeviceColumns.For(hubFile.Current(), modules.All.Select(m => (m.Info.Id, m.Info.Name)));
     return Results.Json(new
     {
         local = true,
@@ -456,18 +456,6 @@ if (OperatingSystem.IsWindows() && !args.Contains("--no-tray") && TrayIcon.Possi
 await app.WaitForShutdownAsync();
 await modules.StopAsync(CancellationToken.None);
 if (tray != null && OperatingSystem.IsWindows()) tray.Dispose();
-
-// Die Spalten der Geräteliste (docs/plan-stykkernode.md, Abschnitt 4.9): Monitor (Rollenschlüssel "hud"), SYS, LLM und
-// die übrigen Module aus stykker.json, ohne den Monitor-Eintrag selbst.
-static List<(string Id, string Name)> AccessColumns(IEnumerable<HubModule> modules, IEnumerable<(string Id, string Name)> inProcess)
-{
-    var columns = new List<(string Id, string Name)> { ("hud", "Monitor"), ("sys", "SYS"), ("llm", "LLM") };
-    foreach (var module in inProcess)
-        if (columns.All(c => c.Id != module.Id)) columns.Add(module);
-    foreach (var module in modules)
-        if (module.Id != HubModules.MonitorId && columns.All(c => c.Id != module.Id)) columns.Add((module.Id, module.Name));
-    return columns;
-}
 
 // Die Namen, unter denen die Zentrale im Netz erreichbar ist: die IPv4-Adressen dieser Maschine und die Zusatznamen
 // aus stykker.json ("hostNames"). Der QR-Code darf nur eines davon nehmen.
