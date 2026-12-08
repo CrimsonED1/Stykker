@@ -197,11 +197,12 @@ td:last-child,th:last-child{text-align:right}
   td[data-k]::before{content:attr(data-k);display:inline-block;width:72px;color:var(--muted);font-size:12px}
 }
 
-/* ── Finger statt Maus ── Eingabefelder mit 16 px (darunter zoomt iOS hinein), Knöpfe und Schalter groß genug.
+/* ── Finger statt Maus ── Eingabefelder mit 16 px (darunter zoomt iOS hinein), Knöpfe, Felder und Schalter mindestens 44 px.
    Quer gehaltenes Handy: Leiste und Seite weichen der Notch seitlich aus. */
 @media (pointer:coarse){
   input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,#services .svc-edit input,#qr-box select{font-size:16px}
-  .btn{min-height:40px;padding:8px 12px}
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select{min-height:44px}
+  .btn{min-height:44px;padding:8px 12px}
   .tools .btn{padding:6px 10px}
   .seg button{padding:10px 11px}
   .toggle{min-height:44px}
