@@ -134,7 +134,7 @@ public sealed class MeshShareModule : IStykkerPortModule
 
     public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct)
     {
-        if (actionId != "sync") throw new InvalidOperationException("Unknown action.");
+        if (actionId != "sync") throw new KeyNotFoundException("Unknown action.");
         var node = _services!.GetRequiredService<MeshNode>();
         node.SetPaused(!node.TransfersPaused, "hub");
         return Task.FromResult(Tile());

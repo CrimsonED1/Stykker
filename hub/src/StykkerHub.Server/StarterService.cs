@@ -60,7 +60,7 @@ public sealed class StarterService : IStykkerModule
 
     public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct)
     {
-        if (actionId != "open") throw new InvalidOperationException("Unknown action.");
+        if (actionId != "open") throw new KeyNotFoundException("Unknown action.");
         if (!OperatingSystem.IsWindows() || !EventWaitHandle.TryOpenExisting(MutexName + ".open", out var open))
             throw new InvalidOperationException("The Starter is not running.");
         using (open) open.Set();

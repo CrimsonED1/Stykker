@@ -81,9 +81,9 @@ public sealed class DisplayModule : IStykkerModule
     public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct)
     {
         if (!actionId.StartsWith("toggle:", StringComparison.Ordinal))
-            throw new InvalidOperationException("Unknown action.");
+            throw new KeyNotFoundException("Unknown action.");
         var monitor = Displays.List().FirstOrDefault(m => ShortId(m) == actionId["toggle:".Length..])
-            ?? throw new InvalidOperationException("That display is not connected.");
+            ?? throw new KeyNotFoundException("That display is not connected.");
         Switch(monitor, !monitor.Active);
         return Task.FromResult(Tile());
     }

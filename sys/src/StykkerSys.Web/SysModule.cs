@@ -82,5 +82,5 @@ public sealed class SysModule : IStykkerModule
         return new ModuleTile(busy ? TileState.Warn : TileState.Ok, busy ? "Under heavy load" : "All normal", lines, metrics);
     }
 
-    public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct) => throw new InvalidOperationException("SYS has no tile actions.");
+    public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct) => throw new KeyNotFoundException("SYS has no tile actions.");
 }

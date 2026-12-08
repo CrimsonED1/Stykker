@@ -44,4 +44,9 @@ public class StarterListTests
         Assert.Empty(StarterList.Read(Path.Combine(Path.GetTempPath(), "does-not-exist-" + Guid.NewGuid().ToString("N") + ".json")));
         Assert.Empty(Read("{ not json"));
     }
+
+    // Eine unbekannte Aktion wird nicht ausgeführt und gilt als "nicht gefunden" (404), nicht als Konflikt.
+    [Fact]
+    public async Task AnUnknownStarterActionIsNotFound() =>
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => new StarterService().RunAsync("format", CancellationToken.None));
 }

@@ -65,7 +65,7 @@ public sealed class ScanModule : IStykkerModule
         return new ModuleTile(_session.Error != null ? TileState.Warn : TileState.Ok, headline, lines);
     }
 
-    public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct) => throw new InvalidOperationException("Unknown action.");
+    public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct) => throw new KeyNotFoundException("Unknown action.");
 
     public void Map(IEndpointRouteBuilder routes)
     {

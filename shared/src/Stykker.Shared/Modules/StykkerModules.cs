@@ -120,10 +120,14 @@ public sealed class StykkerModules
             catch (Exception ex) when (ex is not OperationCanceledException || !context.RequestAborted.IsCancellationRequested)
             {
                 _log($"module {id}: action {action}: {ex.Message}");
-                return Results.Json(new { ok = false, message = ex is TimeoutException ? "No answer." : ex.Message }, statusCode: StatusCodes.Status409Conflict);
+                return Results.Json(new { ok = false, message = ex is TimeoutException ? "No answer." : ex.Message }, statusCode: ActionErrorStatus(ex));
             }
         });
     }
+
+    // Unbekannte Aktion oder unbekanntes Ziel (KeyNotFoundException) = 404, sonst ging die Aktion nicht (409).
+    public static int ActionErrorStatus(Exception ex) =>
+        ex is KeyNotFoundException ? StatusCodes.Status404NotFound : StatusCodes.Status409Conflict;
 
     public async Task StartAsync(IServiceProvider services, CancellationToken ct)
     {

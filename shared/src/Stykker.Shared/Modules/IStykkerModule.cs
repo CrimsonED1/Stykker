@@ -24,6 +24,7 @@ public interface IStykkerModule
     ModuleTile Tile();
 
     // Eine Aktion aus der Kachel. Nur für Admins dieses Moduls; die Prüfung macht die Zentrale.
+    // Unbekannte Aktion: KeyNotFoundException (404); geht sie gerade nicht: InvalidOperationException (409).
     Task<ModuleTile> RunAsync(string actionId, CancellationToken ct);
 }
 

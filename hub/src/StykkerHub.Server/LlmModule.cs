@@ -102,7 +102,7 @@ public sealed class LlmModule : IStykkerModule
         return LlmTile.From(doc.RootElement, _notice);
     }
 
-    public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct) => throw new InvalidOperationException("LLM has no tile actions yet.");
+    public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct) => throw new KeyNotFoundException("LLM has no tile actions yet.");
 }
 
 // Die Kachel aus dem Zustand des Servers (StateJson, Schema 1). Liest nur, was da ist; fehlt ein Feld, bleibt der Wert weg.

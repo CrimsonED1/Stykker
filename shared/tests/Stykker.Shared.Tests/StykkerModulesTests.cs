@@ -69,6 +69,14 @@ public class StykkerModulesTests
     }
 
     [Fact]
+    public void AnUnknownActionIsNotFoundAndAFailedOneAConflict()
+    {
+        Assert.Equal(404, StykkerModules.ActionErrorStatus(new KeyNotFoundException("Unknown action.")));
+        Assert.Equal(409, StykkerModules.ActionErrorStatus(new InvalidOperationException("The Starter is not running.")));
+        Assert.Equal(409, StykkerModules.ActionErrorStatus(new TimeoutException()));
+    }
+
+    [Fact]
     public void DuplicateAndInvalidIdsAreNotLoaded()
     {
         var log = new List<string>();
