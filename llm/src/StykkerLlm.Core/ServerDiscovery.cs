@@ -100,6 +100,7 @@ public sealed class ServerDiscovery
         if (exe.StartsWith("StykkerLLM", StringComparison.OrdinalIgnoreCase) || exe.Equals("stykker", StringComparison.OrdinalIgnoreCase)) return true;
         // Die Tray-Anwendung "ollama app" hat einen eigenen Oberflächen-Port, der /api/version beantwortet, aber kein Server ist
         if (exe.StartsWith("ollama app", StringComparison.OrdinalIgnoreCase) || exe.StartsWith("ollama-app", StringComparison.OrdinalIgnoreCase)) return true;
+        if (IsTestPlatform(e)) return true;
         if (exe is "python" or "pythonw" or "python3" or "py" || exe.StartsWith("python3.", StringComparison.Ordinal))
         {
             var toks = CmdLine.Split(e.Details?.CommandLine);
@@ -129,6 +130,21 @@ public sealed class ServerDiscovery
             if (!string.IsNullOrEmpty(win) && path.StartsWith(win + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return true;
         }
         return false;
+    }
+
+    // Die Testplattform von .NET (dotnet test): vstest.console lauscht kurz auf einem freien Port, bis testhost sich meldet.
+    // Eine Probe, die sich dort vorher verbindet und wieder trennt, beendet diesen Port – testhost kommt dann nie an und
+    // „dotnet test" hängt bis zum Timeout (live gefunden 2026-12-08: „Fehler beim Verhandeln des Protokolls").
+    internal static bool IsTestPlatform(ProcEntry e)
+    {
+        if (e.ExeName.Equals("testhost", StringComparison.OrdinalIgnoreCase) || e.ExeName.StartsWith("testhost.", StringComparison.OrdinalIgnoreCase)
+            || e.ExeName.Equals("vstest.console", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (!e.ExeName.Equals("dotnet", StringComparison.OrdinalIgnoreCase)) return false;
+        var line = e.Details?.CommandLine ?? "";
+        return line.Contains("vstest.console.dll", StringComparison.OrdinalIgnoreCase)
+            || line.Contains("testhost.dll", StringComparison.OrdinalIgnoreCase)
+            || line.Contains("datacollector.dll", StringComparison.OrdinalIgnoreCase);
     }
 
     // Der Wert hinter „-m": ein Modulname wie „strata.server“ (Punkt, kein Pfad) oder ein Dateipfad wie
@@ -183,9 +199,10 @@ public sealed class ServerDiscovery
     }
 
     // Programme, deren Kommandozeile schon vor der Probe nötig ist: llama-server (Name genügt), python (-m ausschließen),
-    // ollama (Runner erkennen). Alle anderen werden erst nach einer positiven Probe tiefer gelesen.
+    // ollama (Runner erkennen), dotnet (die Testplattform ausschließen, IsTestPlatform). Alle anderen werden erst nach
+    // einer positiven Probe tiefer gelesen.
     internal static bool NeedsCommandLineFirst(string exeName) =>
-        IsLlamaName(exeName) || exeName.StartsWith("ollama", StringComparison.OrdinalIgnoreCase) ||
+        IsLlamaName(exeName) || exeName.StartsWith("ollama", StringComparison.OrdinalIgnoreCase) || exeName == "dotnet" ||
         exeName is "python" or "pythonw" or "python3" or "py" || exeName.StartsWith("python3.", StringComparison.Ordinal);
 
     // API-Schlüssel aus --api-key, --api-key=, --api-key-file oder LLAMA_ARG_API_KEY. Bei mehreren Schlüsseln (Komma) der erste.
