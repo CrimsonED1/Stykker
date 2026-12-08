@@ -533,7 +533,7 @@ html[data-theme=titan] .hw h2.hw-sep{border-top-color:var(--border)}
 .fc-bar .free{background:rgb(var(--good-rgb)/.35)}
 .fc-bar .need{background:var(--acc);box-shadow:0 0 6px rgb(var(--acc-rgb)/calc(.6*var(--glow)))}
 .pf.tight .pf-fc:not(.ram) .fc-bar .need{background:var(--warn)}.pf.tight .pf-fc:not(.ram) b{color:var(--warn)}
-.pf-fc .fc-txt{white-space:nowrap}.pf-fc.warn .fc-bar .need{background:var(--warn)}.pf-fc.warn .fc-txt{color:var(--warn)}
+.pf-fc .fc-txt{white-space:nowrap}.pf-fc.warn .fc-bar .need{background:var(--warn)}.pf-fc.warn .fc-txt{color:var(--warn)}[data-theme="titan"] .pf-fc.warn .fc-txt{color:color-mix(in srgb,var(--warn) 75%,var(--ink))}
 .pf-act{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
 .pf-act details.menu>summary{display:inline-flex;align-items:center;padding:4px 8px}
 html.shell .pf.on{box-shadow:none}html.shell .fc-bar .need{box-shadow:none}
