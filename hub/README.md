@@ -117,7 +117,9 @@ src\StykkerHub.Server\bin\Debug\net10.0\StykkerHub-Server.exe --port 17400
 
 The styles are not copied into this repository. The server serves them at `/ds` straight from `shared/design-system` in the monorepo, so a change there shows at the next reload, for the whole family.
 
-The program finds that folder itself. It starts in its own folder and goes upward until it finds a folder that contains `shared/design-system/tokens.css`. The first hit is used, so the program only has to sit inside the repository. If the search finds nothing, the program falls back to a fixed path kept in the code; if that does not exist either, the page loads without its styles and the console names the folder it searched.
+A published hub carries its own copy: `dotnet publish` puts the folder as `design-system` next to the program, and that copy comes first. The Starter runs the hub from a copy under `%LOCALAPPDATA%`, where the monorepo cannot be found. Publish again after a change to the design system.
+
+Without that copy, the program finds the folder itself. It starts in its own folder and goes upward until it finds a folder that contains `shared/design-system/tokens.css`. The first hit is used, so the program only has to sit inside the repository. If the search finds nothing, the program falls back to a fixed path kept in the code; if that does not exist either, the page loads without its styles and the console names the folder it searched.
 
 Another location: `--design-system <folder>` or the environment variable `STYKKERHUB_DESIGN_SYSTEM`.
 

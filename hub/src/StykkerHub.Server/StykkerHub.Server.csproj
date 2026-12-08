@@ -33,8 +33,16 @@
     <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />
   </ItemGroup>
 
-  <!-- Das Design-System wird nicht kopiert und nicht eingebunden: der Server liefert es zur Laufzeit unter /ds aus
-       seiner Quelle (Vorgabe C:\_AI\Stykker\MonoRepo\shared\design-system, umstellbar über den Schalter design-system). So gibt
-       es genau eine Fassung für die ganze Stykker-Familie. -->
+  <!-- Das Design-System wird nicht eingebunden: der Server liefert es zur Laufzeit unter /ds aus seiner Quelle
+       (umstellbar über den Schalter design-system). Beim Entwickeln ist das shared/design-system der Monorepo. Beim
+       Veröffentlichen kommt es als Ordner design-system neben das Programm, wie bei MeshShare: der Starter kopiert den
+       Programmordner nach %LOCALAPPDATA%, und DesignSystemHost nimmt zuerst den Ordner neben dem Programm. Ohne diese
+       Kopie blieb dort eine alte Fassung liegen, und neue Stile (etwa hw-opt in hardware.css) kamen nie an. -->
+  <Target Name="CopyDesignSystemOnPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <DesignSystemFile Include="..\..\..\shared\design-system\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DesignSystemFile)" DestinationFiles="@(DesignSystemFile->'$(PublishDir)design-system\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

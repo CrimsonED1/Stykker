@@ -117,7 +117,9 @@ src\StykkerHub.Server\bin\Debug\net10.0\StykkerHub-Server.exe --port 17400
 
 Die Stile sind in diesem Repository nicht kopiert. Der Server liefert sie unter `/ds` direkt aus `shared/design-system` der Monorepo, damit eine Änderung dort beim nächsten Laden wirkt, für die ganze Familie.
 
-Den Ordner findet das Programm selbst. Es beginnt im eigenen Programmordner und geht aufwärts, bis es einen Ordner mit `shared/design-system/tokens.css` findet. Der erste Treffer gilt; das Programm muss dafür nur im Repo liegen. Findet die Suche nichts, nimmt das Programm einen festen Rückfallpfad aus dem Code; fehlt auch der, läuft die Seite ohne Stile, und die Konsole nennt den Ordner, in dem gesucht wurde.
+Ein veröffentlichter Hub bringt eine eigene Kopie mit: `dotnet publish` legt den Ordner als `design-system` neben das Programm, und diese Kopie gilt zuerst. Der Starter führt den Hub aus einer Kopie unter `%LOCALAPPDATA%` aus, wo die Monorepo nicht zu finden ist. Nach einer Änderung am Design-System also neu veröffentlichen.
+
+Ohne diese Kopie findet das Programm den Ordner selbst. Es beginnt im eigenen Programmordner und geht aufwärts, bis es einen Ordner mit `shared/design-system/tokens.css` findet. Der erste Treffer gilt; das Programm muss dafür nur im Repo liegen. Findet die Suche nichts, nimmt das Programm einen festen Rückfallpfad aus dem Code; fehlt auch der, läuft die Seite ohne Stile, und die Konsole nennt den Ordner, in dem gesucht wurde.
 
 Anderer Ort: `--design-system <Ordner>` oder die Umgebungsvariable `STYKKERHUB_DESIGN_SYSTEM`.
 
