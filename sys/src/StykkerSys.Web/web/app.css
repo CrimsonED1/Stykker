@@ -58,7 +58,6 @@
 @media (pointer:coarse){
   /* Umschalter, Reiter und Suche mindestens 44 px hoch */
   .seg button{height:44px}
-  nav a{padding-top:12px;padding-bottom:13px}
   .search input{height:44px}
   #procs .req .act{width:36px;height:36px}
   #procs .req .chev{width:32px;height:32px;min-width:32px;font-size:var(--t-sm)}

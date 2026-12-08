@@ -848,7 +848,7 @@ html.shell[data-theme="titan"] .spark .tip{box-shadow:none}
   .search .kbd{display:none}
   button,.btn{min-height:36px}
   .seg button{height:34px;padding:0 10px}
-  nav a{padding:10px 12px}
+  nav a{padding:12px 12px 13px}   /* Reiter mindestens 44 px hoch */
   nav a.active::after{bottom:-3px}
   .more-row button{height:36px}
 }
