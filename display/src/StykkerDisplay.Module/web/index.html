@@ -50,7 +50,14 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
   "use strict";
   var q = new URLSearchParams(location.search);
   if (q.get("embed") === "1") document.documentElement.classList.add("embed");
-  if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
+  // Thema: im Frame gibt es die Zentrale mit; allein im Tab gilt, was in der Zentrale gewählt ist (gleicher Ursprung),
+  // und ein Wechsel dort kommt sofort an.
+  function hubTheme() { try { return localStorage.getItem("stykkerhud.theme"); } catch (e) { return null; } }
+  var theme = q.get("theme") || hubTheme();
+  if (theme) document.documentElement.dataset.theme = theme;
+  if (!q.get("theme")) window.addEventListener("storage", function (e) {
+    if (e.key === "stykkerhud.theme" && e.newValue) document.documentElement.dataset.theme = e.newValue;
+  });
 
   var list = document.getElementById("list"), map = document.getElementById("map"), error = document.getElementById("error");
 

@@ -80,7 +80,14 @@ input[type=text]{width:100%;margin-top:4px;padding:10px 12px;border-radius:8px;b
   "use strict";
   var q = new URLSearchParams(location.search);
   if (q.get("embed") === "1") document.documentElement.classList.add("embed");
-  if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
+  // Thema: im Frame gibt es die Zentrale mit; allein im Tab gilt, was in der Zentrale gewählt ist (gleicher Ursprung),
+  // und ein Wechsel dort kommt sofort an.
+  function hubTheme() { try { return localStorage.getItem("stykkerhud.theme"); } catch (e) { return null; } }
+  var theme = q.get("theme") || hubTheme();
+  if (theme) document.documentElement.dataset.theme = theme;
+  if (!q.get("theme")) window.addEventListener("storage", function (e) {
+    if (e.key === "stykkerhud.theme" && e.newValue) document.documentElement.dataset.theme = e.newValue;
+  });
 
   var $ = function (id) { return document.getElementById(id); };
   var state = null, timer = 0, lastStamp = null, lastBusy = false;
