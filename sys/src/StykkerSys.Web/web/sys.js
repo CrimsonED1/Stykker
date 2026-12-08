@@ -111,7 +111,7 @@ window.SysStale = (() => {
             <span class="ex"><span><svg class="ic"><use href="#i-vram" /></svg><b>–</b></span><span><svg class="ic"><use href="#i-slots" /></svg><b>${p.threads}</b></span></span>
             <span class="res"><span class="st" data-s="${p.state}"><svg class="ic"><use href="#s-${p.state}" /></svg></span></span>
             <span class="ago">${dur(p.cpuSeconds)}</span>
-            <span class="act"><details class="menu"><summary class="btn sq act" aria-label="Actions">⋯</summary>
+            <span class="act"><details class="menu"><summary class="btn sq act" aria-label="Actions for ${esc(p.name)} (PID ${p.pid})">⋯</summary>
                 <div><span class="grp">${esc(p.name)} (PID ${p.pid})</span>
                 <button type="button" data-act="open" data-pid="${p.pid}"><svg class="ic"><use href="#i-open" /></svg>Open file location</button>
                 <button type="button" data-act="priority" data-pid="${p.pid}" data-level="abovenormal"><svg class="ic"><use href="#i-slots" /></svg>Priority: Above normal</button>
@@ -141,7 +141,7 @@ window.SysStale = (() => {
             <span class="ex"><span><svg class="ic"><use href="#i-vram" /></svg><b>–</b></span><span><svg class="ic"><use href="#i-slots" /></svg><b>–</b></span></span>
             <span class="res"><span class="st" data-s="${g.summary.state}"><svg class="ic"><use href="#s-${g.summary.state}" /></svg></span></span>
             <span class="ago">–</span>
-            <span class="act"><details class="menu"><summary class="btn sq act" aria-label="Actions">⋯</summary>
+            <span class="act"><details class="menu"><summary class="btn sq act" aria-label="Actions for ${esc(g.name)} (${g.count} processes)">⋯</summary>
                 <div><span class="grp">${esc(g.name)} · ${g.count} processes</span>
                 <button type="button" data-act="open" data-group="${g.id}"><svg class="ic"><use href="#i-open" /></svg>Open file location</button>
                 <button type="button" data-act="priority" data-group="${g.id}" data-level="abovenormal"><svg class="ic"><use href="#i-slots" /></svg>Priority: Above normal</button>
@@ -243,7 +243,14 @@ window.SysStale = (() => {
         const signature = groups.map((g) => g.count === 1
             ? "p" + g.members[0].pid
             : g.id + (view.open.has(g.id) ? "+" + g.members.map((m) => m.pid).join(".") : "-")).join(",");
-        if (signature !== view.signature) {
+        // Ein offenes Zeilenmenü hält die Reihenfolge an: sonst baut der nächste Takt die Liste neu und das Menü geht
+        // zu, bevor man wählen kann (bei Sortierung nach CPU jede Sekunde). Die Zahlen laufen weiter.
+        const menuOpen = !!host.querySelector("details.menu[open]");
+        if (signature !== view.signature && !menuOpen) {
+            // Der Tastaturfokus bleibt auf derselben Zeile und demselben Knopf (Menü oder Winkel), auch wenn sie wandert
+            const active = host.contains(document.activeElement) ? document.activeElement : null;
+            const focusRow = active?.closest("[data-row]")?.dataset.row;
+            const focusKind = active?.classList.contains("chev") ? ".chev" : active?.matches("summary") ? "summary" : null;
             view.signature = signature;
             view.rows.clear();
             let html = "";
@@ -257,6 +264,10 @@ window.SysStale = (() => {
                 const row = {};
                 bind(row, el);
                 view.rows.set(el.dataset.row, row);
+            }
+            if (focusRow && focusKind) {
+                const again = [...host.children].find((el) => el.dataset.row === focusRow)?.querySelector(focusKind);
+                again?.focus({ preventScroll: true });
             }
         }
 
@@ -431,6 +442,15 @@ window.SysStale = (() => {
         for (const menu of document.querySelectorAll("details.menu[open]")) {
             if (!menu.contains(event.target)) menu.open = false;
         }
+    });
+    // Escape schließt das offene Zeilenmenü und gibt den Fokus an seinen Knopf zurück
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        const menu = document.querySelector("details.menu[open]");
+        if (!menu) return;
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+        event.preventDefault();
     });
 
     // Am Handy steht vom Hinweis nur der erste Satz (app.css): „Why?“ zeigt die Begründung.
