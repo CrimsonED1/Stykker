@@ -5,6 +5,8 @@
 .sys-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 2px}
 .sys-tools .search{flex:1 1 180px}
 .sys-note{margin:0 0 10px}
+/* Keine Antwort (sys.js, SysStale): ein schmaler Streifen über der Seite */
+.sys-stale{margin:0 0 10px;padding:8px 12px;border:1px solid var(--warn);border-radius:var(--radius);color:var(--ink);background:color-mix(in srgb,var(--warn) 12%,transparent);font-size:var(--t-sm)}
 .sys-note .more{display:none}
 
 /* Die Liste hat zehn Spalten: Zeichen, Name, PID, CPU, Speicher, GPU, VRAM und Threads, Zustand, CPU-Zeit, Aktionen.

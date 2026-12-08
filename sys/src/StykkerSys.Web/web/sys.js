@@ -1,6 +1,31 @@
 // StykkerSYS — die Prozessliste der Seite. Die Messschleife läuft im Server; hier wird nur gelesen und gezeichnet.
 // Die Liste kommt im Sekundentakt aus /api/snapshot. Gleiche Zeilen bleiben stehen (Menü, Aufklappen, Fokus), nur
 // die Zahlen wandern.
+
+// Keine Antwort mehr: nach drei Fehlversuchen in Folge sagt ein Hinweis oben auf jeder Seite, dass die Werte alt sind
+// (vorher blieben sie still stehen). Die erste Antwort nimmt ihn wieder weg. Genutzt von sys.js, disks.js, overview.js.
+window.SysStale = (() => {
+    let misses = 0;
+    const box = () => {
+        let el = document.getElementById("sys-stale");
+        const main = document.querySelector("main");
+        if (!el && main) {
+            el = document.createElement("div");
+            el.id = "sys-stale";
+            el.className = "sys-stale";
+            el.setAttribute("role", "status");
+            el.hidden = true;
+            el.textContent = "No answer from SYS. The values below are the last ones it sent.";
+            main.prepend(el);
+        }
+        return el;
+    };
+    return {
+        ok() { misses = 0; const el = document.getElementById("sys-stale"); if (el) el.hidden = true; },
+        fail() { if (++misses >= 3) { const el = box(); if (el) el.hidden = false; } },
+    };
+})();
+
 (() => {
     "use strict";
 
@@ -283,9 +308,12 @@
         if (!$("proc-rows")) return;
         try {
             const response = await fetch("api/snapshot", { cache: "no-store" });
-            if (response.ok) render(await response.json());
+            if (!response.ok) { SysStale.fail(); return; }
+            render(await response.json());
+            SysStale.ok();
         } catch {
-            /* ein ausgefallener Abruf darf die Anzeige nicht anhalten: die alte Liste bleibt stehen */
+            /* ein ausgefallener Abruf darf die Anzeige nicht anhalten: die alte Liste bleibt stehen, mit Hinweis */
+            SysStale.fail();
         }
     }
     document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });

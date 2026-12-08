@@ -130,9 +130,12 @@
         if (document.hidden) return;
         try {
             const response = await fetch("api/disks", { cache: "no-store" });
-            if (response.ok) render(await response.json());
+            if (!response.ok) { SysStale.fail(); return; }
+            render(await response.json());
+            SysStale.ok();
         } catch {
-            /* ein ausgefallener Abruf darf die Anzeige nicht anhalten: die alte Anzeige bleibt stehen */
+            /* ein ausgefallener Abruf darf die Anzeige nicht anhalten: die alte Anzeige bleibt stehen, mit Hinweis */
+            SysStale.fail();
         }
     }
     document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
