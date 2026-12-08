@@ -70,7 +70,7 @@
     if (data.color) tile.style.setProperty("--m", "var(" + data.color + ")");
     var top = el("div", { class: "tile-top" });
     top.append(el("h2", null, m.name.toUpperCase()));
-    if (data.what) top.append(el("span", { class: "muted what" }, data.what));
+    if (data.what) top.append(el("span", { class: "muted what", title: data.what }, data.what));   // gekürzt neben "Note": ganz im Titel
     if (t.state !== "ok") {
       var state = el("span", { class: "state " + t.state });
       state.append(el("i"), document.createTextNode(t.state === "bad" ? "Problem" : "Note"));
