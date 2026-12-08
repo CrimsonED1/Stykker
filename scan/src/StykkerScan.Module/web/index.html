@@ -34,10 +34,13 @@ h2{font-size:15px;margin:22px 0 8px;font-weight:600}
 .page img{display:block;width:100%;aspect-ratio:210/297;object-fit:contain;background:#fff;border-radius:4px}
 .page .n{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
 .page button{position:absolute;top:2px;right:2px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;line-height:1;cursor:pointer}
+.page button::before{content:"";position:absolute;inset:-6px}   /* Tippfläche 44 px, das Zeichen bleibt klein */
 .page.next{display:grid;place-items:center;aspect-ratio:auto;min-height:120px;border-style:dashed;color:var(--muted)}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 button.big{flex:1 1 200px;min-height:52px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 button.big.primary{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+[data-theme="titan"] button.big.primary{color:#fff}   /* Titan: helle Schrift auf dem Orange, sonst nur 3,5 : 1 */
+button:focus-visible,.files a:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button.big.done{border-color:var(--good);color:var(--good)}
 button:disabled{opacity:.45;cursor:not-allowed}
 .quiet{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;padding:8px 0;min-height:44px}
@@ -57,7 +60,7 @@ input[type=text]{width:100%;margin-top:4px;padding:10px 12px;border-radius:8px;b
   <header><h1>Scan</h1><p class="muted">Scan pages on this PC's scanner and save them as one PDF.</p></header>
 
   <section class="card">
-    <div class="status"><span class="dot" id="dot"></span><b id="headline">…</b></div>
+    <div class="status"><span class="dot" id="dot"></span><b id="headline" aria-live="polite">…</b></div>
     <div class="muted" id="sub"></div>
     <div class="pages" id="pages"></div>
     <label class="l" for="name" id="name-label" hidden>File name (optional)</label>
@@ -90,7 +93,7 @@ input[type=text]{width:100%;margin-top:4px;padding:10px 12px;border-radius:8px;b
   });
 
   var $ = function (id) { return document.getElementById(id); };
-  var state = null, timer = 0, lastStamp = null, lastBusy = false;
+  var state = null, timer = 0, lastStamp = null, lastBusy = false, lastFiles = "";
   // Meldungen: die Antwort auf die letzte Aktion bleibt bis zur nächsten stehen, der Fehler des Scanners kommt aus dem
   // Zustand, "keine Antwort" nur, solange die Zentrale schweigt. Vorher blieb jede Meldung für immer stehen.
   var actionError = "", offline = false;
@@ -108,10 +111,12 @@ input[type=text]{width:100%;margin-top:4px;padding:10px 12px;border-radius:8px;b
     state = s;
     var n = s.pages.length;
     $("dot").className = "dot " + (s.busy ? "busy" : s.scanner ? "ok" : "bad");
-    $("headline").textContent = s.busy ? "Scanning page " + (n + 1) + " …"
+    // Gesprochen wird nur eine Änderung (aria-live): gleicher Text wird nicht neu gesetzt
+    var headline = s.busy ? "Scanning page " + (n + 1) + " …"
       : !s.scanner ? "No scanner found"
       : n === 0 ? "Ready to scan"
       : n + (n === 1 ? " page scanned" : " pages scanned");
+    if ($("headline").textContent !== headline) $("headline").textContent = headline;
     $("sub").textContent = s.busy ? "This takes about half a minute at " + s.dpi + " dpi."
       : !s.scanner ? "Connect the scanner to the PC and turn it on."
       : n === 0 ? (s.scanner + " · colour, " + s.dpi + " dpi")
@@ -148,16 +153,21 @@ input[type=text]{width:100%;margin-top:4px;padding:10px 12px;border-radius:8px;b
     offline = false;
     showError();
 
-    var files = $("files");
-    files.replaceChildren();
-    s.recent.forEach(function (f) {
-      var li = el("li"), a = el("a");
-      a.href = "api/files/" + encodeURIComponent(f.name);
-      a.download = f.name;
-      a.append(el("span", null, f.name), el("span", "muted mono", f.written + " · " + f.kb + " KB"));
-      li.append(a);
-      files.append(li);
-    });
+    // Die Liste nur bei Änderung neu bauen: sonst springt der Tastaturfokus alle 5 s zurück
+    var filesText = JSON.stringify(s.recent);
+    if (filesText !== lastFiles) {
+      lastFiles = filesText;
+      var files = $("files");
+      files.replaceChildren();
+      s.recent.forEach(function (f) {
+        var li = el("li"), a = el("a");
+        a.href = "api/files/" + encodeURIComponent(f.name);
+        a.download = f.name;
+        a.append(el("span", null, f.name), el("span", "muted mono", f.written + " · " + f.kb + " KB"));
+        li.append(a);
+        files.append(li);
+      });
+    }
     $("no-files").hidden = s.recent.length > 0;
 
     clearTimeout(timer);
