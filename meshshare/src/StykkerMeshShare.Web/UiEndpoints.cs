@@ -55,8 +55,11 @@ public static class UiEndpoints
             node.DeleteOn(body.Paths ?? [], body.On ?? []) is { } problem ? new Result(false, problem)
                 : new Result(true, Count(body.Paths, "file") + " deleted")));
         app.MapPost("/api/files/move", (HttpContext ctx, MoveRequest body) => LocalRequests.Guarded(ctx, () =>
-            node.Move((body.Moves ?? []).Where(m => m.From != null && m.To != null).Select(m => (m.From!, m.To!)).ToList()) is { } problem
-                ? new Result(false, problem) : new Result(true, Count(body.Moves, "file") + " moved")));
+        {
+            var moves = MoveList(body);
+            if (moves.Count == 0) return Result.Invalid(NoMove);
+            return node.Move(moves) is { } problem ? new Result(false, problem) : new Result(true, Count(moves, "file") + " moved");
+        }));
 
         // Herunterladen, oder mit inline=1 im Browser ansehen (nur sichere Arten, ohne Skripte).
         app.MapGet("/api/download", (HttpContext ctx, string path, int? inline) =>
@@ -151,7 +154,9 @@ public static class UiEndpoints
         // Reihenfolge der Warteschlange (Ziehen und Ablegen auf der Seite): die Pfade in der gewünschten Reihenfolge.
         app.MapPost("/api/queue/order", (HttpContext ctx, OrderRequest body) => LocalRequests.Guarded(ctx, () =>
         {
-            node.SetOrder(body.Paths ?? []);
+            // Fehlt die Liste ganz: 400. Eine leere Liste ist erlaubt (Reihenfolge zurücksetzen).
+            if (body.Paths == null) return Result.Invalid("No order given.");
+            node.SetOrder(body.Paths);
             return new Result(true, "Order saved.");
         }));
         // Sync-Pause: für diesen PC (address leer) oder einen anderen im Mesh. Von jeder Seite aus, auch vom Handy.
@@ -186,6 +191,12 @@ public static class UiEndpoints
     // Dieselben Texte wie MeshNode/FolderRules: leere Eingaben prüft schon die Schnittstelle (400 statt 409).
     private const string NoPc = "Choose at least one PC.";
     private const string NoFolder = "Enter a folder.";
+    private const string NoMove = "Choose at least one file to move.";
+
+    // Nur vollständige Paare (von, nach); der Rest fällt weg
+    internal static List<(string From, string To)> MoveList(MoveRequest body) =>
+        (body.Moves ?? []).Where(m => !string.IsNullOrWhiteSpace(m?.From) && !string.IsNullOrWhiteSpace(m?.To))
+            .Select(m => (m!.From!, m.To!)).ToList();
 
     private static string Gb(long bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " GB";
 

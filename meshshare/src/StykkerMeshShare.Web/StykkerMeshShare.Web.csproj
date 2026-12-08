@@ -31,4 +31,8 @@
     <EmbeddedResource Include="web\**\*" LogicalName="meshshare/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="StykkerMeshShare.Tests" />
+  </ItemGroup>
+
 </Project>
