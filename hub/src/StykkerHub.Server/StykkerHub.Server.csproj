@@ -45,4 +45,8 @@
     <Copy SourceFiles="@(DesignSystemFile)" DestinationFiles="@(DesignSystemFile->'$(PublishDir)design-system\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="StykkerHub.Tests" />
+  </ItemGroup>
+
 </Project>
