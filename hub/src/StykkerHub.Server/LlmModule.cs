@@ -122,9 +122,18 @@ public static class LlmTile
                 if (s.TryGetProperty("online", out var up) && up.ValueKind == JsonValueKind.True)
                     online.Add((Text(s, "name"), Text(s, "model"), Text(s, "backend")));
             }
-        string headline = online.Count > 0
-            ? (ModelName(online[0].Model) is { Length: > 0 } m ? m : online[0].Name) + (online[0].Backend.Length > 0 ? " · " + online[0].Backend : "")
-            : servers == 0 ? "No model server" : "No model server running";
+        // Ein laufender Server: sein Modell als Überschrift. Mehrere: die Anzahl oben, darunter je eine Zeile (höchstens drei).
+        string headline = online.Count switch
+        {
+            0 => servers == 0 ? "No model server" : "No model server running",
+            1 => Label(online[0]),
+            _ => $"{online.Count} models running",
+        };
+        if (online.Count > 1)
+        {
+            foreach (var s in online.Take(3)) lines.Add(Label(s));
+            if (online.Count > 3) lines.Add($"+{online.Count - 3} more");
+        }
         // Ohne Server kein "0 of 0", sondern wo man einen einträgt
         lines.Add(servers == 0 ? "Add one on the LLM page." : $"{online.Count} of {servers} model servers online");
         if (notice != null) lines.Add(notice);
@@ -156,6 +165,9 @@ public static class LlmTile
         string name = StykkerLlm.Core.ProcPath.FileName(model);
         return gguf && name.Length > ".gguf".Length ? name[..^".gguf".Length] : name;
     }
+
+    private static string Label((string Name, string Model, string Backend) s) =>
+        (ModelName(s.Model) is { Length: > 0 } m ? m : s.Name) + (s.Backend.Length > 0 ? " · " + s.Backend : "");
 
     private static string Text(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";

@@ -34,6 +34,28 @@ public class LlmTileTests
     }
 
     [Fact]
+    public void Several_running_servers_are_counted_and_each_gets_a_line()
+    {
+        var tile = Tile("""
+            {"servers":[
+              {"name":"a","online":true,"backend":"llama.cpp","model":"C:\\m\\Qwen3-4B.gguf"},
+              {"name":"b","online":false,"backend":"ollama","model":"x"},
+              {"name":"c","online":true,"backend":"ollama","model":"qwen3:8b"}]}
+            """);
+        Assert.Equal("2 models running", tile.Headline);
+        Assert.Equal(new[] { "Qwen3-4B · llama.cpp", "qwen3:8b · ollama", "2 of 3 model servers online" }, tile.Lines);
+    }
+
+    [Fact]
+    public void More_than_three_running_servers_end_in_a_count()
+    {
+        var servers = string.Join(",", Enumerable.Range(1, 5).Select(i => $$"""{"name":"s{{i}}","online":true,"backend":"","model":"m{{i}}"}"""));
+        var tile = Tile($$"""{"servers":[{{servers}}]}""");
+        Assert.Equal("5 models running", tile.Headline);
+        Assert.Equal(new[] { "m1", "m2", "m3", "+2 more", "5 of 5 model servers online" }, tile.Lines);
+    }
+
+    [Fact]
     public void Without_a_model_the_headline_takes_the_server_name()
     {
         var tile = Tile("""{"servers":[{"name":"local","online":true,"backend":"","model":"–"}]}""");
