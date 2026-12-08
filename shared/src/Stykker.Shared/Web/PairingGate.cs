@@ -292,6 +292,10 @@ public static class PairingGate
         return system.Length > 0 ? $"{browser} on {system}" : browser;
     }
 
+    // Das Rautenzeichen des Hubs als Daten-URI: die Anmeldeseite braucht so keine Datei, auch in eigenständigen Apps
+    // ohne /hub-icon.svg.
+    internal const string PairIcon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%230e1430'/%3E%3Cpath d='M256 124 388 256 256 388 124 256z' fill='%234fe3ff'/%3E%3C/svg%3E";
+
     // Die Anmeldeseite steht für sich: ohne Design-System und ohne Skript-Dateien, denn die liegen hinter der Prüfung.
     private static string PairPage(PairingGateOptions options, string error) => $$"""
         <!doctype html>
@@ -301,6 +305,7 @@ public static class PairingGate
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0e1430">
         <title>Sign in – {{WebUtility.HtmlEncode(options.Product)}}</title>
+        <link rel="icon" href="{{PairIcon}}" type="image/svg+xml">
         <style>
           body{margin:0;min-height:100vh;display:grid;place-items:center;background:#060916;color:#e8eeff;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
           main{box-sizing:border-box;width:min(380px,calc(100vw - 32px));padding:22px;background:#111a33;border:1px solid #4fe3ff40;border-radius:12px}
