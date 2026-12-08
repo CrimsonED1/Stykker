@@ -318,10 +318,21 @@
     drawWaiting(access.requests || []);
 
     // Die Geräteliste wird nur neu aufgebaut, wenn sich etwas geändert hat: der Abruf kommt alle paar Sekunden
+    // „Zuletzt gesehen“ ändert sich bei jedem Abruf eines Geräts: nur die Zellen auffrischen, nicht die Tabelle
     var devices = document.getElementById("devices");
-    var key = JSON.stringify([access.devices, access.modules]);
-    if (key === devicesKey) return;
+    var key = JSON.stringify([access.devices.map(function (d) { return [d.id, d.name, d.address, d.roles]; }), access.modules]);
+    if (key === devicesKey) {
+      access.devices.forEach(function (d) {
+        var cell = devices.querySelector('tr[data-id="' + CSS.escape(d.id) + '"] td.when');
+        if (cell) cell.textContent = when(d.lastSeen);
+      });
+      return;
+    }
     devicesKey = key;
+    // Nach dem Umschalten einer Rolle bleibt der Fokus auf derselben Stelle der Zeile
+    var active = document.activeElement, place = null;
+    var activeRow = active && devices.contains(active) ? active.closest("tr[data-id]") : null;
+    if (activeRow) place = { id: activeRow.dataset.id, item: Array.prototype.indexOf.call(activeRow.querySelectorAll(focusable), active) };
     devices.replaceChildren(el("span", { class: "label" }, "Paired devices"));
     if (!access.devices.length) {
       devices.append(el("span", { class: "muted" }, "No device is paired yet. Turn on network access, open an address on the phone and type the code."));
@@ -337,7 +348,7 @@
     table.append(thead);
     var body = el("tbody");
     access.devices.forEach(function (device) {
-      var row = el("tr");
+      var row = el("tr", { "data-id": device.id });
       var name = el("td");
       name.append(el("b", null, device.name), el("small", { class: "mono" }, device.address || ""));
       row.append(name);
@@ -354,6 +365,11 @@
     });
     table.append(body);
     devices.append(table);
+    if (place) {
+      var row = devices.querySelector('tr[data-id="' + CSS.escape(place.id) + '"]');
+      var item = row && row.querySelectorAll(focusable)[place.item];
+      if (item && !item.disabled) item.focus({ preventScroll: true });
+    }
   }
   // ── QR-Code: die Adresse wählt man aus der Liste (Vorgabe: die erste); neu geholt, wenn der Code wechselt ──
   function drawQr(access) {
