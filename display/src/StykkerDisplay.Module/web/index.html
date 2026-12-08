@@ -25,12 +25,13 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
 .row{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:8px}
 .row .grow{flex:1;min-width:0}
 .row b{display:block}
-.toggle{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;background:var(--card-2);border:1px solid var(--line);border-radius:999px;cursor:pointer;color:inherit;font:inherit}
+.toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;background:var(--card-2);border:1px solid var(--line);border-radius:999px;cursor:pointer;color:inherit;font:inherit}
 .toggle .sw{width:28px;height:16px;border-radius:999px;background:var(--track);position:relative}
 .toggle .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--muted);transition:left .15s}
 .toggle[aria-pressed="true"] .sw{background:color-mix(in srgb,var(--good) 40%,transparent)}
 .toggle[aria-pressed="true"] .sw::after{left:14px;background:var(--good)}
 .toggle:disabled{opacity:.5;cursor:not-allowed}
+.toggle:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .note{margin-top:14px;font-size:12px;color:var(--muted)}
 .error{color:var(--bad);min-height:1.4em;margin-top:10px}
 .notice{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:10px}
@@ -60,19 +61,21 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
   });
 
   var list = document.getElementById("list"), map = document.getElementById("map"), error = document.getElementById("error");
+  var last = null, lastText = "";
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
   function drawMap(displays) {
     map.replaceChildren();
     var placed = displays.filter(function (d) { return d.width && d.height && d.x != null; });
-    if (!placed.length) return;
+    if (!placed.length) { map.style.height = ""; return; }
     var minX = Math.min.apply(null, placed.map(function (d) { return d.x; }));
     var minY = Math.min.apply(null, placed.map(function (d) { return d.y; }));
     var maxX = Math.max.apply(null, placed.map(function (d) { return d.x + d.width; }));
     var maxY = Math.max.apply(null, placed.map(function (d) { return d.y + d.height; }));
     var scale = Math.min(map.clientWidth / (maxX - minX), 150 / (maxY - minY));
     var offset = (map.clientWidth - (maxX - minX) * scale) / 2;
+    map.style.height = Math.ceil((maxY - minY) * scale) + "px";   // schmal: keine Lücke unter der Karte
     placed.forEach(function (d) {
       var s = el("div", "screen" + (d.on ? " on" : ""), d.name + (d.on ? "" : " · off"));
       s.style.left = (offset + (d.x - minX) * scale) + "px";
@@ -84,6 +87,11 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
   }
 
   function draw(data) {
+    // Unverändert: nichts neu bauen, sonst verliert ein Schalter alle 5 s den Tastaturfokus
+    var text = JSON.stringify(data);
+    if (text === lastText) return;
+    lastText = text; last = data;
+    var focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id : null;
     var notice = document.getElementById("notice");
     notice.hidden = !data.notice;
     notice.textContent = data.notice || "";
@@ -91,7 +99,9 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
     data.displays.forEach(function (d) {
       var row = el("div", "row");
       var text = el("div", "grow");
-      text.append(el("b", null, d.name));
+      var name = el("b", null, d.name);
+      name.id = "name-" + d.id;
+      text.append(name);
       var detail = d.width ? d.width + " × " + d.height : "";
       if (d.remembered) detail += (detail ? " · " : "") + "remembered";
       text.append(el("span", "muted mono", detail));
@@ -99,12 +109,18 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
       button.type = "button";
       button.setAttribute("aria-pressed", d.on ? "true" : "false");
       button.disabled = !d.canSwitch;
-      button.append(el("span", "sw"), el("span", null, d.on ? "On" : "Off"));
+      var state = el("span", null, d.on ? "On" : "Off");
+      state.id = "state-" + d.id;
+      button.append(el("span", "sw"), state);
+      // Vorgelesen: Name des Monitors und Zustand, nicht nur "On"
+      button.setAttribute("aria-labelledby", name.id + " " + state.id);
+      button.dataset.id = d.id;
       button.addEventListener("click", function () { set(d.id, !d.on, button); });
       row.append(text, button);
       list.append(row);
     });
     drawMap(data.displays);
+    if (focused) { var again = list.querySelector('[data-id="' + focused + '"]'); if (again && !again.disabled) again.focus(); }
   }
 
   function load() {
@@ -125,7 +141,8 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
 
   load();
   setInterval(load, 5000);
-  addEventListener("resize", load);
+  // Größe geändert: nur die Karte neu, ohne neue Abfrage
+  addEventListener("resize", function () { if (last) drawMap(last.displays); });
 })();
 </script>
 </body>
