@@ -110,7 +110,7 @@ public sealed class ScanModule : IStykkerModule
 
         routes.MapPost("/api/pages/{number:int}/remove", (HttpContext context, int number) => Admin(context, () =>
             _session.Remove(number) ? Results.Json(new { ok = true })
-                : Results.Json(new { ok = false, message = "That page is not there." }, statusCode: StatusCodes.Status409Conflict)));
+                : Results.Json(new { ok = false, message = "That page is not there." }, statusCode: StatusCodes.Status404NotFound)));
 
         routes.MapPost("/api/discard", (HttpContext context) => Admin(context, () =>
         {
