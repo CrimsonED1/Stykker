@@ -35,9 +35,8 @@ public sealed class StarterService : IStykkerModule
     {
         bool running = Running();
         var programs = StarterList.Read(Path.Combine(Root, "starter.json"));
-        // Ein Programm läuft, wenn ein Prozess aus seinem Kopienordner kommt (so zählt der Starter selbst, nach Ordner)
-        List<string> folders = programs.Count == 0 ? [] : RunningFolders();
-        int up = programs.Count(p => folders.Any(f => f.StartsWith(Path.Combine(Root, p.Id) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)));
+        // Ein Programm läuft, wenn ein Prozess aus seinem Ordner kommt (so zählt der Starter selbst, nach Ordner)
+        int up = programs.Count == 0 ? 0 : StarterList.CountRunning(programs, Root, RunningFolders());
         var lines = new List<string> { programs.Count == 0 ? "No programs" : string.Join(", ", programs.Select(p => p.Name)) };
         if (!running) lines.Add("The Starter is not running.");
         var actions = new List<ModuleAction> { new("open", "Open Starter", "button", Enabled: running) };
@@ -72,7 +71,17 @@ public sealed class StarterService : IStykkerModule
 // Die Programme aus starter.json: nur Id und Name; der Rest der Datei gehört dem Starter.
 public static class StarterList
 {
-    public sealed record Entry(string Id, string Name);
+    // Folder: läuft das Programm ohne lokale Kopie direkt aus dem Ordner seiner Quelle (copyToLocal: false), ist es
+    // dieser Ordner, sonst null (die Kopien liegen unter dem Ordner des Starters, je Programm einer).
+    public sealed record Entry(string Id, string Name, string? Folder = null);
+
+    // Wie der Starter (ProgramService.CurrentDir): Kopien unter <Starter>\<id>\, ohne Kopie der Ordner der Quelle.
+    public static int CountRunning(IReadOnlyList<Entry> programs, string root, IReadOnlyList<string> files) =>
+        programs.Count(p =>
+        {
+            string folder = (p.Folder ?? Path.Combine(root, p.Id)).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+            return files.Any(f => f.StartsWith(folder, StringComparison.OrdinalIgnoreCase));
+        });
 
     public static List<Entry> Read(string file)
     {
@@ -84,9 +93,19 @@ public static class StarterList
             return list.EnumerateArray()
                 .Where(p => p.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
                 .Select(p => new Entry(p.GetProperty("id").GetString()!,
-                    p.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()! : p.GetProperty("id").GetString()!))
+                    p.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()! : p.GetProperty("id").GetString()!,
+                    InPlaceFolder(p)))
                 .ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
+    }
+
+    private static string? InPlaceFolder(JsonElement p)
+    {
+        if (!p.TryGetProperty("copyToLocal", out var copy) || copy.ValueKind != JsonValueKind.False) return null;
+        if (!p.TryGetProperty("sourceExe", out var exe) || exe.ValueKind != JsonValueKind.String || exe.GetString() is not { Length: > 0 } path)
+            return null;
+        try { return Path.GetDirectoryName(Path.GetFullPath(path)); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
     }
 }
