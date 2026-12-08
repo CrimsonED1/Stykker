@@ -74,11 +74,16 @@
 .hw-spark .line.second{stroke:var(--second,#a77bff)}
 .hw-spark .line.warn{stroke:var(--warn,#ffc857)}
 
-/* Telefon: die Kennzahlen zweispaltig, Tabellen rollen in ihrer eigenen Fläche, die Seite bleibt schmal */
+/* Telefon: die Kennzahlen zweispaltig, Tabellen rollen in ihrer eigenen Fläche, die Seite bleibt schmal. Spalten mit
+   hw-opt (Kennung, Auslastung, Warteschlange, Anzahl) fallen weg, damit Name und die wichtigsten Werte ohne Rollen
+   passen; der Rest bleibt rollbar. */
 @media (max-width:480px){
+  .hw-table .hw-opt{display:none}
+  .hw-table th,.hw-table td{padding:5px 6px}
   .hw-meters{grid-template-columns:repeat(2,minmax(0,1fr))}
   .hw-free{margin-left:0;width:100%}
   .hw-table .hw-name{max-width:150px}
+  .hw-table .hw-name.hw-model{max-width:96px}   /* Laufwerksmodell: der Titel zeigt den ganzen Namen */
   .hw-sparks{grid-template-columns:minmax(0,1fr)}
   .hw-spark{height:56px}
   .hw-note{white-space:normal}

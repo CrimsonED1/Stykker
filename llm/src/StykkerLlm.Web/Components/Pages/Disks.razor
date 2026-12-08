@@ -86,17 +86,17 @@ else
         {
             <div class="hw-scroll">
                 <table class="hw-table">
-                    <tr><th>#</th><th>@Strings.DisksType</th><th>@Strings.DisksModel</th><th class="num">@Strings.DisksRead</th><th class="num">@Strings.DisksWrite</th><th class="num">@Strings.DisksBusy</th><th class="num">@Strings.DisksQueue</th></tr>
+                    <tr><th class="hw-opt">#</th><th>@Strings.DisksType</th><th>@Strings.DisksModel</th><th class="num">@Strings.DisksRead</th><th class="num">@Strings.DisksWrite</th><th class="num hw-opt">@Strings.DisksBusy</th><th class="num hw-opt">@Strings.DisksQueue</th></tr>
                     @foreach (var p in dk.Disks)
                     {
                         <tr>
-                            <td>@p.Number</td>
+                            <td class="hw-opt">@p.Number</td>
                             <td>@DiskKinds.Label(p.Kind)</td>
-                            <td class="hw-name" title="@p.Model">@p.Model</td>
+                            <td class="hw-name hw-model" title="@p.Model">@p.Model</td>
                             <td class="num">@Rate(p.ReadBytesPerSec)</td>
                             <td class="num">@Rate(p.WriteBytesPerSec)</td>
-                            <td class="num">@Pct(p.BusyPercent)</td>
-                            <td class="num">@(p.QueueLength is double q ? q.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "–")</td>
+                            <td class="num hw-opt">@Pct(p.BusyPercent)</td>
+                            <td class="num hw-opt">@(p.QueueLength is double q ? q.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "–")</td>
                         </tr>
                     }
                 </table>
@@ -115,12 +115,12 @@ else
         {
             <div class="hw-scroll">
                 <table class="hw-table">
-                    <tr><th>@Strings.ColProcess</th><th class="num">PID</th><th class="num">@Strings.DisksRead</th><th class="num">@Strings.DisksWrite</th></tr>
+                    <tr><th>@Strings.ColProcess</th><th class="num hw-opt">PID</th><th class="num">@Strings.DisksRead</th><th class="num">@Strings.DisksWrite</th></tr>
                     @foreach (var p in e.DiskProcesses)
                     {
                         <tr>
                             <td class="hw-name" title="@p.Name">@p.Name</td>
-                            <td class="num">@p.Pid</td>
+                            <td class="num hw-opt">@p.Pid</td>
                             <td class="num">@DiskFormat.Rate(p.ReadBytesPerSec)</td>
                             <td class="num">@DiskFormat.Rate(p.WriteBytesPerSec)</td>
                         </tr>

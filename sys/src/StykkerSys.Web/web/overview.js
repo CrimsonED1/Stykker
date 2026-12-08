@@ -128,13 +128,13 @@
 
     // Die größten Programme nach Prozessorzeit
     function renderCpuPrograms(programs) {
-        $("ov-cpu-procs").innerHTML = `<table class="hw-table"><tr><th>Name</th><th class="num">CPU</th><th class="num">Memory</th><th class="num">Processes</th></tr>`
+        $("ov-cpu-procs").innerHTML = `<table class="hw-table"><tr><th>Name</th><th class="num">CPU</th><th class="num">Memory</th><th class="num hw-opt">Processes</th></tr>`
             + (programs.length === 0 ? `<tr><td colspan="4" class="hw-sub">${DASH}</td></tr>` : "")
             + programs.map((p) => `<tr>
                     <td class="hw-name" title="${esc(p.name)}">${esc(p.name)}</td>
                     <td class="num${p.cpuPercent >= 50 ? " good-text" : ""}">${isNum(p.cpuPercent) ? p.cpuPercent.toFixed(1) + " %" : DASH}</td>
                     <td class="num">${esc(memText(p.ramMb))}</td>
-                    <td class="num">${esc(p.count)}</td>
+                    <td class="num hw-opt">${esc(p.count)}</td>
                 </tr>`).join("")
             + `</table>`;
     }

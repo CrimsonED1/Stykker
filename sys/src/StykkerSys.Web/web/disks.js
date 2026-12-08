@@ -103,23 +103,23 @@
                 </div>`;
             }).join("");
 
-        $("disk-physical").innerHTML = `<table class="hw-table"><tr><th>Type</th><th class="num">#</th><th>Model</th><th class="num">Read</th><th class="num">Write</th><th class="num">Busy</th><th class="num">Queue</th></tr>`
+        $("disk-physical").innerHTML = `<table class="hw-table"><tr><th>Type</th><th class="num hw-opt">#</th><th>Model</th><th class="num">Read</th><th class="num">Write</th><th class="num hw-opt">Busy</th><th class="num hw-opt">Queue</th></tr>`
             + (physical.length === 0 ? `<tr><td colspan="7" class="hw-sub">–</td></tr>` : "")
             + physical.map((p) => `<tr>
                     <td>${kindChip(p.kind)}</td>
-                    <td class="num">${esc(p.number)}</td>
-                    <td class="hw-name" title="${esc(p.model)}">${esc(p.model) || "–"}</td>
+                    <td class="num hw-opt">${esc(p.number)}</td>
+                    <td class="hw-name hw-model" title="${esc(p.model)}">${esc(p.model) || "–"}</td>
                     <td class="num">${rate(p.readBytesPerSec)}</td>
                     <td class="num">${rate(p.writeBytesPerSec)}</td>
-                    <td class="num">${pct(p.busyPercent)}</td>
-                    <td class="num">${queue(p.queueLength)}</td>
+                    <td class="num hw-opt">${pct(p.busyPercent)}</td>
+                    <td class="num hw-opt">${queue(p.queueLength)}</td>
                 </tr>`).join("") + `</table>`;
 
-        $("disk-procs").innerHTML = `<table class="hw-table"><tr><th>Name</th><th class="num">PID</th><th class="num">Read</th><th class="num">Write</th></tr>`
+        $("disk-procs").innerHTML = `<table class="hw-table"><tr><th>Name</th><th class="num hw-opt">PID</th><th class="num">Read</th><th class="num">Write</th></tr>`
             + (procs.length === 0 ? `<tr><td colspan="4" class="hw-sub">No program reads or writes the disks right now.</td></tr>` : "")
             + procs.map((p) => `<tr>
                     <td class="hw-name" title="${esc(p.name)}">${esc(p.name)}</td>
-                    <td class="num">${esc(p.pid)}</td>
+                    <td class="num hw-opt">${esc(p.pid)}</td>
                     <td class="num">${rate(p.readBytesPerSec)}</td>
                     <td class="num">${rate(p.writeBytesPerSec)}</td>
                 </tr>`).join("") + `</table>`;
