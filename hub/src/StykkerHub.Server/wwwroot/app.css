@@ -23,3 +23,6 @@
 
 /* In der Zentrale (Frame, ?embed=1): die Marke und die Themenwahl stehen schon in deren Leiste. */
 .embed .top .brand,.embed .top .seg[aria-label="Theme"]{display:none}
+/* Die Beschriftungen der Kurven (Spitze, −5 min, jetzt) liegen auf einem Schild über der Kurve: sonst läuft die Linie
+   mitten durch den Text, sobald die Last unten links oder rechts liegt. */
+.spark .lbl{z-index:1;background:color-mix(in srgb,var(--disp) 80%,transparent);border-radius:3px}
