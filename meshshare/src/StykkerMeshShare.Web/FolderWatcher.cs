@@ -33,7 +33,7 @@ public sealed class FolderWatcher(MeshNode node) : IHostedService, IDisposable
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
                 InternalBufferSize = 64 * 1024,
             };
-            // Eigene Hilfsdateien (.stykker\partial, .stykker	mp) lösen keinen Scan aus: sie ändern sich bei jedem Download.
+            // Eigene Hilfsdateien (.stykker\partial, .stykker\tmp) lösen keinen Scan aus: sie ändern sich bei jedem Download.
             _watcher.Changed += (_, e) => SoonUnlessOwn(e.Name);
             _watcher.Created += (_, e) => SoonUnlessOwn(e.Name);
             _watcher.Deleted += (_, e) => SoonUnlessOwn(e.Name);
@@ -41,7 +41,7 @@ public sealed class FolderWatcher(MeshNode node) : IHostedService, IDisposable
             _watcher.Error += (_, _) => Soon();
             _watcher.EnableRaisingEvents = true;
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or PlatformNotSupportedException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or PlatformNotSupportedException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"[watch] {ex.Message} – changes are picked up once a minute.");
         }
@@ -61,14 +61,19 @@ public sealed class FolderWatcher(MeshNode node) : IHostedService, IDisposable
         if (Interlocked.Exchange(ref _running, 1) == 1) { Soon(); return; }
         try
         {
-            node.Scan();
-            if (node.PendingRescan) Soon(3000);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Console.Error.WriteLine($"[scan] {ex.Message}");
+            if (Guarded(node.Scan, message => Console.Error.WriteLine($"[scan] {message}")) && node.PendingRescan) Soon(3000);
         }
         finally { Interlocked.Exchange(ref _running, 0); }
+    }
+
+    // Der Scan läuft in einem Timer: eine Ausnahme dort beendet den ganzen Prozess (in der Zentrale alle Module).
+    // Darum wird jede gemeldet und geschluckt; der nächste Scan kommt spätestens nach einer Minute.
+    internal static bool Guarded(Action scan, Action<string> report)
+    {
+        try { scan(); return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { report(ex.Message); }
+        catch (Exception ex) { report($"{ex.GetType().Name}: {ex.Message}"); }
+        return false;
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
