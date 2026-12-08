@@ -118,15 +118,21 @@
       foot.append(el("button", { type: "button", class: "btn", "data-id": "monitor" }, "Monitor"));
     if (hasPage) foot.append(el("a", { class: "btn", href: m.url, target: "_blank", rel: "noopener" }, "New tab"));
     tile.append(foot);
-    var note = el("div", { class: "muted action-note", "aria-live": "polite" });
+    var note = el("div", { class: "muted action-note", "aria-live": "polite" }, actionNotes[m.id] || "");
     note.id = "note-" + m.id;
     tile.append(note);
     return tile;
   }
 
+  // Die Antwort auf eine fehlgeschlagene Aktion je Kachel: bleibt bis zur nächsten Aktion stehen (vorher nahm das
+  // Neuzeichnen alle 5 s sie wieder weg)
+  var actionNotes = {};
+
   function runAction(id, action, button) {
     button.disabled = true;
+    delete actionNotes[id];
     function fail(message) {
+      actionNotes[id] = message;
       var note = document.getElementById("note-" + id);
       if (note) note.textContent = message;
       button.disabled = false;
@@ -156,6 +162,8 @@
 
   function drawTiles() {
     var tiles = document.getElementById("tiles");
+    // Der Tastaturfokus bleibt beim Neuzeichnen auf derselben Kachel und demselben Knopf (vorher fiel er alle 5 s weg)
+    var focus = focusPlace(tiles);
     tiles.replaceChildren();
     // Zwei Gruppen: die Stykker-Werkzeuge (Module im Prozess und eigene auf ihrem Port), dann die Dienste. Der Monitor
     // ist die Zentrale selbst und hat keine Kachel; SYS zeigt die Gesamtwerte (docs/plan-hub-module.md).
@@ -195,6 +203,22 @@
     if (others.length) parts.push(up + " of " + others.length + " others running");
     document.getElementById("summary").textContent = parts.join(" · ");
     if (!ordered.length) tiles.append(el("p", { class: "muted empty" }, "No module is loaded in this hub."));
+    restoreFocus(tiles, focus);
+  }
+
+  var focusable = "button, a[href], input, select";
+  function focusPlace(host) {
+    var active = document.activeElement;
+    if (!active || !host.contains(active)) return null;
+    var tile = active.closest("article");
+    if (!tile) return null;
+    return { tile: Array.prototype.indexOf.call(host.children, tile), item: Array.prototype.indexOf.call(tile.querySelectorAll(focusable), active) };
+  }
+  function restoreFocus(host, place) {
+    if (!place) return;
+    var tile = host.children[place.tile];
+    var item = tile && tile.querySelectorAll(focusable)[place.item];
+    if (item && !item.disabled) item.focus({ preventScroll: true });
   }
 
   function show() {
