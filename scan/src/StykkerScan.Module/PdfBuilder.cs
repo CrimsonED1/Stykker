@@ -64,6 +64,7 @@ public static class PdfBuilder
         {
             if (jpeg[i] != 0xFF) { i++; continue; }
             byte marker = jpeg[i + 1];
+            if (marker == 0xFF) { i++; continue; }   // Füllbyte vor dem eigentlichen Marker
             if (marker is >= 0xC0 and <= 0xC3) return jpeg[i + 9] == 1 ? "DeviceGray" : "DeviceRGB";
             if (marker is 0xD8 or 0x01 or (>= 0xD0 and <= 0xD7)) { i += 2; continue; }
             i += 2 + (jpeg[i + 2] << 8 | jpeg[i + 3]);
