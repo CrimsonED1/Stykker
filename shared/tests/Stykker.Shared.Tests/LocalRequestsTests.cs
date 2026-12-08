@@ -37,5 +37,16 @@ public class LocalRequestsTests
         Assert.Equal(200, Status(LocalRequests.Guarded(Request(), () => new ActionResult(true, "yes"))));
     }
 
+    [Fact]
+    public void AnInvalidInputGetsA400AndKeepsItsMessage()
+    {
+        var invalid = ActionResult.Invalid("Enter a folder.");
+        Assert.Equal(400, Status(LocalRequests.Guarded(Request(), () => invalid)));
+        Assert.False(invalid.Ok);
+        // Die Seite sieht nur ok und message: das Kennzeichen geht nicht ins JSON
+        Assert.Equal("{\"ok\":false,\"message\":\"Enter a folder.\"}",
+            System.Text.Json.JsonSerializer.Serialize(invalid, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+    }
+
     private static int? Status(IResult result) => ((IStatusCodeHttpResult)result).StatusCode;
 }

@@ -47,9 +47,11 @@ public static class UiEndpoints
         // An bestimmte PCs senden (zusätzlich), löschen auf bestimmten PCs, verschieben/umbenennen. Von jedem PC und vom
         // Handy; die anderen PCs übernehmen es beim nächsten Abgleich. Gelöscht wird endgültig.
         app.MapPost("/api/files/send", (HttpContext ctx, SendRequest body) => LocalRequests.Guarded(ctx, () =>
+            (body.To ?? []).Length == 0 && !body.RemoveHere ? Result.Invalid(NoPc) :
             node.Send(body.Paths ?? [], body.To ?? [], body.RemoveHere) is { } problem ? new Result(false, problem)
                 : new Result(true, Count(body.Paths, "file") + " on the way")));
         app.MapPost("/api/files/delete", (HttpContext ctx, DeleteRequest body) => LocalRequests.Guarded(ctx, () =>
+            (body.On ?? []).Length == 0 ? Result.Invalid(NoPc) :
             node.DeleteOn(body.Paths ?? [], body.On ?? []) is { } problem ? new Result(false, problem)
                 : new Result(true, Count(body.Paths, "file") + " deleted")));
         app.MapPost("/api/files/move", (HttpContext ctx, MoveRequest body) => LocalRequests.Guarded(ctx, () =>
@@ -99,18 +101,20 @@ public static class UiEndpoints
         // den anderen PCs. Der neue Ordner wird in settings.json gemerkt.
         app.MapPost("/api/folder", (HttpContext ctx, FolderRequest body) => LocalOnly(ctx, "The folder can only be changed on the PC itself.", () =>
         {
-            var problem = node.ChangeFolder(body.Path?.Trim() ?? "", body.Move);
+            if (string.IsNullOrWhiteSpace(body.Path)) return Result.Invalid(NoFolder);
+            var problem = node.ChangeFolder(body.Path.Trim(), body.Move);
             if (problem != null) return new Result(false, problem);
             settings.SetFolder(node.Folder);
             return new Result(true, body.Move ? $"Moved to {node.Folder}." : $"Now using {node.Folder}. The files come from the other PCs.");
         }));
         // Beim Tippen: taugt der Ordner?
         app.MapPost("/api/folder/check", (HttpContext ctx, FolderRequest body) => LocalOnly(ctx, "Only on the PC itself.", () =>
+            string.IsNullOrWhiteSpace(body.Path) ? Result.Invalid(NoFolder) :
             node.CheckFolder(body.Path?.Trim() ?? "") is { } problem ? new Result(false, problem) : new Result(true, "This folder works.")));
         // Grenze für den freien Platz (in GB, 0 = aus). Wird in settings.json gemerkt.
         app.MapPost("/api/settings/min-free", (HttpContext ctx, MinFreeRequest body) => LocalOnly(ctx, "Change this on the PC itself.", () =>
         {
-            if (body.Gb is not (>= 0 and <= 10_000)) return new Result(false, "Enter a number of GB between 0 and 10000.");
+            if (body.Gb is not (>= 0 and <= 10_000)) return Result.Invalid("Enter a number of GB between 0 and 10000.");
             node.MinFreeBytes = (long)(body.Gb.Value * 1024 * 1024 * 1024);
             settings.SetMinFreeGb(body.Gb.Value);
             return new Result(true, body.Gb.Value == 0 ? "No limit: receives until the disk is full." : $"Receives only while at least {body.Gb.Value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} GB stay free.");
@@ -123,7 +127,7 @@ public static class UiEndpoints
         app.MapPost("/api/peers", (HttpContext ctx, PeerRequest body, PeerManager peers) => LocalOnly(ctx, "PCs are added on the PC itself.", () =>
         {
             var address = ServerSettings.NormalizeAddress(body.Address, port);
-            if (address == null) return new Result(false, "Enter a name or an address, for example pc.example.ts.net or 192.0.2.10.");
+            if (address == null) return Result.Invalid("Enter a name or an address, for example pc.example.ts.net or 192.0.2.10.");
             peers.AddManual(address);
             return new Result(true, $"Added {address}.");
         }));
@@ -167,7 +171,7 @@ public static class UiEndpoints
         });
         app.MapPost("/api/queue/skip", (HttpContext ctx, SkipRequest body) => LocalRequests.Guarded(ctx, () =>
         {
-            if (string.IsNullOrEmpty(body.Path)) return new Result(false, "No file given.");
+            if (string.IsNullOrEmpty(body.Path)) return Result.Invalid("No file given.");
             node.Skip(body.Path, body.Skip);
             return new Result(true, body.Skip ? "This file will not be loaded." : "This file will be loaded.");
         }));
@@ -178,6 +182,10 @@ public static class UiEndpoints
         int n = items?.Count ?? 0;
         return n == 1 ? $"1 {what}" : $"{n} {what}s";
     }
+
+    // Dieselben Texte wie MeshNode/FolderRules: leere Eingaben prüft schon die Schnittstelle (400 statt 409).
+    private const string NoPc = "Choose at least one PC.";
+    private const string NoFolder = "Enter a folder.";
 
     private static string Gb(long bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " GB";
 
