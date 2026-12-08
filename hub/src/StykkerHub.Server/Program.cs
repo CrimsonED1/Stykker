@@ -276,8 +276,8 @@ app.MapGet("/api/hub/access", (HttpContext context) =>
 app.MapGet("/api/hub/qr", (HttpContext context, string? address) =>
 {
     if (!PairingGate.IsLocal(context)) return Results.StatusCode(StatusCodes.Status403Forbidden);
-    if (string.IsNullOrEmpty(address) || !ReachableNames(extraHostNames).Contains(address, StringComparer.OrdinalIgnoreCase))
-        return Results.Json(new { ok = false, message = "That address is not one of this PC's addresses." }, statusCode: StatusCodes.Status400BadRequest);
+    if (HubQr.AddressProblem(address, ReachableNames(extraHostNames)) is { } problem)
+        return Results.Json(new { ok = false, message = problem }, statusCode: StatusCodes.Status400BadRequest);
     if (!network || !pairing.RemoteEnabled)
         return Results.Json(new { ok = false, message = "Network access is off." }, statusCode: StatusCodes.Status409Conflict);
     context.Response.Headers.CacheControl = "no-store";
