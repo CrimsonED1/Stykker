@@ -28,6 +28,9 @@
   .ms-drop{min-height:0}.ms-drop-inner{padding:16px 12px}
   .ms-drop-pc,.ms-pc-only{display:none}.ms-drop-phone{display:inline}
   .ms-target select,.ms-minfree input{font-size:16px}
+  /* Finger: Knöpfe, Auswahl und Felder mindestens 44 px hoch, die Häkchen größer */
+  .seg button{height:44px}
+  button,select,input:not([type=checkbox]):not([type=radio]){min-height:44px}
 }
 /* Quer gehaltenes Handy (viewport-fit=cover): seitlich der Notch ausweichen */
 @media (pointer:coarse) and (orientation:landscape){
@@ -141,6 +144,7 @@
 .ms-disk.low .bar i{background:var(--warn)}
 .ms-disk-hint{font-size:var(--t-xs);margin:0 0 12px;display:flex;gap:8px;align-items:center}
 .ms-disk-hint .quiet{padding:0 6px;min-height:0;font-size:var(--t-xs)}
+@media(pointer:coarse){.ms-disk-hint .quiet{min-height:44px;padding:0 10px}}
 .ms-minfree{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:var(--t-sm);margin:0 0 12px}
 .ms-minfree input{width:90px;font:inherit;background:var(--panel,transparent);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
 .ms-peer{grid-template-columns:10px minmax(0,1fr) auto auto}
@@ -200,12 +204,13 @@ html.window .tchip:hover{color:var(--ink)}
 .ms-chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:transparent;color:var(--ink);font:inherit;font-size:var(--t-sm);cursor:pointer}
 .ms-chip:hover{border-color:var(--acc)}
 .ms-chip.away{border-style:dashed;color:var(--muted)}
-.ms-chip.on{background:color-mix(in srgb,var(--acc) 18%,transparent);border-color:var(--acc);color:var(--acc)}
+.ms-chip.on{background:color-mix(in srgb,var(--acc) 18%,transparent);border-color:var(--acc);color:var(--acc-t)}
 .ms-keep{display:flex;gap:8px;align-items:center;font-size:var(--t-sm);margin-top:8px;cursor:pointer}
 
 /* Dateiliste mit Auswahl und „wo liegt sie“ je PC */
 .ms-selbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:36px;padding:2px 2px 6px;border-bottom:1px solid var(--line)}
 .ms-all{display:flex;gap:8px;align-items:center;font-size:var(--t-sm);cursor:pointer}
+@media(pointer:coarse){.ms-all{min-height:44px}.ms-all input{width:22px;height:22px}}   /* die ganze Zeile ist die Tippfläche */
 .ms-sel-acts{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
 .ms-sel-acts button{display:inline-flex;gap:5px;align-items:center}
 .ms-frow{grid-template-columns:20px minmax(0,1fr) 70px auto 28px;padding:6px 2px}
