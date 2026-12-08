@@ -69,6 +69,34 @@ public class DiscoveryTests
         Assert.AreEqual(1, d.ProbesSent);
     }
 
+    // Ein fremder Port, der erst nach dem Start auftaucht, wird erst nach SettleTime geprüft: kurzlebige Ports anderer
+    // Programme bleiben unberührt. Was schon beim ersten Durchlauf lauscht, gilt als stabil; llama-server zählt der Name.
+    [TestMethod]
+    public async Task NewForeignPortsAreProbedOnlyAfterTheySettled()
+    {
+        var now = new DateTime(2026, 12, 8, 5, 0, 0, DateTimeKind.Utc);
+        var p = new FakePlatform();
+        var h = new FakeHandler();
+        var d = new ServerDiscovery(p, null, new HttpClient(h), selfPid: 1, now: () => now);
+        p.AddServer(40, "C:\\tools\\early.exe", "early.exe", 7000);
+        h.Routes["127.0.0.1:7000/props"] = (HttpStatusCode.OK, Samples.PropsJson);
+        Assert.AreEqual(1, (await d.RunAsync()).Servers.Count, "lauscht schon beim ersten Durchlauf: sofort geprüft");
+
+        p.AddServer(41, "C:\\tools\\late.exe", "late.exe", 7001);
+        h.Routes["127.0.0.1:7001/props"] = (HttpStatusCode.OK, Samples.PropsJson);
+        p.AddServer(42, Llama, "llama-server -m m.gguf --port 8081", 8081);
+        int before = h.Requests.Count;
+        var r = await d.RunAsync();
+        Assert.IsFalse(r.Servers.Any(s => s.Port == 7001), "neu: noch nicht geprüft");
+        Assert.IsTrue(r.Servers.Any(s => s.Port == 8081), "llama-server: am Namen sofort");
+        Assert.AreEqual(before, h.Requests.Count, "keine Verbindung zum neuen Port");
+
+        now += TimeSpan.FromSeconds(3);
+        Assert.IsFalse((await d.RunAsync()).Servers.Any(s => s.Port == 7001), "nach 3 s noch nicht");
+        now += TimeSpan.FromSeconds(3);
+        Assert.IsTrue((await d.RunAsync()).Servers.Any(s => s.Port == 7001), "nach 6 s geprüft und erkannt");
+    }
+
     [TestMethod]
     public async Task NonLlamaListenerIsProbedOnceAndRemembered()
     {

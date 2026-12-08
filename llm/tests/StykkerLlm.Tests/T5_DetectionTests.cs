@@ -70,10 +70,13 @@ public class T5_DetectionTests
     [TestMethod]
     public async Task ModelSwapOnSamePortUpdatesNameAndModel_ForPropDetectedFork()
     {
-        // llama.cpp-Fork mit anderem exe-Namen, erkannt nur über /props; Modellwechsel = neuer PID, gleicher Port
+        // llama.cpp-Fork mit anderem exe-Namen, erkannt nur über /props; Modellwechsel = neuer PID, gleicher Port.
+        // Der neue Prozess wird erst nach SettleTime (5 s) geprüft: die Uhr der Erkennung läuft hier von Hand.
         var handler = new FakeHandler();
         var p = new FakePlatform();
-        var reg = new ServerRegistry(p, new HttpClient(handler));
+        var now = new DateTime(2026, 12, 8, 5, 0, 0, DateTimeKind.Utc);
+        var http = new HttpClient(handler);
+        var reg = new ServerRegistry(p, http, discovery: new ServerDiscovery(p, null, http, now: () => now));
         handler.Routes["127.0.0.1:8081/props"] = (HttpStatusCode.OK,
             "{\"model_path\":\"C:\\\\m\\\\first.gguf\",\"build_info\":\"b1\",\"total_slots\":1,\"model_alias\":\"first\",\"default_generation_settings\":{\"n_ctx\":4096}}");
         p.AddServer(40, "C:\\forks\\myserver.exe", null, 8081, start: 1);
@@ -85,6 +88,8 @@ public class T5_DetectionTests
             "{\"model_path\":\"C:\\\\m\\\\second.gguf\",\"build_info\":\"b1\",\"total_slots\":1,\"model_alias\":\"second\",\"default_generation_settings\":{\"n_ctx\":4096}}");
         p.Listeners.Clear();
         p.AddServer(41, "C:\\forks\\myserver.exe", null, 8081, start: 2);
+        await reg.RefreshNowAsync();
+        now += TimeSpan.FromSeconds(6);
         await reg.RefreshNowAsync();
         Assert.AreEqual(1, reg.Servers.Count, "derselbe Port bleibt ein Eintrag");
         Assert.AreEqual(41, reg.Servers.Single().Pid);
