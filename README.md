@@ -36,6 +36,8 @@ dotnet build zip/StykkerZip.slnx
 dotnet build shared/Stykker.Shared.slnx
 ```
 
+Tests run per test project with `dotnet test`, e.g. `dotnet test hub/tests/StykkerHub.Tests`. If a run stops with "Failed to negotiate protocol" (German: "Fehler beim Verhandeln des Protokolls"), an older StykkerLLM or StykkerHub was running: its server discovery sent `GET /props` to the short-lived port on which `vstest.console` waits for `testhost`, and the test run lost that port. Current builds skip the .NET test platform. With an older build running, stop it or run the tests again; deleting `testhost.exe` or turning off the app host only changes the timing.
+
 The browser checks and screenshots of StykkerHub and StykkerSYS run from their `tools/` folders with Node.js and Google Chrome. Run `npm install` once in `hub/tools` and in `sys/tools`.
 
 ## History

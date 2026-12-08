@@ -80,7 +80,7 @@ By default nobody outside this PC can reach StykkerHub or StykkerSYS. Access fro
 | `src/StykkerHub.Platform.Windows/` | The Windows side: CPU and memory (`kernel32`, `ntdll`), GPU (`nvml.dll`), disk throughput (`pdh.dll`), network counters. Every part is optional: when one is missing its value shows `–`. |
 | `src/StykkerHub.Server/` | Blazor Server on `http://127.0.0.1:17400`, with a tray icon. Serves the monitor, the hub at `/hub` and `/api/snapshot`. Only this PC, unless the network switch is on at start (see [Access from the network](#access-from-the-network)). Forwards the foreign services of `stykker.json` (`ServiceForwarding.cs`; the rules are in `shared/…/Web/ServiceProxyRules.cs`). |
 | `src/StykkerHub.UI/` | `StykkerHub.exe`, the Photino window (WebView2) around those pages. |
-| `tests/StykkerHub.Tests/` | Tests for what needs no running server, such as the LLM tile. `dotnet test` with `-p:UseAppHost=false` if the test host does not connect. |
+| `tests/StykkerHub.Tests/` | Tests for what needs no running server, such as the LLM and Starter tiles. If the test host does not connect, see Build in the main README. |
 | `../shared/` | `Stykker.Shared`: GPU counter queries, the PDH wrapper, tray icon, design-system hosting, the viewer loop. See [its README](../shared/README.md). |
 | `tools/shot.mjs` | Measures the rendered page (values, colours, geometry, both themes) and writes the screenshots. |
 | `tools/check-ui.mjs` | Behaviour checks on the running page: cores folded at first, opening them shows one row per core, the throughput bars carry widths and value/peak text, no metric cell overflows its column, the graphics card reports its engine split. |
