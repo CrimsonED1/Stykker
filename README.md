@@ -40,3 +40,8 @@ The folders were imported with `git subtree` from the individual repositories
 Their commits keep their original hashes, so the history of each tool is still reachable from here.
 
 StykkerSYS was split out of `hud/` in October 2026. The earlier history of the process code is under `hud/`.
+
+[`legacy/`](legacy/) is not part of the suite: experiments for old systems (Windows NT 4.0 in VirtualBox, see
+[`legacy/nt4/README.md`](legacy/nt4/README.md)). It was copied in December 2026 from
+[Stykker-legacy](https://github.com/CrimsonED1/Stykker-legacy) without its history, with host names, network
+addresses and local paths replaced by placeholders; its history stays in that repository. It has no license file yet.
