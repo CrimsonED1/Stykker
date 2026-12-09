@@ -1,0 +1,89 @@
+@* Live view of the process data from NT4PROZ.EXE. Plain HTML with refresh, so it also runs in the NT 4 browser. *@
+@using System.Globalization
+@using Nt4Blazor.Prozess
+@inject ProzessStore Store
+
+@code {
+    [Parameter] public string? Maschine { get; set; }
+
+    private static string Alter(TimeSpan t) =>
+        t.TotalSeconds < 60 ? $"{(int)t.TotalSeconds} s"
+        : t.TotalMinutes < 60 ? $"{(int)t.TotalMinutes} min"
+        : t.TotalHours < 48 ? $"{(int)t.TotalHours} h"
+        : $"{(int)t.TotalDays} Tage";
+
+    private static string Abweichung(TimeSpan t) =>
+        Math.Abs(t.TotalSeconds) < 2 ? "Uhr stimmt"
+        : $"Uhr der Maschine {(t > TimeSpan.Zero ? "geht nach" : "geht vor")}: {Alter(t.Duration())}";
+}
+
+@{
+    var now = DateTime.Now;
+    var machines = Store.Machines()
+        .Where(m => Maschine is null || string.Equals(m.Name, Maschine, StringComparison.OrdinalIgnoreCase))
+        .ToList();
+    var self = Maschine is null ? "/nt4/daten" : $"/nt4/daten?m={Uri.EscapeDataString(Maschine)}";
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Prozessdaten</title>
+    <meta http-equiv="refresh" content="2;url=@self" />
+    <style>
+        body { background: #060916; color: #e8eeff; font-family: Arial, sans-serif; font-size: 14px; margin: 0; padding: 12px 16px; }
+        .card { background: #111a33; border: 1px solid #23305a; padding: 10px 14px; margin-bottom: 10px; }
+        .eyebrow { color: #4fe3ff; font-size: 11px; font-weight: bold; letter-spacing: 3px; margin: 0; }
+        .muted { color: #8292b8; font-size: 12px; margin: 0; }
+        h2 { font-size: 18px; margin: 2px 0 4px 0; }
+        h2 a { color: #e8eeff; text-decoration: none; }
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: 3px 0; border-top: 1px solid #23305a; }
+        .name { color: #8292b8; width: 40%; }
+        .val { font-family: "Courier New", monospace; font-size: 18px; font-weight: bold; }
+        .age { color: #8292b8; font-size: 12px; text-align: right; width: 70px; }
+        .ok { color: #6cffb0; }
+        .bad { color: #ff5c7a; }
+        a.btn { background: #23305a; color: #e8eeff; padding: 4px 10px; margin-right: 6px; text-decoration: none; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <p class="eyebrow">STYKKER · PROZESSDATEN</p>
+        <p class="muted">Server @now.ToString("dd.MM.yyyy HH:mm:ss") · Aktualisierung alle 2 s</p>
+    </div>
+    @if (machines.Count == 0)
+    {
+        <div class="card"><p class="muted">Noch keine Daten@(Maschine is null ? "" : $" von {Maschine}") seit dem Start des Servers.</p></div>
+    }
+    @foreach (var m in machines)
+    {
+        var still = now - m.LetzterKontakt;
+        <div class="card">
+            <h2><a href="/nt4/daten?m=@Uri.EscapeDataString(m.Name)">@m.Name</a></h2>
+            <p class="muted">
+                <span class="@(still.TotalSeconds < 30 ? "ok" : "bad")">Letzte Meldung vor @Alter(still)</span>
+                · @m.Adresse · @Abweichung(m.UhrAbweichung) · @m.Zeilen.ToString(CultureInfo.InvariantCulture) Zeilen
+            </p>
+            <table>
+                @foreach (var w in m.Werte)
+                {
+                    <tr>
+                        <td class="name">@w.Name</td>
+                        <td class="val">@w.Wert</td>
+                        <td class="age">@Alter(now - w.Zeit)</td>
+                    </tr>
+                }
+            </table>
+        </div>
+    }
+    <div>
+        @if (Maschine is not null)
+        {
+            <a class="btn" href="/nt4/daten" accesskey="a">Alle Maschinen (A)</a>
+        }
+        <a class="btn" href="/nt4" accesskey="b">Zurück (B)</a>
+    </div>
+</body>
+</html>
