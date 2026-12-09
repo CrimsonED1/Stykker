@@ -6,7 +6,7 @@
 > ([docs/naechste-schritte.md](../docs/naechste-schritte.md), Schritt 7). Der Plan unten ist nicht umgeschrieben.
 
 Stand: 9. Oktober 2026. Nur Planung, es wurde nichts gebaut oder installiert.
-Repo: https://github.com/CrimsonED1/Stykker-CMD (Branch `main`, Lizenz Apache-2.0)
+Repo: https://github.com/CrimsonED1/Stykker, Ordner `cmd/` (Branch `main`, Lizenz Apache-2.0; bis Oktober 2026 eigenes Repo Stykker-CMD)
 Status: Entwurf, noch nicht freigegeben.
 
 ## 1. Ziel und MVP-Umfang

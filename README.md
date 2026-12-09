@@ -34,10 +34,9 @@ The browser checks and screenshots of StykkerHUD and StykkerSYS run from their `
 
 ## History
 
-The folders were imported with `git subtree` from the individual repositories
-([Stykker-CMD](https://github.com/CrimsonED1/Stykker-CMD), [Stykker-HUD](https://github.com/CrimsonED1/Stykker-HUD),
-[Stykker-LLM](https://github.com/CrimsonED1/Stykker-LLM)).
-Their commits keep their original hashes, so the history of each tool is still reachable from here.
+The folders were imported with `git subtree` from the individual repositories Stykker-CMD, Stykker-HUD and
+Stykker-LLM. Their commits keep their original hashes, so the history of each tool is reachable from here; the
+individual repositories were deleted in December 2026.
 
 StykkerSYS was split out of `hud/` in October 2026. The earlier history of the process code is under `hud/`.
 

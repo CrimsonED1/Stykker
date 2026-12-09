@@ -37,6 +37,6 @@ von `build/make-winget.ps1` mit Version, Installer-URL und dem echten SHA256 des
   Monitor als Kommandozeilenbefehl bereit; die exe landet im winget-Portable-Paketordner.
 - Der Installer zeigt auf das Release-Zip mit dem App-Ordner `StykkerLLM\` (selbstenthaltend, kein .NET nötig,
   `NestedInstallerFiles` zeigt auf `StykkerLLM\StykkerUI.exe`) und muss unter der
-  Release-URL `https://github.com/CrimsonED1/Stykker-LLM/releases/...` erreichbar sein.
+  Release-URL `https://github.com/CrimsonED1/Stykker/releases/...` erreichbar sein.
 - Vorabversionen (z. B. `0.1.0-beta`) sind für winget-pkgs ungeeignet — nur stabile `x.y.z`-Versionen einreichen.
 - Jede neue Version = ein neuer PR mit einem neuen Ordner pro Version.

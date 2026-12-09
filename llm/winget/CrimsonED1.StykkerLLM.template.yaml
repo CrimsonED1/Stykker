@@ -8,11 +8,11 @@ PackageVersion: {VERSION}
 PackageLocale: en-US
 Publisher: CrimsonED1
 PublisherUrl: https://github.com/CrimsonED1
-PublisherSupportUrl: https://github.com/CrimsonED1/Stykker-LLM/issues
+PublisherSupportUrl: https://github.com/CrimsonED1/Stykker/issues
 PackageName: StykkerLLM
-PackageUrl: https://github.com/CrimsonED1/Stykker-LLM
+PackageUrl: https://github.com/CrimsonED1/Stykker
 License: BUSL-1.1
-LicenseUrl: https://github.com/CrimsonED1/Stykker-LLM/blob/main/LICENSE
+LicenseUrl: https://github.com/CrimsonED1/Stykker/blob/main/llm/LICENSE
 ShortDescription: Windows monitor for local LLM servers (llama.cpp, Ollama, LM Studio) - tokens/s, VRAM, request log, proxy and benchmarks.
 Description: |-
   StykkerLLM watches local LLM servers on Windows (llama.cpp, Ollama, LM Studio): it discovers running
@@ -28,7 +28,7 @@ Tags:
   - vram
   - benchmark
 Moniker: stykker-llm
-ReleaseNotesUrl: https://github.com/CrimsonED1/Stykker-LLM/releases/tag/v{VERSION}
+ReleaseNotesUrl: https://github.com/CrimsonED1/Stykker/releases/tag/llm-v{VERSION}
 ReleaseNotes: |-
   StykkerLLM {VERSION}.
   See the repository changelog for details.

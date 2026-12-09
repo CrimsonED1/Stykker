@@ -83,7 +83,7 @@ window, turn on **Settings → Keep the server running**.
 Requirements: **Windows 10 1809 or newer, x64**. No .NET runtime needed. The window uses WebView2, which is part of Windows 11
 and of current Windows 10 installations.
 
-1. Download `StykkerLLM-<version>-win-x64.zip` from [Releases](https://github.com/CrimsonED1/Stykker-LLM/releases).
+1. Download `StykkerLLM-<version>-win-x64.zip` from [Releases](https://github.com/CrimsonED1/Stykker/releases).
 2. Unzip it anywhere (the folder is portable) and start `StykkerUI.exe`.
 
 *Coming later:* `winget install CrimsonED1.StykkerLLM` and `npm install -g stykker-llm`.

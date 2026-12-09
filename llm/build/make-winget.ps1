@@ -4,7 +4,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Version,           # z. B. 0.1.0 (ohne v)
     [Parameter(Mandatory = $true)][string]$Sha256,            # SHA256 des Zip-Installers (Kleinbuchstaben-Hex, 64 Stellen)
-    [string]$InstallerUrl = "",                               # z. B. https://github.com/CrimsonED1/Stykker-LLM/releases/download/v0.1.0/StykkerLLM-0.1.0-win-x64.zip
+    [string]$InstallerUrl = "",                               # z. B. https://github.com/CrimsonED1/Stykker/releases/download/llm-v0.1.0/StykkerLLM-0.1.0-win-x64.zip
     [string]$OutDir = ""
 )
 
@@ -21,7 +21,7 @@ if ($Sha256 -notmatch '^[0-9a-f]{64}$') {
     else { throw "Ungültiger SHA256 '$Sha256' - erwartet werden 64 Hex-Zeichen" }
 }
 if ($InstallerUrl -eq "") {
-    $InstallerUrl = "https://github.com/CrimsonED1/Stykker-LLM/releases/download/v$Version/StykkerLLM-$Version-win-x64.zip"
+    $InstallerUrl = "https://github.com/CrimsonED1/Stykker/releases/download/llm-v$Version/StykkerLLM-$Version-win-x64.zip"
 }
 if ($Version -match '-') { Write-Warning "Vorabversionen ($Version) nimmt winget-pkgs nur mit Erklärung an - für den PR eine stabile Version verwenden." }
 

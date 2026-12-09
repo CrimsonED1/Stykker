@@ -3,7 +3,7 @@
 Windows monitor for local LLM servers (**llama.cpp**, **Ollama**, **LM Studio**): discovery, tokens/s, VRAM, request log, proxy and benchmarks.
 
 > Not published on npm yet ("coming soon"). Until then, download the zip from
-> [GitHub Releases](https://github.com/CrimsonED1/Stykker-LLM/releases).
+> [GitHub Releases](https://github.com/CrimsonED1/Stykker/releases).
 
 ## Install
 

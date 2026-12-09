@@ -4,10 +4,10 @@
   "description": "Windows monitor for local LLM servers (llama.cpp, Ollama, LM Studio): discovery, tokens/s, VRAM, request log, proxy and benchmarks. Installs the win32-x64 app via an optional dependency; no install scripts.",
   "license": "BUSL-1.1",
   "author": "CrimsonED1",
-  "homepage": "https://github.com/CrimsonED1/Stykker-LLM",
+  "homepage": "https://github.com/CrimsonED1/Stykker",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/CrimsonED1/Stykker-LLM.git"
+    "url": "git+https://github.com/CrimsonED1/Stykker.git"
   },
   "keywords": [
     "llama.cpp",

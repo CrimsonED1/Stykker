@@ -11,9 +11,9 @@
     <Copyright>Copyright (c) CrimsonED1</Copyright>
     <Description>Monitor and control center for local LLM servers (llama.cpp, Ollama, LM Studio, vLLM): web interface, app window, TUI, proxy, benchmarks and model tests.</Description>
     <PackageLicenseExpression>BUSL-1.1</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/CrimsonED1/Stykker-LLM</RepositoryUrl>
+    <RepositoryUrl>https://github.com/CrimsonED1/Stykker</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>https://github.com/CrimsonED1/Stykker-LLM</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/CrimsonED1/Stykker</PackageProjectUrl>
     <Deterministic>true</Deterministic>
     <!-- keine Commit-Kennung in der Produktversion (0.1.0 statt 0.1.0+hash) -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

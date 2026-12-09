@@ -12,7 +12,7 @@ namespace StykkerLlm.Core;
 // Dazu eine Adresse für ein neues GitHub-Issue mit Beschreibung und Umgebung (ohne Protokolle – das Zip hängt man an).
 public static partial class BugReport
 {
-    public const string IssueBase = "https://github.com/CrimsonED1/Stykker-LLM/issues/new";
+    public const string IssueBase = "https://github.com/CrimsonED1/Stykker/issues/new";
     public const long MaxLogBytes = 512 * 1024;     // je Datei nur das Ende
 
     public sealed record Result(string ZipPath, IReadOnlyList<string> Entries, string IssueUrl, string Summary);
