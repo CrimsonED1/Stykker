@@ -37,6 +37,7 @@ public sealed class EvalModelDef
 public sealed class EvalQueueSettings
 {
     public string LlamaServer { get; set; } = "llama-server";   // ohne Pfad: aus PATH; eigener Pfad in den Einstellungen
+    public string Node { get; set; } = "node";                  // für jstests; ohne Pfad: aus PATH
     public bool AllowCode { get; set; }
     public List<string> ModelRoots { get; set; } = new() { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".lmstudio", "models") };
 }
@@ -229,12 +230,16 @@ public sealed class EvalQueue : IDisposable
         Changed?.Invoke();
         var group = Guid.NewGuid();
         int baseSeed = suite.Seed;
+        // Liest der Server Bilder? (llama.cpp: /props → modalities.vision); unbekannt bleibt null
+        bool? vision = null;
+        try { vision = LlamaProps.Parse(await http.GetStringAsync($"http://127.0.0.1:{job.Model.Port}/props", ct).ConfigureAwait(false))?.Vision; }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { }
         for (int rep = 1; rep <= job.Repeat && !ct.IsCancellationRequested; rep++)
         {
             suite.Seed = baseSeed + (rep - 1) * 1000;
             var run = await EvalRunner.RunAsync(http, $"http://127.0.0.1:{job.Model.Port}", suite, new EvalOptions
             {
-                Python = AllowCode ? Python : null, PythonChecks = Python, ContextLimit = ctxLimit,
+                Python = AllowCode ? Python : null, PythonChecks = Python, ContextLimit = ctxLimit, TargetVision = vision, Node = Settings.Node,
                 Progress = (t, r) =>
                 {
                     if (r == null) { job.Current = $"{t.Category} · {t.Title}"; job.CurrentSince = DateTime.Now; }

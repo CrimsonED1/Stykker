@@ -41,15 +41,15 @@ public static class EvalGrader
     }
 
     public static async Task<(double Score, string Note)> GradeAsync(EvalTask task, string answer, IReadOnlyList<EvalToolCall> tools,
-        PythonRunner? python, CancellationToken ct, PythonRunner? pythonChecks = null)
+        PythonRunner? python, CancellationToken ct, PythonRunner? pythonChecks = null, string? node = null)
     {
-        try { return await GradeCoreAsync(task, answer, tools, python, pythonChecks ?? python, ct).ConfigureAwait(false); }
+        try { return await GradeCoreAsync(task, answer, tools, python, pythonChecks ?? python, node, ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) { return (0, "grader error: " + Short(ex.Message, 100)); }   // z. B. ungültiges Pattern in einer eigenen Suite
     }
 
     private static async Task<(double, string)> GradeCoreAsync(EvalTask task, string answer, IReadOnlyList<EvalToolCall> tools,
-        PythonRunner? python, PythonRunner? pythonChecks, CancellationToken ct)
+        PythonRunner? python, PythonRunner? pythonChecks, string? node, CancellationToken ct)
     {
         var c = task.Check;
         string a = StripThinking(answer);
@@ -109,6 +109,21 @@ public static class EvalGrader
                 if (tools.Count > 0) return (0, $"called {tools[0].Name} although no tool was needed");
                 if (c.Pattern != null && !Regex.IsMatch(a, c.Pattern, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(2))) return (0, $"answer: \"{Short(a)}\"");
                 return Contains(c, a);
+            case "pytests":
+            {
+                var runner = c.Input.Equals("json", StringComparison.OrdinalIgnoreCase) ? pythonChecks : python;
+                if (runner == null) return (0, "no Python");
+                return await GradeHarnessAsync(task, a, "python", (files, env) => runner.RunFilesAsync(files, "versteckte_tests.py", env,
+                    TimeSpan.FromSeconds(Math.Clamp(c.TimeoutSec, 1, 120)), ct)).ConfigureAwait(false);
+            }
+            case "jstests":
+            {
+                if (python == null && !c.Input.Equals("json", StringComparison.OrdinalIgnoreCase)) return (0, "running model code was not allowed");
+                var exe = string.IsNullOrWhiteSpace(node) ? "node" : node;
+                return await GradeHarnessAsync(task, a, "javascript", (files, env) => PythonRunner.RunProgramAsync(exe,
+                    dir => new[] { "--permission", "--allow-fs-read=" + dir, "versteckte_tests.js" }, files, env,
+                    TimeSpan.FromSeconds(Math.Clamp(c.TimeoutSec, 1, 120)), ct)).ConfigureAwait(false);
+            }
             default:
                 return (0, $"unknown check type '{c.Type}'");
         }
@@ -161,6 +176,135 @@ public static class EvalGrader
             return (1, "");
         }
         catch (JsonException) { return (0.5, "arguments are not valid JSON"); }
+    }
+
+    // ── Prüfrahmen (pytests/jstests): Antwort in Dateien, Prüfskript dazu, Protokollzeilen auswerten ──
+
+    private static readonly Regex FileHeader = new(@"^\s*(?:#|//)\s*(?:datei|file|dateiname)\s*:\s*([\w./\\-]+)\s*$", RegexOptions.IgnoreCase);
+
+    private static async Task<(double, string)> GradeHarnessAsync(EvalTask task, string a, string lang,
+        Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>, Task<(int Exit, string Output)>> run)
+    {
+        var (files, missing) = HarnessFiles(task, a, lang);
+        if (files == null) return (0, missing);
+        files[lang == "python" ? "versteckte_tests.py" : "versteckte_tests.js"] = task.Check.Tests ?? "";
+        var token = Guid.NewGuid().ToString("N")[..16];
+        var (_, output) = await run(files, new Dictionary<string, string> { ["PRUEF_TOKEN"] = token }).ConfigureAwait(false);
+        return ParseHarness(output, token);
+    }
+
+    // Dateien für den Prüfordner aus der Antwort; null + Grund, wenn nichts Brauchbares darin steht
+    internal static (Dictionary<string, string>? Files, string Missing) HarnessFiles(EvalTask task, string a, string lang)
+    {
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        switch (task.Check.Input.ToLowerInvariant())
+        {
+            case "json":
+            {
+                var json = ExtractJson(a);
+                if (json == null) return (null, "no answer (no JSON object)");
+                files["antwort.json"] = json;
+                return (files, "");
+            }
+            case "files":
+            {
+                foreach (var (name, content) in task.Files)
+                    if (SafeName(name)) files[name] = content;
+                int found = 0;
+                foreach (Match m in Regex.Matches(a, @"```([\w+-]*)[ \t]*\r?\n(.*?)```", RegexOptions.Singleline))
+                {
+                    var body = m.Groups[2].Value;
+                    var first = body.Split('\n', 2)[0].TrimEnd('\r');
+                    var h = FileHeader.Match(first);
+                    if (!h.Success || !SafeName(h.Groups[1].Value)) continue;
+                    files[h.Groups[1].Value.Replace('\\', '/')] = body;
+                    found++;
+                }
+                return found > 0 ? (files, "") : (null, "no code (no blocks with a '# file: name' line)");
+            }
+            default:
+            {
+                var code = lang == "python" ? ExtractCode(a) : ExtractJs(a);
+                if (string.IsNullOrWhiteSpace(code) || code == a && !a.Contains("```")) return (null, "no code");
+                files[lang == "python" ? "loesung.py" : "loesung.js"] = code;
+                return (files, "");
+            }
+        }
+    }
+
+    private static bool SafeName(string n) =>
+        n.Length > 0 && !Path.IsPathRooted(n) && !n.Replace('\\', '/').Split('/').Contains("..") && Regex.IsMatch(n, @"^[\w./\\-]+$");
+
+    // JavaScript aus der Antwort: der letzte als JS markierte Block, sonst der größte unmarkierte
+    public static string ExtractJs(string a)
+    {
+        var all = Regex.Matches(a, @"```([\w+-]*)[ \t]*\r?\n(.*?)```", RegexOptions.Singleline);
+        var js = all.Where(m => Regex.IsMatch(m.Groups[1].Value, @"^(javascript|js|node|mjs|cjs)$", RegexOptions.IgnoreCase)).Select(m => m.Groups[2].Value).ToList();
+        if (js.Count > 0) return js[^1];
+        var plain = all.Where(m => m.Groups[1].Value.Length == 0).Select(m => m.Groups[2].Value).ToList();
+        return plain.Count > 0 ? plain.OrderByDescending(b => b.Length).First() : a;
+    }
+
+    // Letzter ```json-Block (oder unmarkierter Block mit Objekt), sonst das letzte JSON-Objekt im Text
+    internal static string? ExtractJson(string a)
+    {
+        var blocks = Regex.Matches(a, @"```([\w+-]*)[ \t]*\r?\n(.*?)```", RegexOptions.Singleline)
+            .Where(m => m.Groups[1].Value is "" or "json" or "JSON").Select(m => m.Groups[2].Value.Trim()).Reverse();
+        foreach (var b in blocks) if (IsJsonObject(b)) return b;
+        for (int i = a.LastIndexOf('{'); i >= 0; i = i > 0 ? a.LastIndexOf('{', i - 1) : -1)
+        {
+            int depth = 0;
+            for (int j = i; j < a.Length; j++)
+            {
+                if (a[j] == '{') depth++;
+                else if (a[j] == '}' && --depth == 0) { var cand = a[i..(j + 1)]; if (IsJsonObject(cand)) return cand; break; }
+            }
+        }
+        return null;
+    }
+
+    private static bool IsJsonObject(string s)
+    {
+        try { using var d = JsonDocument.Parse(s); return d.RootElement.ValueKind == JsonValueKind.Object; }
+        catch (JsonException) { return false; }
+    }
+
+    // Protokoll: „@@ANZAHL<token> n“, je Fall „@@PRUEFUNG<token> {"name","ok","info"}“, „@@ENDE<token>“.
+    // Zeilen mit falschem Token zählen nicht (die Lösung kennt ihn nicht). Fehlt @@ENDE, zählen die gemeldeten Fälle.
+    internal static (double Score, string Note) ParseHarness(string output, string token)
+    {
+        int total = 0, ok = 0, seen = 0;
+        bool end = false;
+        var failed = new List<string>();
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (line.StartsWith("@@ANZAHL" + token + " ", StringComparison.Ordinal))
+                int.TryParse(line[("@@ANZAHL" + token + " ").Length..].Trim(), NumberStyles.Integer, Inv, out total);
+            else if (line.StartsWith("@@PRUEFUNG" + token + " ", StringComparison.Ordinal))
+            {
+                try
+                {
+                    using var d = JsonDocument.Parse(line[("@@PRUEFUNG" + token + " ").Length..]);
+                    var r = d.RootElement;
+                    seen++;
+                    if (r.TryGetProperty("ok", out var o) && o.ValueKind == JsonValueKind.True) ok++;
+                    else failed.Add(r.TryGetProperty("name", out var n) ? n.GetString() ?? "?" : "?");
+                }
+                catch (JsonException) { }
+            }
+            else if (line == "@@ENDE" + token) end = true;
+        }
+        int n2 = Math.Max(total, seen);
+        if (n2 == 0)
+        {
+            var last = output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0 && !l.StartsWith("@@", StringComparison.Ordinal)) ?? "no test results";
+            return (0, Short(last, 120));
+        }
+        var note = failed.Count == 0 ? (end ? "" : "tests stopped early") :
+            $"{ok}/{n2} passed · failed: " + string.Join(", ", failed.Take(3).Select(f => Short(f, 40))) + (failed.Count > 3 ? " …" : "");
+        if (!end && failed.Count > 0) note += " · stopped early";
+        return ((double)ok / n2, note);
     }
 
     // Code aus der Antwort: alle als Python markierten Blöcke (```python, ```Python, ```py, ```python3) hintereinander;
@@ -255,7 +399,18 @@ public sealed class PythonRunner
     }
 
     // Liefert Exit-Code (-1 = Zeitlimit, Ausgabeflut oder Start fehlgeschlagen) und die Ausgabe (stdout + stderr, gekürzt)
-    public async Task<(int Exit, string Output)> RunAsync(string code, TimeSpan timeout, CancellationToken ct)
+    public Task<(int Exit, string Output)> RunAsync(string code, TimeSpan timeout, CancellationToken ct) =>
+        RunFilesAsync(new Dictionary<string, string> { ["task.py"] = code }, "task.py", null, timeout, ct);
+
+    // Mehrere Dateien in den Wegwerf-Ordner, dann die Startdatei mit Python ausführen (gleiche Schutzmaßnahmen)
+    public Task<(int Exit, string Output)> RunFilesAsync(IReadOnlyDictionary<string, string> files, string entry,
+        IReadOnlyDictionary<string, string>? env, TimeSpan timeout, CancellationToken ct) =>
+        RunProgramAsync(Executable, dir => new[] { "-I", "-X", "utf8", Path.Combine(dir, entry) }, files, env, timeout, ct);
+
+    // Ein Programm (Python, Node) im Wegwerf-Ordner mit den Dateien ausführen: bereinigte Umgebung, Job-Objekt, Zeitlimit,
+    // Ausgabe höchstens MaxOutputChars. args bekommt den Ordner (z. B. für Nodes --allow-fs-read).
+    public static async Task<(int Exit, string Output)> RunProgramAsync(string exe, Func<string, IEnumerable<string>> args,
+        IReadOnlyDictionary<string, string> files, IReadOnlyDictionary<string, string>? env, TimeSpan timeout, CancellationToken ct)
     {
         var dir = Path.Combine(Path.GetTempPath(), "stykker-eval-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);
@@ -263,9 +418,14 @@ public sealed class PythonRunner
         using var job = OperatingSystem.IsWindows() ? JobObject.Create(MemoryLimitBytes) : null;
         try
         {
-            var file = Path.Combine(dir, "task.py");
-            await File.WriteAllTextAsync(file, code, new UTF8Encoding(false), ct).ConfigureAwait(false);
-            var psi = new ProcessStartInfo(Executable)
+            foreach (var (name, content) in files)
+            {
+                var full = Path.GetFullPath(Path.Combine(dir, name));
+                if (!full.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                await File.WriteAllTextAsync(full, content, new UTF8Encoding(false), ct).ConfigureAwait(false);
+            }
+            var psi = new ProcessStartInfo(exe)
             {
                 RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = dir,
@@ -277,12 +437,11 @@ public sealed class PythonRunner
                 if (!keep.Contains(k, StringComparer.OrdinalIgnoreCase)) psi.Environment.Remove(k);
             psi.Environment["PYTHONIOENCODING"] = "utf-8";
             psi.Environment["TEMP"] = dir; psi.Environment["TMP"] = dir;
-            psi.ArgumentList.Add("-I");
-            psi.ArgumentList.Add("-X");
-            psi.ArgumentList.Add("utf8");
-            psi.ArgumentList.Add(file);
-            proc = Process.Start(psi);
-            if (proc == null) return (-1, "python did not start");
+            if (env != null) foreach (var (k, v) in env) psi.Environment[k] = v;
+            foreach (var a in args(dir)) psi.ArgumentList.Add(a);
+            try { proc = Process.Start(psi); }
+            catch (System.ComponentModel.Win32Exception) { return (-1, Path.GetFileNameWithoutExtension(exe) + " not found"); }
+            if (proc == null) return (-1, Path.GetFileNameWithoutExtension(exe) + " did not start");
             job?.Assign(proc);
             try { proc.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
             proc.StandardInput.Close();

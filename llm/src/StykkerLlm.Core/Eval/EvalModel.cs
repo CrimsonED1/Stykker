@@ -14,7 +14,11 @@ public sealed class EvalSuite
     public string Description { get; set; } = "";
     public double Temperature { get; set; } = 0.2;
     public int Seed { get; set; } = 42;
+    // Rolle der Suite für die Ranglisten (coding | engineering | vision …, frei wählbar; leer = ohne)
+    public string Role { get; set; } = "";
     public List<EvalTask> Tasks { get; set; } = new();
+    // Ordner der Suite-Datei (für relative Bildpfade); eingebaute Suiten haben keinen
+    [JsonIgnore] public string? BaseDir { get; set; }
 }
 
 public sealed class EvalTask
@@ -22,8 +26,11 @@ public sealed class EvalTask
     public string Id { get; set; } = "";
     public string Category { get; set; } = "";       // coding | reasoning | format | tools | context (frei wählbar)
     public string Title { get; set; } = "";
+    public int Level { get; set; }                   // Schwierigkeitsstufe (0 = ohne)
     public string? System { get; set; }
     public string Prompt { get; set; } = "";
+    // Bilder zur Frage: data:-URL oder Pfad relativ zur Suite-Datei (nicht außerhalb ihres Ordners)
+    public List<string> Images { get; set; } = new();
     public int MaxTokens { get; set; } = 4096;
     public double Points { get; set; } = 1;
     // Werkzeuge im OpenAI-Format (unverändert an den Server)
@@ -55,11 +62,16 @@ public sealed class EvalTask
 //   pycheck  – Python-Tests prüfen die Antwort als Text: Variable `answer` (ohne Denkteil); bestanden, wenn alle asserts halten
 //   toolchain – die Werkzeuge in Expected wurden in dieser Reihenfolge aufgerufen (ToolResults liefert die Antworten) und die
 //              Schlussantwort passt auf Pattern
+//   pytests  – Prüfskript (Tests, vollständiges Python-Skript) im Ordner mit der Antwort (Input: code → loesung.py,
+//              files → Codeblöcke mit „# datei: name“ plus Files der Aufgabe, json → antwort.json); jeder Fall meldet sich
+//              mit „@@PRUEFUNG<token> {json}“, Score = bestandene / alle Fälle (Teilpunkte)
+//   jstests  – wie pytests mit Node (loesung.js), Prüfskript als JavaScript
 //   agent    – das Modell arbeitet mit echten Werkzeugen (read, list, write, edit, cmd/PowerShell) in einem Wegwerf-Ordner mit
 //              Files; danach prüft Tests (Python, im Ordner) das Ergebnis. Braucht die Erlaubnis für Modell-Code (es führt Befehle aus)
 public sealed class EvalCheck
 {
     public string Type { get; set; } = "exact";
+    public string Input { get; set; } = "code";      // pytests/jstests: code | files | json
     public List<string> Expected { get; set; } = new();
     public string? Pattern { get; set; }
     public bool IgnoreCase { get; set; } = true;
@@ -79,6 +91,7 @@ public sealed class EvalTaskResult
     public double Points { get; set; } = 1;
     public double Score { get; set; }                 // 0..1
     public bool Passed => Score >= 0.999;
+    public bool Cut { get; set; }                     // Antwort an der Token-Grenze abgebrochen (finish_reason = length)
     public bool Skipped { get; set; }                 // nicht bewertet (z. B. Code ausführen abgelehnt, Kontext zu klein)
     public bool Error { get; set; }                   // Server-/Verbindungsfehler: zählt nicht in die Note (ist kein Fehler des Modells)
     public string FinishReason { get; set; } = "";

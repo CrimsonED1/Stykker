@@ -16,6 +16,8 @@ public sealed class EvalOptions
     public int ContextLimit { get; set; }                         // Kontext je Slot; 0 = unbekannt (dann nichts überspringen)
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromMinutes(10);
     public Action<EvalTask, EvalTaskResult?>? Progress { get; set; }   // vor (Ergebnis null) und nach jeder Aufgabe
+    public bool? TargetVision { get; set; }                       // liest das Ziel Bilder? false = Bildaufgaben überspringen, null = unbekannt
+    public string? Node { get; set; }                             // Node für jstests (null = "node" aus PATH)
 }
 
 // Führt eine Suite gegen einen OpenAI-kompatiblen Server aus (/v1/chat/completions, ohne Stream) und bewertet jede Antwort.
@@ -148,6 +150,23 @@ public static class EvalRunner
         var r = Base(task);
         if (task.Check.Type.Equals("agent", StringComparison.OrdinalIgnoreCase)) return await RunAgentTaskAsync(http, baseUrl, suite, task, opt, r, ct).ConfigureAwait(false);
         bool isCheck = task.Check.Type.Equals("pycheck", StringComparison.OrdinalIgnoreCase);
+        bool harness = task.Check.Type.Equals("pytests", StringComparison.OrdinalIgnoreCase) || task.Check.Type.Equals("jstests", StringComparison.OrdinalIgnoreCase);
+        bool runsModelCode = !task.Check.Input.Equals("json", StringComparison.OrdinalIgnoreCase);
+        if (harness && runsModelCode && opt.Python == null)
+        {
+            r.Skipped = true; r.Note = "skipped: running model code was not allowed (or no Python found)";
+            return r;
+        }
+        if (harness && !runsModelCode && task.Check.Type.Equals("pytests", StringComparison.OrdinalIgnoreCase) && (opt.PythonChecks ?? opt.Python) == null)
+        {
+            r.Skipped = true; r.Note = "skipped: no Python found for the answer checks";
+            return r;
+        }
+        if (task.Images.Count > 0 && opt.TargetVision == false)
+        {
+            r.Skipped = true; r.Note = "skipped: no image input";
+            return r;
+        }
         if ((task.Check.Type.Equals("python", StringComparison.OrdinalIgnoreCase) && opt.Python == null) || (isCheck && (opt.PythonChecks ?? opt.Python) == null))
         {
             r.Skipped = true; r.Note = isCheck ? "skipped: no Python found for the answer checks" : "skipped: running model code was not allowed (or no Python found)";
@@ -163,7 +182,9 @@ public static class EvalRunner
 
         var messages = new JsonArray();
         if (!string.IsNullOrEmpty(task.System)) messages.Add(new JsonObject { ["role"] = "system", ["content"] = task.System });
-        messages.Add(new JsonObject { ["role"] = "user", ["content"] = BuildPrompt(task, suite.Seed) });
+        var (userContent, imageError) = UserContent(suite, task);
+        if (imageError != null) { r.Skipped = true; r.Note = "skipped: " + imageError; return r; }
+        messages.Add(new JsonObject { ["role"] = "user", ["content"] = userContent });
         var sw = Stopwatch.StartNew();
         var allCalls = new List<EvalToolCall>();
         string content = "", finish = "";
@@ -213,6 +234,7 @@ public static class EvalRunner
         }
         var toolCalls = allCalls;
         r.FinishReason = finish;
+        r.Cut = finish == "length";
         r.GenTps = tpsN > 0 ? tpsSum / tpsN : r.Seconds > 0 ? r.GenTokens / r.Seconds : 0;
         var visible = EvalGrader.StripThinking(content);
         r.Answer = visible.Length > 4000 ? visible[..4000] + "…" : visible;
@@ -222,8 +244,42 @@ public static class EvalRunner
             r.Note = $"no answer: hit max_tokens ({task.MaxTokens}) while thinking";
             return r;
         }
-        (r.Score, r.Note) = await EvalGrader.GradeAsync(task, content, toolCalls, opt.Python, ct, opt.PythonChecks ?? opt.Python).ConfigureAwait(false);
+        (r.Score, r.Note) = await EvalGrader.GradeAsync(task, content, toolCalls, opt.Python, ct, opt.PythonChecks ?? opt.Python, opt.Node).ConfigureAwait(false);
         return r;
+    }
+
+    // Inhalt der User-Nachricht: nur Text, oder Text plus Bilder (OpenAI-Teile image_url mit data:-URL).
+    // Fehler (Datei fehlt, Pfad außerhalb des Suite-Ordners) → Grund, die Aufgabe wird übersprungen.
+    internal static (JsonNode Content, string? Error) UserContent(EvalSuite suite, EvalTask task)
+    {
+        var text = BuildPrompt(task, suite.Seed);
+        if (task.Images.Count == 0) return (JsonValue.Create(text)!, null);
+        var parts = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = text } };
+        foreach (var img in task.Images)
+        {
+            var (url, err) = ImageUrl(suite.BaseDir, img);
+            if (err != null) return (JsonValue.Create(text)!, err);
+            parts.Add(new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = url } });
+        }
+        return (parts, null);
+    }
+
+    internal static (string Url, string? Error) ImageUrl(string? baseDir, string img)
+    {
+        if (img.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase)) return (img, null);
+        if (string.IsNullOrEmpty(baseDir)) return ("", "image path without a suite folder");
+        if (Path.IsPathRooted(img) || img.Split('/', '\\').Contains("..")) return ("", "image path outside the suite folder");
+        var root = Path.GetFullPath(baseDir);
+        var full = Path.GetFullPath(Path.Combine(root, img));
+        if (!full.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            return ("", "image path outside the suite folder");
+        if (!File.Exists(full)) return ("", "image not found: " + img);
+        var mime = Path.GetExtension(full).ToLowerInvariant() switch
+        {
+            ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".webp" => "image/webp", ".gif" => "image/gif", _ => "",
+        };
+        if (mime.Length == 0) return ("", "unsupported image type: " + img);
+        return ($"data:{mime};base64,{Convert.ToBase64String(File.ReadAllBytes(full))}", null);
     }
 
     internal static (string Content, List<EvalToolCall> Tools, int PromptTok, int GenTok, double GenTps, double PromptTps, string Finish) ParseReply(string json)
@@ -276,9 +332,12 @@ public static class EvalSuites
         return JsonSerializer.Deserialize<EvalSuite>(s, Json) ?? throw new InvalidDataException("built-in suite unreadable");
     }
 
-    public static EvalSuite Load(string file) =>
-        JsonSerializer.Deserialize<EvalSuite>(File.ReadAllText(file), Json) is { } s
-            ? (s.Name.Length > 0 ? s : Rename(s, Path.GetFileNameWithoutExtension(file))) : throw new InvalidDataException(file);
+    public static EvalSuite Load(string file)
+    {
+        var s = JsonSerializer.Deserialize<EvalSuite>(File.ReadAllText(file), Json) ?? throw new InvalidDataException(file);
+        s.BaseDir = Path.GetDirectoryName(Path.GetFullPath(file));
+        return s.Name.Length > 0 ? s : Rename(s, Path.GetFileNameWithoutExtension(file));
+    }
 
     private static EvalSuite Rename(EvalSuite s, string name) { s.Name = name; return s; }
 
