@@ -102,7 +102,8 @@ public sealed class ServerInfo
 }
 
 // Die für die Erkennung wichtigen Felder von GET /props (llama-server)
-public sealed record LlamaProps(string? BuildInfo, string? ModelPath, string? ModelAlias, int TotalSlots, int NCtx, bool IsSleeping, string? Role, string? ModelFtype)
+public sealed record LlamaProps(string? BuildInfo, string? ModelPath, string? ModelAlias, int TotalSlots, int NCtx, bool IsSleeping, string? Role, string? ModelFtype,
+    bool? Vision = null)
 {
     public static LlamaProps? Parse(string json)
     {
@@ -119,7 +120,11 @@ public sealed record LlamaProps(string? BuildInfo, string? ModelPath, string? Mo
             // Merkmale eines llama-server: build_info (Text), model_path (Text), total_slots oder default_generation_settings
             bool looks = S("build_info") != null || S("model_path") != null || r.TryGetProperty("total_slots", out _) ||
                          r.TryGetProperty("default_generation_settings", out _) || S("role") == "router";
-            return looks ? new LlamaProps(S("build_info"), S("model_path"), S("model_alias"), I(r, "total_slots"), nctx, sleeping, S("role"), S("model_ftype")) : null;
+            // Bildeingabe (mmproj geladen): neuere llama-server melden "modalities": {"vision": true|false}; fehlt es, unbekannt
+            bool? vision = r.TryGetProperty("modalities", out var mo) && mo.ValueKind == System.Text.Json.JsonValueKind.Object
+                && mo.TryGetProperty("vision", out var vi) && vi.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False
+                ? vi.GetBoolean() : null;
+            return looks ? new LlamaProps(S("build_info"), S("model_path"), S("model_alias"), I(r, "total_slots"), nctx, sleeping, S("role"), S("model_ftype"), vision) : null;
         }
         catch { return null; }
     }

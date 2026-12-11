@@ -12,7 +12,7 @@ namespace StykkerLlm.Core;
 // Servers (nur llama.cpp), gesamt und gerade frei – so sieht ein Client, wie viele Anfragen gleichzeitig laufen können.
 public sealed record ProxyTarget(string Key, string Url, string? Model, BackendKind Kind, bool Ready, bool Loading,
     string ServerKey = "", bool Remote = false, string? PublicModel = null, string DisplayName = "", bool Cloud = false, string HostId = "",
-    int? ContextLength = null, int? Slots = null, int? SlotsIdle = null)
+    int? ContextLength = null, int? Slots = null, int? SlotsIdle = null, bool? Vision = null)
 {
     // Name, unter dem das Modell angeboten wird (Adressierung durch den Client)
     public string? EffectiveModel => string.IsNullOrEmpty(PublicModel) ? Model : PublicModel;
@@ -212,10 +212,11 @@ public class RouterProxy : RequestProxy
 
     protected override async Task<ProxyRoute?> RerouteAsync(ProxyRoute failed, ProxyFailure failure, byte[]? body, ProxyAttempts attempts, CancellationToken ct)
     {
-        // Bilder wurden beim ersten Versuch beschrieben; die Beschreibung ist nach Inhalt gemerkt, das geht hier ohne neue Anfrage
-        body = await DescribeImagesAsync(_targets, body, ct).ConfigureAwait(false);
         var next = await NextTargetAsync(failed.TargetKey, failed.Route, failure, body, attempts, ct).ConfigureAwait(false);
-        return next is { } n ? RouteTo(n.Target, body, n.Route) : null;
+        if (next is not { } n) return null;
+        // Bilder für ein Ersatzziel ohne Bildeingabe beschreiben; meist schon beim ersten Versuch geschehen (nach Inhalt gemerkt)
+        body = await DescribeImagesAsync(_targets, body, ct, n.Target).ConfigureAwait(false);
+        return RouteTo(n.Target, body, n.Route);
     }
 
     // Das Ziel für eine Anfrage mit Bild, oder null (kein Bild, nicht gesetzt oder Ziel nicht da)
@@ -223,8 +224,23 @@ public class RouterProxy : RequestProxy
     {
         var key = _visionKey;
         if (string.IsNullOrEmpty(key) || !HasImage(body)) return null;
+        if (SeesImages(AnswerTarget(targets, body))) return null;   // das Ziel kann Bilder selbst lesen
         return targets.FirstOrDefault(x => x.Key == key);
     }
+
+    // Das Ziel, das die Anfrage ohne Bild-Umleitung beantworten würde: ausdrücklich genannter Name, sonst das Standardziel.
+    // Nur ein bereites Ziel zählt – ist es offline, übernimmt vielleicht ein Ersatzziel, und von dem weiß man es nicht.
+    internal ProxyTarget? AnswerTarget(IReadOnlyList<ProxyTarget> targets, byte[]? body)
+    {
+        string? wanted = ReadModel(body);
+        var t = !string.IsNullOrWhiteSpace(wanted) && !wanted.Equals(VirtualModel, StringComparison.OrdinalIgnoreCase)
+            ? targets.FirstOrDefault(x => Matches(x, wanted)) : null;
+        t ??= DefaultTarget(targets);
+        return t is { Ready: true, Loading: false } ? t : null;
+    }
+
+    // Liest das Ziel Bilder selbst? Nur bei sicherem Ja (llama.cpp mit mmproj); unbekannt zählt als nein
+    internal static bool SeesImages(ProxyTarget? t) => t?.Vision == true;
 
     // Enthält eine Nachricht ein Bild? Anthropic: Block „type: image“; OpenAI: „type: image_url“. Nur die Typen werden gelesen.
     internal static bool HasImage(byte[]? body)
@@ -312,15 +328,18 @@ public class RouterProxy : RequestProxy
     // „Describe images only“: enthält die Anfrage ein Bild und ist das Vision-Ziel bereit, werden die Bilder durch seine
     // Beschreibung ersetzt. Das Gespräch (mit Werkzeugen und langem Verlauf) bleibt so beim Standardziel; ein kleines
     // Vision-Modell lehnt Agent-Aufgaben oft ab. Gilt für die Claude-App (Anthropic) und für OpenAI-Clients.
-    internal async Task<byte[]?> DescribeImagesAsync(IReadOnlyList<ProxyTarget> targets, byte[]? body, Func<ProxyTarget, string, string, Task<string>> describe)
+    // answer: das Ziel, das antworten wird, falls schon bekannt (Ersatzziel); sonst wird es wie beim Routen bestimmt
+    internal async Task<byte[]?> DescribeImagesAsync(IReadOnlyList<ProxyTarget> targets, byte[]? body, Func<ProxyTarget, string, string, Task<string>> describe,
+        ProxyTarget? answer = null)
     {
         if (!VisionDescribe || body == null || _visionKey is not { Length: > 0 } vk || !HasImage(body)) return body;
+        if (SeesImages(answer ?? AnswerTarget(targets, body))) return body;   // das Ziel bekommt die Bilder selbst
         if (targets.FirstOrDefault(x => x.Key == vk) is not { Ready: true } vt) return body;
         return await ReplaceImagesAsync(body, (url, key) => describe(vt, url, key)).ConfigureAwait(false);
     }
 
-    private Task<byte[]?> DescribeImagesAsync(IReadOnlyList<ProxyTarget> targets, byte[]? body, CancellationToken ct) =>
-        DescribeImagesAsync(targets, body, (vt, url, key) => DescribeImageAsync(vt, url, key, ct));
+    private Task<byte[]?> DescribeImagesAsync(IReadOnlyList<ProxyTarget> targets, byte[]? body, CancellationToken ct, ProxyTarget? answer = null) =>
+        DescribeImagesAsync(targets, body, (vt, url, key) => DescribeImageAsync(vt, url, key, ct), answer);
 
     // Ein Bild vom Vision-Ziel beschreiben lassen (OpenAI-Form, ein Bild je Anfrage); gemerkt nach Inhalt
     private async Task<string> DescribeImageAsync(ProxyTarget vt, string url, string key, CancellationToken ct)

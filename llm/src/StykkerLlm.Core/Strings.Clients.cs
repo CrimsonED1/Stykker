@@ -13,7 +13,7 @@ public static partial class Strings
         ClientAutoSet = "Safety check model set",
         ProxyVisionDescribeLabel = "Describe images only (recommended): the vision model says what is on each image, your default model answers",
         ProxyVisionDescribeOn = "Images are described as text for the default model", ProxyVisionDescribeOff = "Requests with images go to the vision model",
-        ProxyVisionSection = "Images", ProxyVisionLabel = "Vision model", ProxyVisionSet = "Vision model set",
+        ProxyVisionSection = "Images", ProxyVisionLabel = "Vision model (used only when the answering model cannot read images)", ProxyVisionSet = "Vision model set",
         ProxyVisionHint = "Requests that contain an image go to this model. Choose one that can read images, for example a cloud model; many local models cannot.",
         ProxyDebugLabel = "Debug: save the full text of every proxy request (logs\\proxy-debug, last 100)",
         ProxyDebugOn = "Proxy debug on: request texts go to logs\\proxy-debug", ProxyDebugOff = "Proxy debug off",

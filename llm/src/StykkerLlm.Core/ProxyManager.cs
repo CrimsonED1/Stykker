@@ -672,7 +672,7 @@ public sealed class ProxyManager : IDisposable
             // Die Kontextgröße mit anzeigen: macht den häufigen „Anfrage > Ziel-Kontext"-Fehler sofort sichtbar.
             var label = ctx is > 0 ? $" · ctx {ctx / 1024}k" : "";
             yield return new ProxyTarget($"{s.Key}|{model}", s.Url, model, s.Kind, s.Online, s.Loading,
-                ServerKey: s.Key, DisplayName: s.Name + label, ContextLength: ctx, Slots: slots, SlotsIdle: idle);
+                ServerKey: s.Key, DisplayName: s.Name + label, ContextLength: ctx, Slots: slots, SlotsIdle: idle, Vision: s.Props?.Vision);
             yield break;
         }
         var models = DistinctModels(s.Models);
