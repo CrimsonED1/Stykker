@@ -456,6 +456,15 @@ public sealed class ServerWatcher : IDisposable
                 }
                 if (maxTok <= 0 && remain >= 0) maxTok = n + remain;
 
+                // Basalt: eigene Feldnamen in /slots (tok_s, generated, prompt_tokens, prefill_done, reused, started), kein next_token
+                double serverTps = -1;
+                if (BasaltSlot.TryRead(s) is { } bs)
+                {
+                    task = bs.Task; n = bs.Generated; ctxNow = bs.CtxUsed; promptDone = bs.PromptDone; promptCached = bs.PromptCached;
+                    if (bs.MaxTokens > 0) maxTok = bs.MaxTokens;
+                    serverTps = bs.Tps;
+                }
+
                 double tps = 0;
                 if (busy)
                 {
@@ -464,6 +473,8 @@ public sealed class ServerWatcher : IDisposable
                         tps = (n - pv.N) / Math.Max(0.2, (now - pv.T).TotalSeconds);
                     // ... genauer: der Server-eigene 3-s-Wert aus dem Log, falls frisch
                     if (_live.TryGetValue(id, out var lv) && lv.Task == task && (now - lv.At).TotalSeconds < 6) tps = lv.Tg3;
+                    // ... bei Basalt: der eigene Wert des Servers aus /slots
+                    if (serverTps > 0) tps = serverTps;
                     sum += tps;
                     if (!_doneTasks.Contains((int)task)) running += n;
                     if (maxTok > 0) _maxTok[(int)task] = maxTok;
@@ -964,4 +975,24 @@ public sealed class ServerWatcher : IDisposable
         if (_doneTasks.Add(task)) { _doneOrder.Enqueue(task); if (_doneOrder.Count > 256) _doneTasks.Remove(_doneOrder.Dequeue()); }
         if (!fromLog) { _generatedDone += gen; RequestFinished?.Invoke(f); }
     }
+}
+
+// Ein Slot aus Basalts /slots (eigene Feldnamen statt llama.cpp's next_token/id_task). Gemessen an Basalt 0.7.3:
+// {"id":0,"is_processing":true,"state":"decoding","tok_s":192.2,"generated":53,"max_tokens":32768,"prompt_tokens":54916,
+//  "prefill_done":54916,"reused":54856,"ctx_used":54969,"started":1797094645.53,...}. prefill_done zählt die
+// wiederverwendeten Token mit; llama.cpp zählt sie nicht zu n_prompt_tokens_processed, darum hier abgezogen.
+internal sealed record BasaltSlot(long Task, int Generated, int CtxUsed, int PromptDone, int PromptCached, int MaxTokens, double Tps)
+{
+    public static BasaltSlot? TryRead(JsonElement s)
+    {
+        if (s.ValueKind != JsonValueKind.Object || s.TryGetProperty("next_token", out _) || !s.TryGetProperty("tok_s", out var tk)
+            || tk.ValueKind != JsonValueKind.Number || !s.TryGetProperty("generated", out _)) return null;
+        long task = s.TryGetProperty("started", out var st) && st.ValueKind == JsonValueKind.Number ? (long)(st.GetDouble() * 1000) : -1;
+        int prompt = Int(s, "prompt_tokens"), done = Int(s, "prefill_done"), reused = Int(s, "reused", -1);
+        int read = reused >= 0 ? Math.Max(0, done - reused) : done;
+        return new BasaltSlot(task, Int(s, "generated"), Int(s, "ctx_used", prompt), read, reused, Int(s, "max_tokens"), tk.GetDouble());
+    }
+
+    private static int Int(JsonElement e, string name, int def = 0) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : def;
 }
