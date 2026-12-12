@@ -53,6 +53,20 @@ public class DiscoveryTests
         Assert.AreEqual(8090, s.Params!.Port);
     }
 
+    // Basalt öffnet seinen Port schon beim Laden; /props antwortet dann 503. Erkannt wird es an der Kommandozeile, ohne Probe.
+    [TestMethod]
+    public async Task BasaltIsDetectedByCommandLine_WhileStillLoading()
+    {
+        var (p, h, d) = Make();
+        p.AddServer(41, "C:\\Python\\python.exe",
+            "python.exe -m serve.server --engine-bin E:\\basalt\\bin\\basalt.exe --model E:\\m\\Qwen4.basalt --port 8085", 8085);
+        h.Routes["127.0.0.1:8085/props"] = (HttpStatusCode.ServiceUnavailable, "{}");
+        var s = (await d.RunAsync()).Servers.Single();
+        Assert.AreEqual("name", s.DetectedBy);
+        Assert.AreEqual(8085, s.Port);
+        Assert.AreEqual(0, h.Requests.Count, "keine Probe nötig");
+    }
+
     [TestMethod]
     public async Task UnknownProgramIsDetectedByProps_AndCached()
     {

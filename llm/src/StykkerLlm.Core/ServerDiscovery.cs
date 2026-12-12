@@ -134,6 +134,10 @@ public sealed class ServerDiscovery
     // Basalt startet seinen Server als „python -m serve.server --engine-bin …\basalt.exe --model …\x.basalt“
     // und beantwortet /props wie llama.cpp. Erkannt wird es eng an der Engine (--engine-bin basalt[.exe]) oder einer .basalt-Modelldatei,
     // damit andere „serve.server“-Module draußen bleiben. Live geprüft 2026-12-12 mit Basalt 0.7.3.
+    internal static bool IsBasaltProcess(ProcEntry e) =>
+        (e.ExeName is "python" or "pythonw" or "python3" || e.ExeName.StartsWith("python3.", StringComparison.Ordinal))
+        && IsBasaltServer(e.Details?.CommandLine);
+
     internal static bool IsBasaltServer(string? commandLine)
     {
         var toks = CmdLine.Split(commandLine);
@@ -277,7 +281,9 @@ public sealed class ServerDiscovery
             if (NeedsCommandLineFirst(proc.ExeName)) Deepen(proc, pid);
             string host = PickHost(g.Select(l => l.Address));
 
-            if (IsLlamaName(proc.ExeName)) { found.Add(new Candidate(pid, start, port, host, proc, "name", null)); continue; }
+            // llama-server am Namen, Basalt an der Kommandozeile: beide sofort, ohne Probe. Basalt öffnet den Port schon beim
+            // Laden, /props antwortet dann noch nicht; die Probe gab nach wenigen Versuchen auf und der Server blieb unsichtbar.
+            if (IsLlamaName(proc.ExeName) || IsBasaltProcess(proc)) { found.Add(new Candidate(pid, start, port, host, proc, "name", null)); continue; }
             if (IsExcludedFromProbe(proc)) continue;
 
             var key = (pid, start, port);
