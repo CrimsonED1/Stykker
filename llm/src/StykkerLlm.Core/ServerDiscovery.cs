@@ -113,7 +113,7 @@ public sealed class ServerDiscovery
                 if (toks[i] != "-m") { i++; continue; }
                 var wert = toks[i + 1];
                 if (!LooksLikeModule(wert)) return false;          // Modelldatei: prüfen
-                return !VllmApi.MentionsVllm(e.Details?.CommandLine);   // Modul: nur vLLM darf durch
+                return !VllmApi.MentionsVllm(e.Details?.CommandLine) && !IsBasaltServer(e.Details?.CommandLine);   // Modul: nur vLLM und Basalt dürfen durch
             }
             return false;
         }
@@ -127,6 +127,22 @@ public sealed class ServerDiscovery
             if (IsWslRelayName(exe)) return false;
             var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             if (!string.IsNullOrEmpty(win) && path.StartsWith(win + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    // Basalt startet seinen Server als „python -m serve.server --engine-bin …\basalt.exe --model …\x.basalt“
+    // und beantwortet /props wie llama.cpp. Erkannt wird es eng an der Engine (--engine-bin basalt[.exe]) oder einer .basalt-Modelldatei,
+    // damit andere „serve.server“-Module draußen bleiben. Live geprüft 2026-12-12 mit Basalt 0.7.3.
+    internal static bool IsBasaltServer(string? commandLine)
+    {
+        var toks = CmdLine.Split(commandLine);
+        for (int i = 1; i < toks.Count; i++)
+        {
+            var t = toks[i];
+            if (t.EndsWith(".basalt", StringComparison.OrdinalIgnoreCase)) return true;
+            if (t.Equals("--engine-bin", StringComparison.OrdinalIgnoreCase) && i + 1 < toks.Count
+                && ProcPath.Stem(toks[i + 1]).Equals("basalt", StringComparison.OrdinalIgnoreCase)) return true;
         }
         return false;
     }

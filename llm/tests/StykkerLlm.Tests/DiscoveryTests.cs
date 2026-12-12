@@ -146,6 +146,11 @@ public class DiscoveryTests
         Assert.IsTrue(ServerDiscovery.IsExcludedFromProbe(Py("python -m http.server 8000")), "sonstige Module auch");
         Assert.IsFalse(ServerDiscovery.IsExcludedFromProbe(Py("python -m vllm.entrypoints.openai.api_server --model Qwen")),
             "vLLM kommt durch");
+        Assert.IsFalse(ServerDiscovery.IsExcludedFromProbe(Py(@"C:\Python\python.exe -m serve.server --engine-bin E:\basalt\bin\basalt.exe --model E:\m\Qwen4.basalt --port 8085")),
+            "Basalt kommt durch (Engine und .basalt-Modell)");
+        Assert.IsFalse(ServerDiscovery.IsExcludedFromProbe(Py(@"python -m serve.server --engine-bin /opt/basalt/bin/basalt --port 8080")),
+            "Basalt unter Linux: Engine ohne .exe");
+        Assert.IsTrue(ServerDiscovery.IsExcludedFromProbe(Py("python -m serve.server --port 8085")), "ein anderes serve.server bleibt außen vor");
         Assert.IsFalse(ServerDiscovery.IsExcludedFromProbe(Py(@"C:\Python\python.exe server.py --port 8081")),
             "ohne -m wird wie bisher geprüft");
     }
