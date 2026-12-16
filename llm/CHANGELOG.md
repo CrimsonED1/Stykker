@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 ### Added
+- **Memory and context balance on the server card:** a bar *weights · kv · buf* with *+12k ctx would fit* (or *no
+  headroom*), and one context bar per slot (cache hit hatched, prompt, generated, free, *3.1k / 8k*, *near limit*)
+  instead of the slot tiles.
 - **Long recordings across server restarts.** A recording of all servers keeps running when a llama-server ends and
   starts again, on the same or another port, with another model; new servers join on their own. Each stretch is a
   *segment* with model file, port, start and end. A recording of all servers may also start before any server runs.

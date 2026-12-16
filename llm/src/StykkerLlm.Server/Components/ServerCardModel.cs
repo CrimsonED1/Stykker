@@ -8,8 +8,11 @@ namespace StykkerLlm.Server.Components;
 // Karte zeigt dann ein gedämpftes „–“ an seinem festen Platz.
 // Reading: Fortschritt beim Lesen des Prompts, solange der Slot liest und der Server den Cache meldet (sonst null)
 public sealed record CardSlot(int Id, string State, double Frac, double Tps, long Generated, int CtxUsed, int CtxMax, bool Full = false,
-    PromptReading? Reading = null)
+    PromptReading? Reading = null, int Cached = -1)
 {
+    // Kontextbalken des Slots mit Cache-Anteil (Platz 2), Rechnung in Core (SlotBar)
+    public SlotBar Bar => SlotBar.Of(CtxUsed, CtxMax, (int)Math.Min(int.MaxValue, Generated), Cached, State != "idle");
+
     // Kontext-Balken des Slots (Stufe, Anteil, Tooltip); die Rechnung steht in Core (SlotContextFill)
     public CtxFill Ctx => SlotContextFill.Of(CtxUsed, CtxMax);
 }
@@ -62,7 +65,9 @@ public sealed class ServerCardModel
     public double? SpillGb { get; init; }
     public int? SlowerPct { get; init; }          // „langsamer als sonst“ (U11), null = kein Hinweis
     public LatencyStats? Latency { get; init; }   // Median Prompt-t/s und Zeit bis zum ersten Token (ServerLatency), null = Host
-    public IdleInfo? Idle { get; init; }          // Leerlauf und geplantes Entladen (IdleUnload), null = arbeitet, kurz still oder Host
+    public IdleInfo? Idle { get; init; }
+    // Speicher- und Kontextbilanz (Platz 2): Gewichte, KV, Puffer und „+Nk ctx would fit“; null = Host, kein llama.cpp, unbekannt
+    public MemBudget? Memory { get; init; }          // Leerlauf und geplantes Entladen (IdleUnload), null = arbeitet, kurz still oder Host
     // Mixture of Experts aus dem GGUF-Kopf: (je Token aktiv, Experten, aktive Parameter als Text); null = dicht oder unbekannt
     public (int Used, int Count, string Active)? Moe { get; init; }
 
@@ -94,7 +99,7 @@ public sealed class ServerCardModel
         .OrderByDescending(r => r.SecondsLeft ?? 0).FirstOrDefault();
 
     public static ServerCardModel From(ServerWatcher s, RecordingSession? rec, HistoryEntry? usual = null, Profile? profile = null,
-        IEnumerable<ProxyRecord>? proxy = null)
+        IEnumerable<ProxyRecord>? proxy = null, double? freeGpuGb = null)
     {
         var slots = s.Slots.Select(Slot).ToList();
         var latency = ServerLatency.Of(s.Finished, proxy ?? Array.Empty<ProxyRecord>(), s.Key);
@@ -121,6 +126,10 @@ public sealed class ServerCardModel
             Latency = latency,
             Idle = IdleUnload.Idle(profile, s, DateTime.Now),
             Moe = MoeOf(s.Kind == BackendKind.LlamaCpp ? modelPath : null),
+            Memory = s.Kind == BackendKind.LlamaCpp && s.Online && !s.Loading
+                ? MemoryBudget.Of(Gguf.TryRead(modelPath), s.Info.Params, s.Buffers,
+                    s.Slots.Count > 0 ? s.Slots.Sum(v => v.CtxMax) : s.Props?.NCtx ?? 0, s.VramGb, freeGpuGb)
+                : null,
         };
     }
 
@@ -159,7 +168,7 @@ public sealed class ServerCardModel
         var reading = PromptReading.Of(v);
         double frac = reading?.Frac ?? (v.Busy && v.CtxMax > 0 ? Math.Clamp((double)v.CtxUsed / v.CtxMax, 0, 1) : 0);
         return new(v.Id, SlotState(v.Busy, v.ReadingPrompt), frac, v.Tps, v.Generated, v.CtxUsed, v.CtxMax,
-            v.Busy && CtxPressure.IsNearlyFull(v), reading);
+            v.Busy && CtxPressure.IsNearlyFull(v), reading, v.PromptCached);
     }
 
     public static string SlotState(bool busy, bool reading) => !busy ? "idle" : reading ? "read" : "gen";

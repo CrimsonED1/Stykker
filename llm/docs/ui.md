@@ -33,6 +33,14 @@ only**: it shows the state and sends the user to the web UI for anything that ch
 | 15 | Bug report: zip with logs, settings, state (no secrets) + GitHub issue link | `/bugreport` |
 | 16 | Keyboard shortcuts (`?`), empty pages with the next step | everywhere |
 
+## UI top 10 (Dec 2026)
+
+What the ten ideas of the UI round added, and where the logic lives:
+
+| # | What | Where |
+|---|---|---|
+| 1 | **Memory and context balance per server:** a bar *weights · kv · buf* under the chart (weights from the load log, else the GGUF header; KV cache estimated for the set context; buffers = the rest of the measured VRAM), with *+Nk ctx would fit* / *no headroom* / *model max ctx* from the VRAM free now. One context bar per slot instead of the slot tiles: prompt from cache (hatched), prompt read, generated, free (outline), *3.1k / 8k*, *near limit* from 90 % (`CtxPressure.NearlyFull`, the same threshold as everywhere) | `Core/MemoryBudget.cs` (`MemoryBudget`, `SlotBar`), `ServerCard.razor` |
+
 ## Terminal display (`stykker`)
 
 Read-only view of the server state (`StateSnapshot`): no input line, no commands, no options in a release build.
