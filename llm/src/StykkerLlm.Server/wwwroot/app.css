@@ -452,6 +452,28 @@ html.shell .hchip .mini i{transition:none;box-shadow:none}
 .mc.na,.mc.na .ic{color:color-mix(in srgb,var(--muted) 70%,transparent)}.mc.na b{font-weight:400}
 .mc.warn,.mc.warn .ic{color:var(--warn)}
 .hd5 .mc.port{color:var(--muted)}.hd5 .mc.port b{font-weight:400}
+/* UI-Top-10 Platz 9: Kurve über die volle Breite mit Skala, Durchschnitt, Spitze und Anfragespur */
+.body2{flex-direction:column;gap:4px}
+.spark .grid{stroke:rgb(var(--ink-rgb)/.08);stroke-width:1;stroke-dasharray:2 4;vector-effect:non-scaling-stroke}
+.spark-wrap .lbl.ml{left:6px;margin-top:-6px}
+.avgline{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgb(var(--warn-rgb)/.75);pointer-events:auto}
+.avgline em{position:absolute;right:4px;top:-14px;font:10px var(--font-mono);font-style:normal;color:var(--warn);background:rgb(var(--bg-rgb)/.55);padding:0 3px;border-radius:3px}
+.peakmark{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--b);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--b) calc(var(--glow)*30%),transparent),0 0 10px 3px color-mix(in srgb,var(--b) calc(var(--glow)*50%),transparent)}
+.peakmark b{position:absolute;left:8px;top:-7px;font:600 10px var(--font-mono);color:var(--ink);white-space:nowrap;text-shadow:0 0 6px color-mix(in srgb,var(--b) calc(var(--glow)*60%),transparent)}
+.peakmark.below b{top:4px}.peakmark.left b{left:auto;right:8px}
+.spark-tip{animation:tip-flash .9s ease-out 1}
+@keyframes tip-flash{0%{box-shadow:0 0 0 6px color-mix(in srgb,var(--b) calc(var(--glow)*45%),transparent),0 0 18px 8px color-mix(in srgb,var(--b) calc(var(--glow)*60%),transparent)}}
+.reqlane{position:relative;height:8px;border-radius:2px;background:rgb(var(--ink-rgb)/.04)}
+.reqlane i{position:absolute;top:1px;bottom:1px;min-width:2px;border-radius:2px;background:color-mix(in srgb,var(--b) 55%,transparent)}
+.reqlane i.run{background:color-mix(in srgb,var(--b) 35%,transparent);outline:1px solid var(--b);box-shadow:0 0 6px color-mix(in srgb,var(--b) calc(var(--glow)*60%),transparent)}
+.reqlane i.bad{background:rgb(var(--warn-rgb)/.7)}
+html.shell .spark-tip{animation:none}
+html.shell .peakmark,html.shell .reqlane i.run{box-shadow:none}
+html.shell .peakmark b{text-shadow:none}
+html[data-theme=titan] .peakmark{background:var(--disp-ink)}
+html[data-theme=titan] .peakmark b{color:var(--disp-ink)}
+html[data-theme=titan] .avgline em{background:var(--disp);color:var(--amber)}
 /* UI-Top-10 Platz 2: Kontextbalken je Slot (statt Kacheln) und Speicherbilanz der Karte */
 .slotbars{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .sbar{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:8px;align-items:center;font:11px var(--font-mono);color:var(--muted)}

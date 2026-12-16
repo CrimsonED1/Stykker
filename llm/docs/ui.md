@@ -40,6 +40,7 @@ What the ten ideas of the UI round added, and where the logic lives:
 | # | What | Where |
 |---|---|---|
 | 1 | **Memory and context balance per server:** a bar *weights · kv · buf* under the chart (weights from the load log, else the GGUF header; KV cache estimated for the set context; buffers = the rest of the measured VRAM), with *+Nk ctx would fit* / *no headroom* / *model max ctx* from the VRAM free now. One context bar per slot instead of the slot tiles: prompt from cache (hatched), prompt read, generated, free (outline), *3.1k / 8k*, *near limit* from 90 % (`CtxPressure.NearlyFull`, the same threshold as everywhere) | `Core/MemoryBudget.cs` (`MemoryBudget`, `SlotBar`), `ServerCard.razor` |
+| 2 | **Card chart as an instrument:** the time axis spans the samples there are (at least 60 s) so the curve fills the width; scale top/middle/0, dashed *avg* line (active samples), a glowing mark with the number on the peak, under it an 8 px request lane (one bar per request from the log, running ones with a bright edge, cancelled or cut off in amber). The end point flashes once per new value (not in the window) | `Core/SparkChart.cs`, `ServerWatcher.RequestSpans`, `ServerCard.razor` |
 
 ## Terminal display (`stykker`)
 

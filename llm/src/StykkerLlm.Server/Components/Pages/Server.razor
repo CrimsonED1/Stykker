@@ -59,7 +59,7 @@ else
         <div class="dt-kpi dt-tps" data-s="@state">
             @if (m.History.Length > 1)
             {
-                <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><polygon class="area" points="@m.SparkArea()" /><polyline class="line" fill="none" points="@m.SparkPoints()" /></svg>
+                <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><polygon class="area" points="@m.Chart.Area()" /><polyline class="line" fill="none" points="@m.Chart.Points()" /></svg>
             }
             <span class="dt-kl">@Strings.DetNowTps</span>
             <span class="dt-kv">@(m.Current > 0 ? m.Current.ToString("0.0", CultureInfo.InvariantCulture) : "–")<small>t/s</small></span>

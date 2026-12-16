@@ -129,12 +129,31 @@
     else
     {
         <div class="body2">
+            @{ var ch = m.Chart; var sc = ch.Scale; }
             <div class="spark-wrap">
-                <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none"><polygon class="area" points="@m.SparkArea()" />@foreach (var b in m.ReadBands()) { <rect class="readband" x="@b.X" y="0" width="@b.W" height="70"><title>@b.Tip</title></rect> }<polyline class="glow1" points="@m.SparkPoints()" /><polyline class="glow2" points="@m.SparkPoints()" /><polyline class="line" fill="none" points="@m.SparkPoints()" /></svg>
-                @if (m.Current > 0 && m.SparkTipTop() is { } tip) { <span class="spark-tip" style="top:@(tip)%"></span> }
-                <span class="lbl tl">@m.SparkMax.ToString("0", CultureInfo.InvariantCulture)</span>
-                <span class="lbl bl">@SparkAgo</span>
+                <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none"><line class="grid" x1="0" x2="300" y1="@ch.MidY" y2="@ch.MidY" /><polygon class="area" points="@ch.Area()" />@foreach (var b in m.ReadBands()) { <rect class="readband" x="@b.X" y="0" width="@b.W" height="70"><title>@b.Tip</title></rect> }<polyline class="glow1" points="@ch.Points()" /><polyline class="glow2" points="@ch.Points()" /><polyline class="line" fill="none" points="@ch.Points()" /></svg>
+                @if (ch.AvgTopPct is double avgTop)
+                {
+                    <span class="avgline" style="top:@P(avgTop)%" title="@Strings.ChartAvgTip"><em>@ch.AvgLabel</em></span>
+                }
+                @if (ch.PeakMark is { } pk)
+                {
+                    <span class="peakmark @(pk.TopPct < 25 ? "below" : "") @(pk.LeftPct > 85 ? "left" : "")" style="left:@P(pk.LeftPct)%;top:@P(pk.TopPct)%" title="@Strings.ChartPeakTip"><b>@pk.Text</b></span>
+                }
+                @if (m.Current > 0 && ch.TipTopPct is double tip) { <span class="spark-tip" @key="TipKey" style="top:@P(tip)%"></span> }
+                <span class="lbl tl">@sc.Top</span>
+                <span class="lbl ml" style="top:@P(ch.MidTopPct)%">@sc.Mid</span>
+                <span class="lbl bl">@ch.Ago</span>
             </div>
+            @if (ch.Count >= 2)
+            {
+                <div class="reqlane" role="img" aria-label="@Strings.ChartLane">
+                    @foreach (var rq in ch.Spans(m.Requests))
+                    {
+                        <i class="@(rq.Running ? "run" : "") @(rq.Problem ? "bad" : "")" style="left:@P(rq.X)%;width:@P(rq.W)%" title="@rq.Tip"></i>
+                    }
+                </div>
+            }
         </div>
         @* Platz 2: je Slot ein Kontextbalken (Cache schraffiert, Prompt, erzeugt, frei als Kontur) statt der Kacheln *@
         @if (m.Slots.Count > 0)
@@ -207,6 +226,11 @@
     [Parameter] public EventCallback OnRecord { get; set; }
     [Parameter] public EventCallback OnStop { get; set; }
     [Parameter] public EventCallback<string> OnUnload { get; set; }
+
+    // neuer Schlüssel je Messwert: der Endpunkt wird neu gezeichnet und glimmt einmal auf (CSS tip-flash)
+    private string TipKey => Model.History.Length + ":" + (Model.History.Length > 0 ? Model.History[^1] : 0).ToString(CultureInfo.InvariantCulture);
+
+    private static string P(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
     private string PromptHref => Model.IsLocal ? $"prompt?server={Uri.EscapeDataString(Model.Key)}" : "prompt";
 

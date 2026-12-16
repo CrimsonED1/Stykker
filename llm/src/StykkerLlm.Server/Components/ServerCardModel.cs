@@ -119,7 +119,7 @@ public sealed class ServerCardModel
             CtxPerSlot = s.Slots.Count > 0 ? s.Slots.Max(v => v.CtxMax) : s.Props?.NCtx,
             Queue = s.QueueCount, DraftRate = s.SpecActive ? (double)s.Spec.Accepted / Math.Max(1, s.Spec.Drafted) : null,
             Clients = s.Clients, Slots = slots, Models = s.Models.ToList(), History = hist,
-            ReadPhases = s.ReadPhases(),
+            ReadPhases = s.ReadPhases(), Requests = s.RequestSpans(),
             Recording = rec != null, RecordingSince = rec?.Started,
             SpillGb = ServerWatcher.SpillGb(s.Models, s.SharedGb),
             SlowerPct = usual == null ? null : SpeedHint.SlowerPercent(s.AverageActive(), hist.Count(v => v > 0), usual.MeanTps, usual.TpsCount),
@@ -178,22 +178,12 @@ public sealed class ServerCardModel
         "ollama" => BackendKind.Ollama, "lmstudio" or "lm studio" => BackendKind.LmStudio, "vllm" => BackendKind.Vllm, _ => BackendKind.LlamaCpp,
     };
 
-    // ── Kurve: Punkte im 300×70-Rahmen, oben 10 % Luft (wie bisher im Monitor) ──
-    private double Scale => Math.Max(10, Math.Ceiling(Math.Max(Peak, History.DefaultIfEmpty(0).Max()) / 10) * 10);
+    // ── Kurve (Platz 9): Geometrie in Core (SparkChart), Zeitachse auf die vorhandenen Proben skaliert ──
+    private SparkChart? _chart;
+    public SparkChart Chart => _chart ??= new SparkChart(History, Avg);
 
-    public string SparkPoints()
-    {
-        int n = History.Length;
-        if (n < 2) return "";
-        var sb = new System.Text.StringBuilder();
-        for (int i = 0; i < n; i++)
-        {
-            double x = 300.0 * (ServerWatcher.HistoryLength - n + i) / (ServerWatcher.HistoryLength - 1);
-            double y = 68 - 64 * Math.Min(Scale, History[i]) / Scale;
-            sb.Append(F(x)).Append(',').Append(F(y)).Append(' ');
-        }
-        return sb.ToString();
-    }
+    // Anfragen als Spur unter der Kurve (fertig und laufend), Probenindizes wie History
+    public IReadOnlyList<RequestSpan> Requests { get; init; } = Array.Empty<RequestSpan>();
 
     // Lesephasen als farbige Bänder hinter der Kurve: Position und Breite im 300er-Rahmen, Tooltip je Band
     public IEnumerable<ReadBand> ReadBands()
@@ -203,25 +193,10 @@ public sealed class ServerCardModel
         foreach (var p in ReadPhases)
         {
             if (p.From < 0 || p.To >= n || p.From > p.To) continue;
-            double x0 = XAt(p.From, n), x1 = XAt(p.To, n);
+            double x0 = Chart.X(p.From), x1 = Chart.X(p.To);
             yield return new ReadBand(F(x0), F(Math.Max(2, x1 - x0 + 1.5)), Strings.ReadPhaseTip(p.Tokens, p.Seconds, p.Reused));
         }
     }
-
-    private static double XAt(int i, int n) => 300.0 * (ServerWatcher.HistoryLength - n + i) / (ServerWatcher.HistoryLength - 1);
-
-    public string SparkArea()
-    {
-        int n = History.Length;
-        if (n < 2) return "";
-        double x0 = 300.0 * (ServerWatcher.HistoryLength - n) / (ServerWatcher.HistoryLength - 1);
-        return $"{F(x0)},70 {SparkPoints()}300,70";
-    }
-
-    // Höhe des Leuchtpunkts am Ende in Prozent der Kurvenhöhe
-    public string? SparkTipTop() => History.Length < 2 ? null : F((68 - 64 * Math.Min(Scale, History[^1]) / Scale) / 70 * 100);
-
-    public double SparkMax => Scale;
 
     private static string F(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
 }
