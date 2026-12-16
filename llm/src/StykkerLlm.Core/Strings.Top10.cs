@@ -89,4 +89,16 @@ public static partial class Strings
     public const string FavRow = "Favorites";
     public static string FavTip(int n, string name, bool running) => running ? $"{n}: jump to {name}" : $"{n}: start {name}";
     public static string VariantOfText(string name) => $"variant of {name}";
+
+    // ── Platz 8: Gesundheitsbefund ──
+    public const string HealthOk = "OK", HealthWarn = "Check", HealthBad = "Problem", HealthTitle = "Health";
+    public static string HealthMore(int n) => $"+{n} more";
+    public static string HealthLost(string name, string? cause) => $"{name} stopped" + (string.IsNullOrEmpty(cause) ? "." : $": {cause}");
+    public static string HealthSpill(string name, string gb) => $"{name} spills {gb} GB into shared memory, so it runs slower.";
+    public static string HealthVramFull(string free, string model) => $"VRAM is full ({free} GB free) and Ollama keeps {model} loaded.";
+    public static string HealthPaging(string name) => $"{name} reads its model from disk while it generates (paging).";
+    public static string HealthCtx(string name, int slot, int pct) => $"{name} slot {slot}: context {pct} % full, the server will cut the prompt or the answer.";
+    public static string HealthSlower(string name, int pct) => $"{name} is {pct} % slower than usual.";
+    public static string HealthAllGood(int servers, string? free) => $"All good: {servers} server{(servers == 1 ? "" : "s")} online" + (free != null ? $", {free} GB VRAM free." : ".");
+    public static string HealthUnload(string gb) => $"Unload Ollama ({gb} GB)";
 }

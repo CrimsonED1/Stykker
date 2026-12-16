@@ -7,7 +7,7 @@
     var st = m.State;
     string F1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
 }
-<article id="srv-@m.Port" class="card srv @(st == "gen" || st == "read" ? "busy" : "") @(st == "off" ? "off" : "") @(m.SlowerPct != null || m.SpillGb != null ? "warnstripe" : "") @(m.JustReady ? "just-ready" : "")" style="--b:var(@m.BackendVar)">
+<article id="srv-@m.Port" class="card srv @(st == "gen" || st == "read" ? "busy" : "") @(st == "off" ? "off" : "") @(m.SlowerPct != null || m.SpillGb != null || Flagged ? "warnstripe" : "") @(m.JustReady ? "just-ready" : "")" style="--b:var(@m.BackendVar)">
     <div class="hd5">
         <span class="bk" title="@m.Backend"><Icon Name="@m.BackendIcon" Title="@m.Backend" /></span>
         <span class="ttl" title="@(m.ProfileName is { } pn ? Strings.CardProfileTip(pn, m.Name, m.Model) : m.Model)">
@@ -273,6 +273,8 @@
     [Parameter] public EventCallback<RestartRequest> OnRestart { get; set; }
     [Parameter] public IReadOnlyList<(string Id, string Name)> SwapProfiles { get; set; } = Array.Empty<(string, string)>();
     [Parameter] public RestartStatus? RestartState { get; set; }
+    // Platz 8: der Gesundheitsbefund betrifft diese Karte (Warnstreifen)
+    [Parameter] public bool Flagged { get; set; }
 
     private bool _menuOpen;
     private int? _ctx, _slots;

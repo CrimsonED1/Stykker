@@ -452,6 +452,23 @@ html.shell .hchip .mini i{transition:none;box-shadow:none}
 .mc.na,.mc.na .ic{color:color-mix(in srgb,var(--muted) 70%,transparent)}.mc.na b{font-weight:400}
 .mc.warn,.mc.warn .ic{color:var(--warn)}
 .hd5 .mc.port{color:var(--muted)}.hd5 .mc.port b{font-weight:400}
+/* UI-Top-10 Platz 8: Gesundheitsbefund oben, Warnstreifen an der betroffenen Karte */
+.health{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-left:4px solid var(--good);border-radius:var(--radius-sm);background:rgb(var(--good-rgb)/.05);font-size:13px}
+.health.h-warn{border-left-color:var(--warn);background:rgb(var(--warn-rgb)/.07)}
+.health.h-bad{border-left-color:var(--bad);background:rgb(var(--bad-rgb)/.08)}
+.h-word{display:inline-flex;gap:4px;align-items:center;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:11px}
+.h-ok .h-word{color:var(--good)}.h-warn .h-word{color:var(--warn)}.h-bad .h-word{color:var(--bad)}
+.h-warn>.h-word{text-shadow:0 0 8px rgb(var(--warn-rgb)/calc(var(--glow)*.6))}
+.h-bad>.h-word{text-shadow:0 0 8px rgb(var(--bad-rgb)/calc(var(--glow)*.6))}
+.h-text{flex:1 1 260px;min-width:0}
+.h-more{flex:1 1 100%;font-size:12px}.h-more>summary{cursor:pointer;color:var(--muted)}
+.h-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:4px 0;border-top:1px solid var(--line)}
+.card.srv.warnstripe{background-image:repeating-linear-gradient(-45deg,rgb(var(--warn-rgb)/.85) 0 6px,transparent 6px 12px);background-size:100% 3px;background-repeat:no-repeat;background-position:top left}
+html.shell .h-word{text-shadow:none!important}
+html[data-theme=titan] .health{border-radius:0;background:var(--disp);color:var(--disp-ink)}
+html[data-theme=titan] .h-ok .h-word{color:var(--phos)}html[data-theme=titan] .h-warn .h-word{color:var(--amber)}
+[data-view=small] .health{position:sticky;top:0;z-index:5;font-size:12px;padding:6px 10px}
+[data-view=small] .health .h-text{flex-basis:100%}
 /* UI-Top-10 Platz 10: Favoriten-Chips (Tasten 1–9), Stern, Varianten unter dem Profil, Speichern mit Diff */
 .favs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .fav{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 5px;border-radius:999px;font-size:12px}

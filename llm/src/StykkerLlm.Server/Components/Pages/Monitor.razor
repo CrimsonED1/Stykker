@@ -41,6 +41,33 @@
 <div class="mon">
 <div class="mon-area mon-run">
 <h3 class="sec">@Strings.SectionRunning</h3>
+@* Platz 8: Gesundheitsbefund – der wichtigste Satz mit einem Knopf; weitere aufklappbar. Auf dem Handy der Kopf des Blicks *@
+@{ var health = Health(e); var flagged = HealthCheck.Flagged(health); var top = health[0]; }
+<div class="health h-@top.Level.ToString().ToLowerInvariant()" role="status">
+    <span class="h-word"><Icon Name="@top.Icon" Class="sm" />@top.Word</span>
+    <span class="h-text">@top.Text</span>
+    @if (top.Action != null && CanWrite && !ro)
+    {
+        <button class="ib txt" @onclick="() => ActArg2(top.Action!, top.Arg ?? string.Empty, top.Arg2 ?? string.Empty)"><Icon Name="eject" />@top.ActionLabel</button>
+    }
+    @if (top.ServerKey != null && e.Registry.Servers.FirstOrDefault(x => x.Key == top.ServerKey) is { } hsv)
+    {
+        <button class="ib" title="@hsv.Name" aria-label="@hsv.Name" @onclick='() => JS.InvokeVoidAsync("stykkerScrollTo", "srv-" + hsv.Info.Port)'><Icon Name="down" /></button>
+    }
+    @if (health.Count > 1)
+    {
+        <details class="h-more">
+            <summary>@Strings.HealthMore(health.Count - 1)</summary>
+            @foreach (var h in health.Skip(1))
+            {
+                var hh = h;
+                <div class="h-row h-@h.Level.ToString().ToLowerInvariant()"><span class="h-word"><Icon Name="@h.Icon" Class="sm" />@h.Word</span><span>@h.Text</span>
+                    @if (h.Action != null && CanWrite && !ro) { <button class="ib txt" @onclick="() => ActArg2(hh.Action!, hh.Arg ?? string.Empty, hh.Arg2 ?? string.Empty)">@h.ActionLabel</button> }
+                </div>
+            }
+        </details>
+    }
+</div>
 @* Platz 10: Favoriten als Chips, Tasten 1–9 (ui.js klickt #fav-N); laufend = zur Karte springen, sonst starten *@
 @if (e.Library.Favorites is { Count: > 0 } favs)
 {
@@ -63,7 +90,7 @@
 @foreach (var s in e.Registry.Servers)
 {
     var sv = s;
-    <ServerCard Model="ServerCardModel.From(sv, e.Recorder.Sessions.FirstOrDefault(r => r.Target == sv.Key), UsualFor(sv), e.Library.FindProfile(sv.Info), recentProxy, gpuFree)" CanWrite="CanWrite && !ro"
+    <ServerCard Model="ServerCardModel.From(sv, e.Recorder.Sessions.FirstOrDefault(r => r.Target == sv.Key), UsualFor(sv), e.Library.FindProfile(sv.Info), recentProxy, gpuFree)" CanWrite="CanWrite && !ro" Flagged="flagged.Contains(sv.Key)"
                 Served="px.IsServed(sv.Key)" ProxyRunning="px.Running" SparkAgo="@SparkAgo"
                 OnServe="() => Serve(sv)" OnSave="() => SaveCard(sv)"
                 OnRecord='() => Act(e.Recorder.Sessions.Any(r => r.Target == sv.Key) ? "record.stop" : "record.start", sv.Key)'
@@ -826,6 +853,24 @@
     {
         "live" => "s-gen", "clean" => "r-ok", "crashed" => "e-crash", "lost" => "e-crash", "outside" => "e-kill", _ => "s-idle",
     };
+
+    // ── Platz 8: Gesundheitsbefund aus den vorhandenen Hinweisen ──
+    private List<HealthFinding> Health(MonitorEngine e)
+    {
+        var list = e.Registry.Servers.Select(s =>
+        {
+            var usual = UsualFor(s);
+            int n = 0; for (int i = 0; i < s.HistoryCount; i++) if (s.HistoryAt(i) > 0) n++;
+            var worst = CtxPressure.Worst(s.Slots);
+            return new HealthServer(s.Key, s.Name, s.Kind, s.Online,
+                usual == null ? null : SpeedHint.SlowerPercent(s.AverageActive(), n, usual.MeanTps, usual.TpsCount),
+                ServerWatcher.SpillGb(s.Models, s.SharedGb), s.Kind == BackendKind.LlamaCpp && s.Paging.PagingNow(DateTime.Now),
+                worst != null ? CtxPressure.Fraction(worst) : 0, worst?.Id, s.Models, s.Current > 0);
+        }).ToList();
+        var g = e.Gpu;
+        return HealthCheck.All(list, Host.LastLost, DateTime.Now,
+            g is { MemTotalGb: > 0 } ? Math.Max(0, g.MemTotalGb - g.MemUsedGb) : null, g is { MemTotalGb: > 0 } ? g.MemTotalGb : null);
+    }
 
     // ── Platz 10: Save mit Diff, Varianten, Favoriten ──
     private (ServerWatcher Server, Profile Origin)? _save;
