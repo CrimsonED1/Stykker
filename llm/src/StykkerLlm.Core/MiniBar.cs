@@ -153,6 +153,16 @@ public static class MiniBar
             g.Throttled ? Strings.GpuClocksLimited + ": " + g.ThrottleText() : Strings.GpuClocksFree);
     }
 
+    // Die eingeklappte Leiste (HwRail): nur der Wert, bei Anteilen ein Prozent, bei der Temperatur die Grad. Fehlt der Wert: „–“.
+    // Ohne Anteil (Raten ohne bekannte Verbindung) bleibt der Text stehen, die Leiste kürzt ihn.
+    public static string Compact(MiniCell c)
+    {
+        if (c.Missing) return None;
+        if (c.Key == "temp") return c.Value.Replace(" °C", "°", StringComparison.Ordinal);
+        if (c.Fraction is double f && double.IsFinite(f)) return Math.Round(100 * Math.Clamp(f, 0, 1)).ToString("0", Inv) + "%";
+        return c.Value;
+    }
+
     // Zwei Raten in einer Einheit („10.6 / 23.8 MB/s“), damit die Zahlen sich vergleichen lassen
     public static string Pair(double a, double b)
     {

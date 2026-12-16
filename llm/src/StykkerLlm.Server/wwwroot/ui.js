@@ -44,6 +44,13 @@
     applyMiniBar();
     applyLabels();
 
+    // Hardware-Leiste rechts (HwRail, Variante C): ausgeklappt oder eingeklappt, je Browser gemerkt; ausgeklappt ist der Standard.
+    // html[data-hw-rail] setzt dieses Skript schon vor dem ersten Bild, damit die Leiste nicht umspringt.
+    const RAIL_KEY = 'stykker.hwRail';
+    const railRead = () => { try { return localStorage.getItem(RAIL_KEY) !== 'closed'; } catch (e) { return true; } };
+    function applyRail() { root.dataset.hwRail = railRead() ? 'open' : 'closed'; }
+    applyRail();
+
     // Thema: html[data-theme] = dark | titan. Die Wahl kommt vom Server (data-theme-choice beim ersten Bild, danach
     // <meta name="stykker-theme"> im Kopf, den Blazor bei einem Wechsel neu schreibt); „system“ folgt dem Hell/Dunkel
     // des Systems und wechselt mit, wenn es sich ändert.
@@ -249,6 +256,8 @@
         setCardLabels: function (on) { try { localStorage.setItem(LABELS_KEY, on ? 'on' : 'off'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyLabels(); },
         miniBar: miniBarRead,
         setMiniBar: function (on) { try { localStorage.setItem(MINIBAR_KEY, on ? 'on' : 'off'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyMiniBar(); },
+        hwRail: railRead,       // true = ausgeklappt
+        setHwRail: function (open) { try { localStorage.setItem(RAIL_KEY, open ? 'open' : 'closed'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyRail(); },
         proxyTab: function () { try { return localStorage.getItem(TAB_KEY) || ''; } catch (e) { return ''; } },
         setProxyTab: function (t) { try { localStorage.setItem(TAB_KEY, t); } catch (e) { /* egal: dann eben nur diese Sitzung */ } },
         keys: keys,             // Fenster „Keyboard shortcuts“ (auch aus dem Befehlsfenster)

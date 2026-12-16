@@ -9,7 +9,6 @@
 @inject Toasts Toast
 @inject ClientDialogs Dialogs
 @inject ProxyDialogs ProxyDlg
-@using Stykker.Shared.Disk
 
 @* Monitor wie im Fenster (docs/ui.md, Bereiche 2–8): Proxy, Saved, Running, GPU, System, Recent requests, History *@
 
@@ -40,7 +39,6 @@
    Schmal in der Reihenfolge von docs/ui.md (Proxy, Saved, laufende Server, Hardware, Anfragen, Verlauf), umgesetzt in
    app.css (order). *@
 <div class="mon">
-<div class="mon-main">
 <div class="mon-area mon-run">
 <h3 class="sec">@Strings.SectionRunning</h3>
 @if (e.Registry.Servers.Count == 0)
@@ -83,6 +81,7 @@
     }
 }
 </div>
+<div class="mon-main">
 
 <div class="mon-area mon-rec">
 @* Letzte Anfragen (U7): feste Spalten mit Symbolen; Werkzeuge, Denken, Client und Ende aus der Beobachtung des Proxys *@
@@ -258,80 +257,6 @@
 </div>
 </div>
 <aside class="mon-side">
-@* Hardware (U5): GPU und System in einer Karte, je Programm als gestapelter Balken mit Legende; Details auf /gpu.
-   Aussehen und Markup: die Hardware-Bausteine des Design-Systems (hw-*), dieselben wie in StykkerSYS. *@
-@if (e.Gpu != null || e.Sys != null || e.Disks != null)
-{
-    <div class="mon-area mon-hw" id="hw">
-    <h3 class="sec">@Strings.SectionHardware</h3>
-    <section class="hw-card">
-        @if (e.Gpu is { } g)
-        {
-            <div class="hw-head">@Strings.Gpu <span class="hw-sub">@g.Name · @g.MemTotalGb.ToString("0", CultureInfo.InvariantCulture) GB</span><a class="hw-more" href="gpu" title="@Strings.GpuDetails">@Strings.HwDetails <Icon Name="open" /></a></div>
-            <div class="hw-meters">
-                <HwMeter Label="@Strings.GpuLoad" Value="@g.Util.ToString("0", CultureInfo.InvariantCulture)" Unit="%" Fraction="@(g.Util / 100)" />
-                <HwMeter Label="@Strings.GpuVram" Value="@g.MemUsedGb.ToString("0.0", CultureInfo.InvariantCulture)" Unit="@("/ " + g.MemTotalGb.ToString("0", CultureInfo.InvariantCulture) + " GB")" Fraction="@(g.MemUsedGb / Math.Max(1, g.MemTotalGb))" Note="@Strings.HwFree(Math.Max(0, g.MemTotalGb - g.MemUsedGb))" />
-                <HwMeter Label="@Strings.GpuPower" Value="@g.PowerW.ToString("0", CultureInfo.InvariantCulture)" Unit="@("/ " + g.PowerLimitW.ToString("0", CultureInfo.InvariantCulture) + " W")" Fraction="@(g.PowerW / Math.Max(1, g.PowerLimitW))" />
-                <HwMeter Label="@Strings.GpuTemp" Value="@g.TempC.ToString("0", CultureInfo.InvariantCulture)" Unit="°C" Fraction="@Math.Clamp(g.TempC / 90.0, 0, 1)" Note="@(g.Throttled ? g.ThrottleText() : Strings.GpuClocksFree)" NoteWarn="@g.Throttled" />
-            </div>
-            <div class="hw-subh">@Strings.GpuConsumers</div>
-            <HwStack Items="e.VramTop" UsedGb="g.MemUsedGb" TotalGb="g.MemTotalGb" MoreHref="gpu" />
-        }
-        @if (e.Sys is { } sy)
-        {
-            <div class="hw-head @(e.Gpu != null ? "hw-sep" : "")">@Strings.SystemCard
-                @if (e.Memory is { } mem)
-                {
-                    <span class="hw-sub" title="@Strings.HwMemTip(mem.Modules, mem.TotalGb, mem.Channels)">@mem.Short · @mem.Modules×@((mem.TotalGb / Math.Max(1, mem.Modules)).ToString("0", CultureInfo.InvariantCulture)) GB · ≈@mem.BandwidthGbs.ToString("0", CultureInfo.InvariantCulture) GB/s</span>
-                }
-            </div>
-            <div class="hw-meters">
-                <HwMeter Label="@Strings.CpuLoad" Value="@sy.CpuPercent.ToString("0", CultureInfo.InvariantCulture)" Unit="%" Fraction="@(sy.CpuPercent / 100)" Note="@Strings.LogicalCores(sy.Cores)" Tip="@CoreTip(sy)" />
-                <HwMeter Label="@Strings.Memory" Value="@sy.RamUsedGb.ToString("0.0", CultureInfo.InvariantCulture)" Unit="@("/ " + sy.RamTotalGb.ToString("0", CultureInfo.InvariantCulture) + " GB")" Fraction="@sy.RamFrac" Note="@Strings.HwFree(Math.Max(0, sy.RamTotalGb - sy.RamUsedGb))" />
-            </div>
-            @if (sy.CoreLoads is { Length: > 0 } cores)
-            {
-                <div class="hw-cores" title="@CoreTip(sy)">@foreach (var c in cores) { <i style="--h:@Math.Max(2, c).ToString("0.#", CultureInfo.InvariantCulture)%"></i> }</div>
-            }
-            @if (e.RamTop.Count > 0)
-            {
-                <div class="hw-subh">@Strings.RamConsumers</div>
-                <HwStack Items="e.RamTop" UsedGb="sy.RamUsedGb" TotalGb="sy.RamTotalGb" />
-            }
-        }
-    </section>
-    @* Laufwerke (Stykker.Shared/Disk): je Volume Belegung, Lesen, Schreiben, Auslastung; Hinweis, wenn ein Modellserver stark liest *@
-    @if (e.Disks is { } dk && dk.Volumes.Count > 0)
-    {
-        var hints = DiskHints.Lines(DiskHints.ServersOf(e.Servers), e.DiskProcesses, dk.Volumes);
-        <section class="hw-card">
-            <div class="hw-head">@Strings.DisksCard <span class="hw-sub">@dk.Volumes.Count @Strings.DisksVolumes</span><a class="hw-more" href="disks" title="@Strings.DisksPageTitle">@Strings.DisksDetails <Icon Name="open" /></a></div>
-            @foreach (var v in dk.Volumes)
-            {
-                double used = v.TotalBytes > 0 ? Math.Clamp(v.UsedBytes / v.TotalBytes, 0, 1) : 0;
-                <div class="hw-vol">
-                    <div class="hw-vol-top">
-                        <span class="hw-letter">@v.Letter:</span>
-                        <span class="hw-kind" data-k="@v.Kind" title="@DiskKinds.Label(v.Kind)">@DiskKinds.Label(v.Kind)</span>
-                        <span class="hw-free" title="@v.Label">@DiskFormat.Size(v.FreeBytes) @Strings.DisksFree · @DiskFormat.Size(v.TotalBytes)</span>
-                    </div>
-                    <div class="hw-bar"><i style="--w:@((int)(used * 100))%"></i></div>
-                    <div class="hw-io">
-                        <span>@Strings.DisksRead <b>@DiskRate(v.ReadBytesPerSec)</b></span>
-                        <span>@Strings.DisksWrite <b>@DiskRate(v.WriteBytesPerSec)</b></span>
-                        <span>@Strings.DisksBusy <b>@DiskPercent(v.BusyPercent)</b></span>
-                    </div>
-                </div>
-            }
-            @foreach (var line in hints)
-            {
-                <div class="hw-hint">@line</div>
-            }
-        </section>
-    }
-    </div>
-}
-
 <div class="mon-area mon-saved">
 <h3 class="sec">@Strings.SectionSaved</h3>
 @* Profile als Kacheln (U6): Backend-Streifen, sechs feste Symbole, laufend = leuchtet mit Live-t/s, darunter die
@@ -668,10 +593,6 @@
         if (!r.Ok) await Prompt.InformAsync(Strings.ActionFailed, r.Message, warning: true);
     }
 
-    // Laufwerkswerte für die Karte: „–", wenn nicht gemessen (nie eine erfundene 0)
-    private static string DiskRate(double? bytesPerSec) => bytesPerSec is double b ? DiskFormat.Rate(b) : "–";
-    private static string DiskPercent(double? pct) => pct is double p ? p.ToString("0", CultureInfo.InvariantCulture) + " %" : "–";
-
     // (Die Messanzeigen der Hardware-Karte sind die Bausteine HwMeter und HwStack.)
 
     // VRAM-Vorhersage eines Profils (U6): gemessen beim letzten Lauf, sonst aus dem GGUF-Kopf geschätzt (einmal je
@@ -748,13 +669,6 @@
         if (!CanWrite) return;
         var r = await Web.RunAsync(new ActionRequest { Action = action, Arg = arg, Arg2 = arg2 });
         if (!r.Ok) await Prompt.InformAsync(Strings.ActionFailed, r.Message, warning: true);
-    }
-
-    // Tooltip der CPU-Anzeige (U14): Auslastung je logischem Kern, vier je Zeile
-    private static string? CoreTip(SystemSample sy)
-    {
-        if (sy.CoreLoads is not { Length: > 0 } c) return null;
-        return string.Join("\n", c.Select((v, i) => $"{i,2}: {v,3:0} %").Chunk(4).Select(row => string.Join("   ", row)));
     }
 
     private bool Match(HistoryEntry h) => Library.Matches(h, _q);

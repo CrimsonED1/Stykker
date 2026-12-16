@@ -348,15 +348,21 @@ a.hchip:hover{color:var(--ink);border-color:rgb(var(--acc-rgb)/.5)}
 .hchip .mini{display:inline-block;width:42px;height:5px;border-radius:3px;background:var(--track);overflow:hidden}
 .hchip .mini i{display:block;height:100%;background:var(--acc);box-shadow:0 0 6px rgb(var(--acc-rgb)/calc(.7*var(--glow)));transition:width .6s}
 .hchip.warn .mini i{background:var(--warn)}
-.mon{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:16px;align-items:start}
-.mon-main,.mon-side,.mon-area,.mon-proxy{min-width:0}
+.mon{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
+/* Breit (Hardware in der Leiste rechts, HwRail): laufende Server über die volle Breite, darunter links Anfragen und
+   Verlauf, rechts Profile, Proxy und Aktivität. Jede Spalte ist ein Stapel. */
+.mon-run{grid-column:1/-1;grid-row:1;min-width:0}
+.mon-main,.mon-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.mon-main{grid-column:1;grid-row:2}.mon-side{grid-column:2;grid-row:2}
+.mon-area,.mon-proxy{min-width:0}
 .mon-main>.mon-area:first-child>.sec:first-child,.mon-side>.mon-area:first-child>.sec:first-child{margin-top:0}
-/* schmal in der Reihenfolge von docs/ui.md: Proxy, Saved, laufende Server, Hardware, Anfragen, Verlauf. Die Bereiche
-   werden Geschwister im Raster und per order sortiert; breit bleiben es zwei Spalten */
+/* schmal in der Reihenfolge von docs/ui.md: Proxy, Saved, laufende Server, Anfragen, Verlauf (die Hardware steht oben
+   in der Minibar). Die Bereiche werden Geschwister im Raster und per order sortiert */
 @media(max-width:1100px){
 .mon{grid-template-columns:minmax(0,1fr);gap:0}
 .mon-main,.mon-side{display:contents}
-.mon-proxy{order:1}.mon-saved{order:2}.mon-run{order:3}.mon-hw{order:4}.mon-rec{order:5}.mon-hist{order:6}.mon-act{order:7}
+.mon-run{grid-column:auto;grid-row:auto}
+.mon-proxy{order:1}.mon-saved{order:2}.mon-run{order:3}.mon-rec{order:5}.mon-hist{order:6}.mon-act{order:7}
 .mon-area>.sec:first-child,.mon-proxy>.sec:first-child{margin-top:0}
 }
 /* schmal (< 640 px): breite Tabellen werden zu Zeilen-Blöcken statt seitlich zu scrollen */
@@ -808,7 +814,7 @@ html[data-card-labels=on] .mc .mlbl{display:block}
 
 /* Handy (bis 640 px): zuerst, was läuft, direkt darunter Saved (zum Starten), dann die letzten Anfragen, der Proxy,
    Hardware und der Verlauf. Breiter (641–1100 px) bleibt es bei der Reihenfolge von docs/ui.md darüber. */
-@media(max-width:640px){.mon-run{order:1}.mon-saved{order:2}.mon-rec{order:3}.mon-proxy{order:4}.mon-hw{order:5}.mon-hist{order:6}.mon-act{order:7}}
+@media(max-width:640px){.mon-run{order:1}.mon-saved{order:2}.mon-rec{order:3}.mon-proxy{order:4}.mon-hist{order:6}.mon-act{order:7}}
 
 /* Laufwerke: die Karte „Disks“ im Monitor und die Seite /disks (Zahlen in der Schrift der Karten, nie breiter als die Karte) */
 .dsk-list{display:grid;gap:8px}
@@ -995,6 +1001,47 @@ a.mb-cell:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
   .page{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
   .toasts{bottom:calc(68px + env(safe-area-inset-bottom))}
 }
+/* Hardware-Leiste rechts (HwRail.razor, Variante C) ab 1101 px: Zeile „Inhalt | Leiste“. Ausgeklappt 280 px (Name, Balken,
+   Verlauf, Stapel), eingeklappt 72 px (Symbol und Wert). Die Form steuert html[data-hw-rail] (ui.js). Schalter „Hardware bar“
+   im ☰ aus = keine Leiste und keine Minibar. Darunter (≤ 1100 px) steht die Minibar oben, auf jeder Seite. */
+.hwrow{max-width:1800px;margin:0 auto}
+.hwrail{display:none}
+@media(min-width:1101px){
+  .minibar{display:none}
+  .hwrow{display:grid;grid-template-columns:minmax(0,1fr) 280px;column-gap:16px;align-items:start}
+  .hwrow>main{min-width:0}
+  html[data-hw-rail=closed] .hwrow{grid-template-columns:minmax(0,1fr) 72px}
+  html[data-mini-bar=off] .hwrow{grid-template-columns:minmax(0,1fr)}
+  .hwrail{display:block;box-sizing:border-box;min-width:0;margin-top:18px;padding:10px 12px 12px;background:var(--card);
+    border:1px solid var(--line);border-radius:var(--radius);box-shadow:inset 0 1px 0 var(--top-line)}
+  html[data-hw-rail=closed] .hwrail{padding:8px 6px 10px}
+  html[data-mini-bar=off] .hwrail{display:none}
+}
+.hwrail-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}
+.hwrail-t{font:10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.hwrail-tog{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;margin-left:auto;
+  border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+.hwrail-tog:hover{color:var(--ink)}
+.hwrail-tog:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.hwrail-tog .ic{width:14px;height:14px;transition:transform .2s}
+html[data-hw-rail=closed] .hwrail-tog .ic{transform:rotate(180deg)}
+.hwrail-cells{display:grid;gap:12px;min-width:0}
+.rl-mini{display:none}
+.rl-full{display:grid;row-gap:4px;min-width:0;position:relative}
+.hwrail .hw-subh{margin:14px 0 6px}
+.hwrail-stacks{min-width:0}
+/* eingeklappt: je Feld ein Symbol und der Wert, mittig untereinander; ausgeblendet: Name, Balken, Verlauf, Stapel */
+html[data-hw-rail=closed] .hwrail-t,html[data-hw-rail=closed] .hwrail-stacks,html[data-hw-rail=closed] .rl-full{display:none}
+html[data-hw-rail=closed] .hwrail-cells{gap:10px}
+html[data-hw-rail=closed] .rl-cell{display:block;margin:0;padding:2px 0;text-align:center}
+html[data-hw-rail=closed] .rl-mini{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+html[data-hw-rail=closed] .rl-mini .ic{width:16px;height:16px;color:var(--muted)}
+html[data-hw-rail=closed] .rl-mini b{display:block;max-width:100%;font:11px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-hw-rail=closed] .rl-cell.lv-hot .rl-mini b{color:var(--bad)}
+html[data-hw-rail=closed] .rl-cell.lv-warn .rl-mini b{color:var(--warn)}
+html[data-hw-rail=closed] .rl-cell.lv-good .rl-mini b{color:var(--good)}
+html[data-hw-rail=closed] .rl-cell.na .rl-mini b{color:var(--muted)}
+html.shell .hwrail{box-shadow:none}
 /* Ansicht „Model“ (ModelView.razor, Detailseite eines Servers): Kennung und Phase, Experten (k von n), Schichtstreifen
    GPU/CPU, Slots und Anfragen im Proxy. GPU = Akzent, CPU = Zweitfarbe, unbekannt = Spur. Bewegung nur beim Schreiben. */
 .mdl{display:grid;gap:16px}
