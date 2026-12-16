@@ -1,0 +1,161 @@
+@page "/recording"
+@implements IDisposable
+@inject EngineHost Host
+
+@* Eine Aufnahme im Einzelnen: Kennzahlen, Abschnitte mit Engpass-Einschätzung, Markierungen und Zeitverläufe (docs/ui.md, Bereich 10).
+   Rechnen tut Core (RecordingStore, RecordingAnalysis, RecordingChart); die Seite zeichnet nur. *@
+
+@{ var (data, sum) = Load(); }
+
+<div class="row" style="margin-bottom:12px">
+    <b style="font-size:17px">@Strings.RecDetailTitle</b>
+    @if (sum != null)
+    {
+        <span class="muted small">@(sum.Target.Length > 0 ? sum.Target : sum.Model) · @sum.Started.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) · @Fmt.Dur(sum.DurationSec)@(data?.Ended == null ? " · " + Strings.RecRunningNow : "")</span>
+    }
+    <span style="margin-left:auto"><a href="recordings">@Strings.RecBack</a></span>
+</div>
+
+@if (data == null || sum == null)
+{
+    <div class="card"><span class="muted small">@Strings.RecNotFound</span></div>
+}
+else
+{
+    var reports = RecordingAnalysis.Segments(data);
+    <div class="card">
+        <div class="kpis">
+            <div class="kpi"><div class="muted">@Strings.TileRequests</div>@sum.Requests.ToString("N0", CultureInfo.InvariantCulture)@if (sum.RequestsEstimated) { <span class="pill wait rec-est" title="@Strings.RecEstimatedTip">@Strings.RecEstimated</span> }</div>
+            <div class="kpi"><div class="muted">@Strings.TileBusy</div>@sum.BusyPct.ToString("0", CultureInfo.InvariantCulture) %</div>
+            <div class="kpi"><div class="muted">@Strings.TileTps</div>@sum.AvgTps.ToString("0.0", CultureInfo.InvariantCulture) / @sum.PeakTps.ToString("0.0", CultureInfo.InvariantCulture)</div>
+            <div class="kpi"><div class="muted">@Strings.TileTokens</div>@sum.TokensIn.ToString("N0", CultureInfo.InvariantCulture) → @sum.TokensOut.ToString("N0", CultureInfo.InvariantCulture)</div>
+            <div class="kpi"><div class="muted">TTFT</div>@sum.TtftP50.ToString("0.00", CultureInfo.InvariantCulture) / @sum.TtftP95.ToString("0.00", CultureInfo.InvariantCulture) s</div>
+            <div class="kpi"><div class="muted">@Strings.ChipGpuVram</div>@sum.MaxVramGb.ToString("0.0", CultureInfo.InvariantCulture) GB</div>
+            <div class="kpi"><div class="muted">@Strings.RowRamMax</div>@sum.MaxRamGb.ToString("0.0", CultureInfo.InvariantCulture) GB</div>
+            <div class="kpi"><div class="muted">@Strings.TileEnergy</div>@sum.EnergyWh.ToString("0.0", CultureInfo.InvariantCulture) Wh</div>
+        </div>
+    </div>
+
+    <h3 class="sec">@Strings.RecSegmentsTitle</h3>
+    <div class="card">
+        @if (reports.Count == 0) { <p class="muted small">@Strings.RecSegmentsNone</p> }
+        else
+        {
+            <div class="tbl-wrap">
+            <table class="rec-segs">
+                <tr><th>#</th><th>@Strings.RecColModel</th><th class="num">@Strings.RecColPort</th><th>@Strings.RecColFrom</th><th class="num">@Strings.RecColDuration</th>
+                    <th class="num">@Strings.RecColTps</th><th class="num">@Strings.RecColGpu</th><th class="num">@Strings.RecColSrvCpu</th><th>@Strings.RecColPcie</th><th>@Strings.RecColAssessment</th></tr>
+                @for (int i = 0; i < reports.Count; i++)
+                {
+                    var r = reports[i]; var g = r.Segment;
+                    <tr>
+                        <td class="muted rs-n">@(i + 1)</td>
+                        <td class="rs-m" title="@g.Name">@(g.ModelFile.Length > 0 ? g.ModelFile : g.Name)</td>
+                        <td class="num" data-l="@Strings.RecColPort">@(g.Port > 0 ? g.Port.ToString(CultureInfo.InvariantCulture) : "–")</td>
+                        <td class="muted" data-l="@Strings.RecColFrom">@data.Meta.Started.AddSeconds(g.StartT).ToString("HH:mm:ss", CultureInfo.InvariantCulture)</td>
+                        <td class="num" data-l="@Strings.RecColDuration">@Fmt.Dur(r.DurationSec(data.DurationSec))</td>
+                        <td class="num" data-l="@Strings.RecColTps">@(r.BusySamples > 0 ? r.AvgTps.ToString("0.0", CultureInfo.InvariantCulture) : "–")</td>
+                        <td class="num" data-l="@Strings.RecColGpu">@Pct(r.GpuAvg)</td>
+                        <td class="num" data-l="@Strings.RecColSrvCpu">@Pct(r.SrvCpuAvg)</td>
+                        <td data-l="@Strings.RecColPcie">@RecordingAnalysis.PcieText(r)</td>
+                        <td class="rs-v">
+                            <span class="rec-verdict v-@r.Kind.ToString().ToLowerInvariant()">@r.Text</span>
+                            @foreach (var n in r.Notes) { <div class="muted small">@n</div> }
+                        </td>
+                    </tr>
+                }
+            </table>
+            </div>
+        }
+    </div>
+
+    <h3 class="sec">@Strings.RecChartsTitle</h3>
+    <div class="card">
+        <div class="rec-charts">
+            @foreach (var c in RecordingChart.All(data))
+            {
+                <figure class="bench-chart rec-chart">
+                    <figcaption class="muted small">@c.Title <span class="na">@c.Unit</span></figcaption>
+                    <svg viewBox="0 0 @F(RecordingChart.W) @F(RecordingChart.H)" role="img" aria-label="@c.Title">
+                        @foreach (var b in c.Bands)
+                        {
+                            <rect class="band @(b.Alt ? "alt" : "")" x="@F(b.X)" y="@F(RecordingChart.Top)" width="@F(b.W)" height="@F(RecordingChart.H - RecordingChart.Top - RecordingChart.Bottom)"><title>@b.Label</title></rect>
+                        }
+                        @foreach (var y in c.YTicks)
+                        {
+                            <line class="grid" x1="@F(RecordingChart.Left)" x2="@F(RecordingChart.W - RecordingChart.Right)" y1="@F(y.Pos)" y2="@F(y.Pos)" />
+                            @Label(RecordingChart.Left - 4, y.Pos + 3, "end", y.Label)
+                        }
+                        @foreach (var x in c.XTicks)
+                        {
+                            @Label(x.Pos, RecordingChart.H - 4, "middle", x.Label)
+                        }
+                        @foreach (var line in c.Lines)
+                        {
+                            <g style="--c:@Color(line.Color)">
+                                @foreach (var part in line.Parts) { <polyline class="ln" points="@part"><title>@line.Name</title></polyline> }
+                            </g>
+                        }
+                        @foreach (var m in c.Marks)
+                        {
+                            <line class="mark" x1="@F(m.X)" x2="@F(m.X)" y1="@F(RecordingChart.Top)" y2="@F(RecordingChart.H - RecordingChart.Bottom)"><title>@m.Label</title></line>
+                        }
+                    </svg>
+                    @if (c.Lines.Count > 1)
+                    {
+                        <div class="bench-legend small">
+                            @foreach (var line in c.Lines) { <span><span class="bdot" style="--c:@Color(line.Color)"></span>@line.Name</span> }
+                        </div>
+                    }
+                </figure>
+            }
+        </div>
+        <div class="muted small">@Strings.RecChartHint</div>
+    </div>
+
+    <h3 class="sec">@Strings.RecMarksTitle</h3>
+    <div class="card">
+        @if (data.Marks.Count == 0) { <p class="muted small">@Strings.RecMarksNone</p> }
+        else
+        {
+            <table>
+                <tr><th>@Strings.ColTime</th><th>@Strings.RecColMark</th></tr>
+                @foreach (var m in data.Marks)
+                {
+                    <tr><td class="muted">@data.Meta.Started.AddSeconds(m.T).ToString("HH:mm:ss", CultureInfo.InvariantCulture)</td><td>@m.Text</td></tr>
+                }
+            </table>
+        }
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "f")] public string? File { get; set; }
+    private Timer? _t;
+
+    // Eine laufende Aufnahme wächst: alle 5 s neu zeichnen
+    protected override void OnInitialized() => _t = new Timer(_ => InvokeAsync(StateHasChanged), null, 5000, 5000);
+    public void Dispose() => _t?.Dispose();
+
+    // Nur Dateien aus dem Aufnahmeordner (wie /compare): der Pfad kommt aus der Adresse
+    private (RecordingData?, RecordingSummary?) Load()
+    {
+        if (string.IsNullOrEmpty(File)) return (null, null);
+        var dir = Host.Engine.Paths.RecordingsDir;
+        string full;
+        try { full = Path.GetFullPath(File); } catch { return (null, null); }
+        var root = Path.GetFullPath(dir).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !full.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) return (null, null);
+        var data = RecordingStore.Load(full);
+        return data == null ? (null, null) : (data, RecordingStore.Summarize(data, full));
+    }
+
+    private static readonly string[] Colors = { "var(--acc)", "var(--second)", "var(--good)", "var(--warn)", "var(--b-ollama)", "var(--b-lms)" };
+    private static string Color(int i) => Colors[i % Colors.Length];
+    private static string Pct(double v) => v < 0 ? "–" : v.ToString("0", CultureInfo.InvariantCulture) + " %";
+    private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+
+    // SVG-<text> als fertiges Markup (Razor hält <text> sonst für sein Steuer-Tag); maskiert
+    private static MarkupString Label(double x, double y, string anchor, string text) =>
+        new($"<text class=\"ax\" x=\"{F(x)}\" y=\"{F(y)}\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+}

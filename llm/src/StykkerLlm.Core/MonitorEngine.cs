@@ -438,6 +438,7 @@ public sealed class MonitorEngine : IDisposable
             Sys = Platform.ReadSystem();
             if (Recorder.Active)
                 foreach (var s in Recorder.Tick(servers, Gpu, Sys)) _ = StopRecordingAsync(s, limitReached: true);
+            if (!ReadOnly) AutoRecord(servers, now);
             if (!_procBusy && (now - _lastProcQuery).TotalSeconds >= 5)
             {
                 _lastProcQuery = now;
@@ -509,15 +510,41 @@ public sealed class MonitorEngine : IDisposable
         return session;
     }
 
-    // Aufnahme aller Server starten; einzelne laufende Aufnahmen gehen darin auf (werden zuvor beendet)
-    public async Task<RecordingSession?> StartRecordingAllAsync()
+    // Aufnahme aller Server starten; einzelne laufende Aufnahmen gehen darin auf (werden zuvor beendet). Sie darf auch ohne
+    // Server beginnen: Server, die später starten (Neustart, anderes Modell), nimmt sie als neue Abschnitte auf.
+    public async Task<RecordingSession?> StartRecordingAllAsync(bool auto = false)
     {
         if (ReadOnly) { Notice?.Invoke(Strings.ReadOnlyEngine); return null; }
-        if (Servers.Count == 0) { Notice?.Invoke(Strings.NothingToRecord); return null; }
         foreach (var one in Recorder.Sessions.ToList()) await StopRecordingAsync(one, quiet: true);
-        var session = Recorder.Start("all", Servers, Gpu?.Name ?? "", Proxies.AnyRunning);
+        var session = Recorder.Start("all", Servers, Gpu?.Name ?? "", Proxies.AnyRunning, auto);
         AfterRecordingStarted();
         return session;
+    }
+
+    // Markierung in alle laufenden Aufnahmen (Skripte beschriften damit ihre Läufe); 0 = es läuft keine
+    public int MarkRecording(string text) => ReadOnly ? 0 : Recorder.Mark(text);
+
+    // Ruhezeit, nach der eine automatisch gestartete Aufnahme endet
+    public static readonly TimeSpan AutoRecordIdle = TimeSpan.FromMinutes(10);
+    private bool _autoBusy;
+
+    // Einstellung „Automatisch aufnehmen“: sobald ein Server Token erzeugt und keine Aufnahme läuft, alle Server aufnehmen;
+    // eine so gestartete Aufnahme endet nach AutoRecordIdle ohne Arbeit. Von Hand oder per Skript gestartete bleiben unberührt.
+    private void AutoRecord(IReadOnlyList<ServerWatcher> servers, DateTime now)
+    {
+        if (_autoBusy) return;
+        var sessions = Recorder.Sessions;
+        var auto = sessions.FirstOrDefault(x => x.Auto);
+        if (auto != null && now - auto.LastBusy >= AutoRecordIdle)
+        {
+            _autoBusy = true;
+            _ = StopRecordingAsync(auto).ContinueWith(_ => _autoBusy = false, TaskScheduler.Default);
+            return;
+        }
+        if (!Settings.AutoRecord || sessions.Count > 0 || !servers.Any(x => x.Current > 0)) return;
+        _autoBusy = true;
+        Notice?.Invoke(Strings.RecordingAutoStarted);
+        _ = StartRecordingAllAsync(auto: true).ContinueWith(_ => _autoBusy = false, TaskScheduler.Default);
     }
 
     private void AfterRecordingStarted()

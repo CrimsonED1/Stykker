@@ -224,6 +224,7 @@ public sealed class AppSettings
     public int MaxRecordings { get; set; } = 200;            // Aufnahmen (Anzahl)
     public int MaxRecordingsMb { get; set; } = 500;          // Aufnahmen (zusammen)
     public int MaxRecordingMb { get; set; } = 100;           // eine einzelne Aufnahme (danach wird sie beendet)
+    public bool AutoRecord { get; set; }                     // alle Server aufnehmen, sobald einer Token erzeugt (endet nach 10 min Ruhe)
     public int MaxCsvMb { get; set; } = 50;                  // Anfrageprotokoll (requests.csv): darüber wird es weggeschoben
     public int StartTimeoutMin { get; set; } = 10;           // so lange darf ein selbst gestarteter Server brauchen, bis er lauscht
     public int GpuTopCount { get; set; } = 8;                // VRAM-Verbraucher (Prozesse) in der GPU-Karte; 0 oder weniger = 8

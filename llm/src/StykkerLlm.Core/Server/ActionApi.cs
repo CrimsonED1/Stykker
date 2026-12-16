@@ -394,6 +394,14 @@ public static class ActionApi
                 }
                 case "record.delete":
                     return DeleteRecording(e.Paths, req.Arg ?? "");
+                // Markierung in alle laufenden Aufnahmen (Arg = Text), z. B. von einem Testskript: „Pi-Lauf qwen4 Start“
+                case "record.mark":
+                {
+                    var text = req.Arg ?? req.Get("text") ?? "";
+                    if (string.IsNullOrWhiteSpace(text)) return ActionResult.Fail("text is missing");
+                    int n = e.MarkRecording(text);
+                    return n == 0 ? ActionResult.Fail(Strings.NoActiveRecording) : Ok(n.ToString(Strings.Inv));
+                }
 
                 // ── Benchmark ──
                 case "bench.delete":
@@ -522,6 +530,7 @@ public static class ActionApi
                     // 0 schaltet die Regressions-Meldung ab, 100 meldet jeden Rückgang
                     if (req.Get("benchRegressionPct") is { } br && int.TryParse(br, out var brn)) e.Settings.BenchRegressionPct = Math.Clamp(brn, 0, 100);
                     if (req.Get("keepServer") is { } ks && bool.TryParse(ks, out var ksb)) e.Settings.KeepServerRunning = ksb;
+                    if (req.Get("autoRecord") is { } ar && bool.TryParse(ar, out var arb)) e.Settings.AutoRecord = arb;
                     e.Settings.Save();
                     return Ok();
                 }

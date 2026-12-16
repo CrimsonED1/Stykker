@@ -26,7 +26,7 @@
     <div class="card">
         <h2>@Strings.RecRunningTitle</h2>
         <table>
-            <tr><th>@Strings.ColServer</th><th>@Strings.ColStarted</th><th class="num">@Strings.ColReqTime</th><th class="num">@Strings.ColTps</th><th class="num">MB</th><th></th></tr>
+            <tr><th>@Strings.ColServer</th><th>@Strings.ColStarted</th><th class="num">@Strings.ColReqTime</th><th class="num">@Strings.ColTps</th><th class="num">@Strings.RecColSegments</th><th class="num">MB</th><th></th></tr>
             @foreach (var sess in e.Recorder.Sessions)
             {
                 var name = sess.Target == "all" ? Strings.AllServers : e.Servers.FirstOrDefault(s => s.Key == sess.Target)?.Name ?? sess.Target;
@@ -35,8 +35,9 @@
                     <td class="muted">@sess.Started.ToString("HH:mm:ss")</td>
                     <td class="num">@Fmt.Dur(sess.ElapsedSec)</td>
                     <td class="num">@sess.LastTps.ToString("0.0", CultureInfo.InvariantCulture)</td>
+                    <td class="num">@sess.Segments</td>
                     <td class="num">@((sess.Bytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture))</td>
-                    <td class="num"><button class="bad" disabled="@ro" @onclick="() => Stop(sess.Target)">@Strings.Stop</button></td>
+                    <td class="num"><a class="btn" href="recording?f=@Uri.EscapeDataString(sess.File)">@Strings.RecOpen</a> <button class="bad" disabled="@ro" @onclick="() => Stop(sess.Target)">@Strings.Stop</button></td>
                 </tr>
             }
         </table>
@@ -63,12 +64,13 @@
             @if (r.Truncated > 0) { <span class="pill half">@Strings.StatusTruncated</span> }
             @if (r.Cancelled > 0) { <span class="pill wait">@Strings.StatusCancelled</span> }
             <span style="margin-left:auto;white-space:nowrap">
+                <a class="btn" href="recording?f=@Uri.EscapeDataString(r.File)">@Strings.RecOpen</a>
                 <button @onclick="() => Toggle(r.File)">@Strings.BtnDetails</button>
                 <button class="bad" disabled="@ro" @onclick="() => Delete(r.File)">@Strings.BtnDelete</button>
             </span>
         </div>
         <div class="kpis" style="margin-top:10px">
-            <div class="kpi"><div class="muted">@Strings.TileRequests</div>@r.Requests.ToString("N0", CultureInfo.InvariantCulture)</div>
+            <div class="kpi"><div class="muted">@Strings.TileRequests</div>@r.Requests.ToString("N0", CultureInfo.InvariantCulture)@if (r.RequestsEstimated) { <span class="pill wait rec-est" title="@Strings.RecEstimatedTip">@Strings.RecEstimated</span> }</div>
             <div class="kpi"><div class="muted">@Strings.TileBusy</div>@r.BusyPct.ToString("0", CultureInfo.InvariantCulture) %</div>
             <div class="kpi"><div class="muted">@Strings.TileTps</div>@r.AvgTps.ToString("0.0", CultureInfo.InvariantCulture) / @r.PeakTps.ToString("0.0", CultureInfo.InvariantCulture)</div>
             <div class="kpi"><div class="muted">@Strings.TileTokens</div>@r.TokensIn.ToString("N0", CultureInfo.InvariantCulture) → @r.TokensOut.ToString("N0", CultureInfo.InvariantCulture)</div>
@@ -78,6 +80,7 @@
             <div class="kpi"><div class="muted">@Strings.RowRamMax</div>@r.MaxRamGb.ToString("0.0", CultureInfo.InvariantCulture) GB</div>
             <div class="kpi"><div class="muted">@Strings.TileEnergy</div>@r.EnergyWh.ToString("0.0", CultureInfo.InvariantCulture) Wh</div>
         </div>
+        @if (r.Bottleneck.Length > 0) { <div class="small rec-bneck">@r.Bottleneck@(r.Segments > 1 ? " · " + r.Segments + " " + Strings.RecSegmentsTitle.ToLowerInvariant() : "")</div> }
         @if (_open == r.File)
         {
             var data = RecordingStore.Load(r.File);

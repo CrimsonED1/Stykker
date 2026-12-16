@@ -25,6 +25,7 @@ only**: it shows the state and sends the user to the web UI for anything that ch
 | 8a | Activity: crashes with cause, restarts, idle unloads, finished model tests and benchmarks, with time | Monitor |
 | 9 | Model tests: Runs, Results, Catalog, Models | `/runs`, `/results`, `/catalog`, `/models` |
 | 10 | Benchmarks, recordings, compare | `/bench`, `/recordings`, `/compare` |
+| 10a | Recording details: figures, segments (one model on one server, from start to restart) with a bottleneck assessment (GPU-, CPU-, RAM-bound, PCIe link), charts over time (t/s, GPU load, power, CPU system/server, RAM, VRAM, context, PCIe, clock) with segments as bands and marks as dashed lines (`Core/RecordingAnalysis.cs`, `Core/RecordingChart.cs`) | `/recording?f=…` |
 | 11 | Phone access: Home/VPN switch, six-digit code + QR, approve a device that shows a code, devices and roles | `/phone`, `/approve` |
 | 12 | Model hosts: pairing code, per-host cards (GPU, servers, model files, start/stop), host servers on the monitor | `/hosts`, Monitor |
 | 13 | Prompt tester with tools (read, list, write, edit, cmd/PowerShell; approve per call); answers as Markdown with copy, figures per answer, compare two models side by side | `/prompt` |

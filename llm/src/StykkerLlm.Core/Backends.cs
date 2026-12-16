@@ -228,19 +228,34 @@ public static class BackendProbes
 // Der Parser ist absichtlich tolerant (Kommentarzeilen, unbekannte Zähler und fehlende Werte sind in Ordnung).
 public static class LlamaMetricsApi
 {
-    public readonly record struct Requests(int? Processing, int? Deferred);
+    // PromptTokens/PredictedTokens: Zähler seit dem Start des Servers (llamacpp:prompt_tokens_total, llamacpp:tokens_predicted_total).
+    // Aufnahmen leiten daraus Token rein/raus ab, wenn die Anfragen nicht über den Proxy laufen und kein Log da ist.
+    public readonly record struct Requests(int? Processing, int? Deferred, double? PromptTokens = null, double? PredictedTokens = null);
 
     public static Requests Parse(string text)
     {
         int? processing = null, deferred = null;
+        double? prompt = null, predicted = null;
         foreach (var raw in text.Split('\n'))
         {
             var line = raw.Trim();
             if (line.Length == 0 || line[0] == '#') continue;
             if (TryValue(line, "llamacpp:requests_processing", out var p)) processing = p;
             else if (TryValue(line, "llamacpp:requests_deferred", out var d)) deferred = d;
+            else if (TryDouble(line, "llamacpp:prompt_tokens_total", out var pt)) prompt = pt;
+            else if (TryDouble(line, "llamacpp:tokens_predicted_total", out var tp)) predicted = tp;
         }
-        return new Requests(processing, deferred);
+        return new Requests(processing, deferred, prompt, predicted);
+    }
+
+    private static bool TryDouble(string line, string name, out double value)
+    {
+        value = 0;
+        if (!line.StartsWith(name, StringComparison.Ordinal)) return false;
+        var rest = line[name.Length..].Trim();
+        if (rest.Length == 0 || rest[0] == '{') return false;
+        var token = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return token != null && double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value >= 0 && !double.IsInfinity(value);
     }
 
     private static bool TryValue(string line, string name, out int value)
