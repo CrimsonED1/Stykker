@@ -23,6 +23,7 @@
                 var tip = peak is double pk && hist.Count > 1 ? c.Tip + " · " + Strings.MiniPeak(pk, hist.Count) : c.Tip;
                 var cls = $"mb-cell rl-cell lv-{c.Level.ToString().ToLowerInvariant()} {(c.Missing ? "na" : "")}";
                 var pts = Sparkline.Points(hist, 1.0);
+                var det = MiniBar.Detail(c.Key, e.Gpu, e.Sys, e.Disks, e.Net);
                 RenderFragment body =@<text>
                     <span class="rl-mini"><Icon Name="@c.Key" /><b>@MiniBar.Compact(c)</b><small>@c.Label</small></span>
                     <span class="rl-full">
@@ -33,6 +34,7 @@
                         <span class="mb-lbl">@c.Label</span>
                         <span class="mb-bar"><i style="--f:@((int)Math.Round(100 * (c.Fraction ?? 0)))%"></i></span>
                         <span class="mb-val">@c.Value</span>
+                        @if (det != null) { <span class="mb-det">@det</span> }
                     </span>
                 </text>;
                 @if (c.Href is { } href)
@@ -49,12 +51,12 @@
             @if (e.Gpu is { } g)
             {
                 <div class="hw-subh">@Strings.GpuConsumers</div>
-                <HwStack Items="e.VramTop" UsedGb="g.MemUsedGb" TotalGb="g.MemTotalGb" MoreHref="gpu" />
+                <HwStack Items="e.VramTop" UsedGb="g.MemUsedGb" TotalGb="g.MemTotalGb" MoreHref="gpu" Share="true" />
             }
             @if (e.Sys is { } sy && e.RamTop.Count > 0)
             {
                 <div class="hw-subh">@Strings.RamConsumers</div>
-                <HwStack Items="e.RamTop" UsedGb="sy.RamUsedGb" TotalGb="sy.RamTotalGb" />
+                <HwStack Items="e.RamTop" UsedGb="sy.RamUsedGb" TotalGb="sy.RamTotalGb" Share="true" />
             }
             @* Hinweis, wenn ein Modellserver stark von einem Laufwerk liest (stand früher in der Laufwerkskarte des Monitors) *@
             @if (e.Disks is { } dk && dk.Volumes.Count > 0)

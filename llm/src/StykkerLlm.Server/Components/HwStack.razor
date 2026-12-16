@@ -29,7 +29,7 @@
     @for (int i = 0; i < legend.Count; i++)
     {
         var (name, gb) = legend[i];
-        <div title="@Strings.MemSegmentTip(name, gb, TotalGb)"><i style="--c:@pal[i % pal.Length]"></i><span>@name</span><span class="hw-val"><b>@gb.ToString("0.0", CultureInfo.InvariantCulture)</b><small>GB</small></span></div>
+        <div title="@Strings.MemSegmentTip(name, gb, TotalGb)"><i style="--c:@pal[i % pal.Length]"></i><span>@name</span><span class="hw-val"><b>@gb.ToString("0.0", CultureInfo.InvariantCulture)</b><small>GB</small>@if (Share) { <small class="hw-share">@MiniBar.Percent(TotalGb > 0 ? gb / TotalGb : 0)</small> }</span></div>
     }
     @if (more > 0)
     {
@@ -44,6 +44,8 @@
     [Parameter] public double TotalGb { get; set; }
     // Gesetzt: „+n" führt auf diese Seite (GPU-Details)
     [Parameter] public string? MoreHref { get; set; }
+    // Gesetzt: hinter jedem Programm sein Anteil am ganzen Speicher (Leiste rechts)
+    [Parameter] public bool Share { get; set; }
 
     private static string Pct(double v, double total) => (total > 0 ? 100 * v / total : 0).ToString("0.###", CultureInfo.InvariantCulture) + "%";
 }

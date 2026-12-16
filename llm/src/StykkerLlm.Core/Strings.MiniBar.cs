@@ -18,6 +18,15 @@ public static partial class Strings
     public static string MiniNetTip(string rx, string tx, string? link) =>
         $"All network adapters: received {rx}, sent {tx}" + (link != null ? $" · link {link}" : "");
 
+    // Zweite Zeile der Felder in der ausgeklappten Leiste (MiniBar.Detail)
+    public const string MiniReadWrite = "read / write", MiniRxTx = "received / sent";
+    public static string MiniCores(int n) => $"{n} cores";
+    public static string MiniBusiestCore(double pct) => $"busiest core {pct.ToString("0", Inv)}%";
+    public static string MiniCommit(double frac) => $"commit {(Math.Clamp(frac, 0, 9.99) * 100).ToString("0", Inv)}%";
+    public static string MiniDiskFree(string free, string total) => $"{free} free of {total}";
+    public static string MiniDrives(int n) => $"{n} drives";
+    public static string MiniBusiestDisk(double pct) => $"busiest disk {pct.ToString("0", Inv)}%";
+
     // Verlauf hinter jedem Feld (MiniHistory) und das Auf- und Zuklappen auf dem Telefon
     public static string MiniPeak(double fraction, int readings) => $"Highest of the last {readings} readings: {(fraction * 100).ToString("0", Inv)}%";
     public static string MiniMore(int hidden) => $"+{hidden}";
