@@ -577,6 +577,7 @@ public static class ActionApi
                     if (req.Get("benchRegressionPct") is { } br && int.TryParse(br, out var brn)) e.Settings.BenchRegressionPct = Math.Clamp(brn, 0, 100);
                     if (req.Get("keepServer") is { } ks && bool.TryParse(ks, out var ksb)) e.Settings.KeepServerRunning = ksb;
                     if (req.Get("autoRecord") is { } ar && bool.TryParse(ar, out var arb)) e.Settings.AutoRecord = arb;
+                    if (req.Get("setupDismissed") is { } sd && bool.TryParse(sd, out var sdb)) e.Settings.SetupDismissed = sdb;
                     e.Settings.Save();
                     return Ok();
                 }

@@ -116,6 +116,9 @@ public sealed class ServerRegistry : IDisposable
     }
 
     // Sofort einen Durchlauf abwarten und übernehmen (erster Takt, Tests, Snapshot)
+    // Beginn der letzten Suche nach Servern (Startkarte: „last check N s ago“)
+    public DateTime LastScan => _lastStart;
+
     public async Task<bool> RefreshNowAsync()
     {
         if (_disposed) return false;

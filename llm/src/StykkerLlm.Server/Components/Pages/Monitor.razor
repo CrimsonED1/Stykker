@@ -9,6 +9,7 @@
 @inject Toasts Toast
 @inject ClientDialogs Dialogs
 @inject ProxyDialogs ProxyDlg
+@inject EvalQueue Queue
 
 @* Monitor wie im Fenster (docs/ui.md, Bereiche 2–8): Proxy, Saved, Running, GPU, System, Recent requests, History *@
 
@@ -84,7 +85,62 @@
 }
 @if (e.Registry.Servers.Count == 0)
 {
-    <div class="card"><b>@Strings.NoServersTitle</b><div class="muted small">@Strings.NoServersHint</div></div>
+    @* Platz 13: Startkarte – drei Wege zu einem Modell und die Einrichtungsprüfung (bis alles bereit ist oder weggeklickt) *@
+    ScanGgufs();
+    var prog = LlamaProgram();
+    var setup = SetupCheck.Items(e.Gpu is { } sg ? (sg.Name is { Length: > 0 } gn ? gn : Strings.SetupGpu) : null, prog,
+        _ggufs?.Count, e.Proxies.Running, Host.Access.RemoteEnabled && Host.Access.DeviceCount > 0);
+    int setupOk = setup.Count(x => x.Ready);
+    <div class="card startcard">
+        <h2 class="sc-title">@Strings.EmptyStartTitle</h2>
+        <p class="muted small">@Strings.StartHint</p>
+        <div class="sc-ways">
+            <div class="sc-way">
+                <b><Icon Name="file" />@Strings.StartFile</b>
+                <span class="muted small">@Strings.StartFileHint</span>
+                @if (prog == null) { <span class="small warn">@Strings.StartFileNoProgram</span> }
+                else if (_ggufs is { Count: 0 }) { <span class="small warn">@Strings.StartFileNone</span> }
+                else if (_ggufs == null) { <span class="muted small">@Strings.SetupModelsLooking</span> }
+                else
+                {
+                    <div class="sc-files">
+                        @foreach (var g in _ggufs.Take(5))
+                        {
+                            var gg = g;
+                            <div class="sc-file"><span title="@g.Path">@ServerInfo.ModelName(g.Path)</span><small class="muted">@((g.FileSize / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture)) GB</small>
+                                <button class="ib txt" disabled="@(ro || !CanWrite)" title="@Strings.StartFileTip" @onclick="() => StartFromFile(gg, prog)"><Icon Name="play" />@Strings.StartFileBtn</button></div>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="sc-way">
+                <b><Icon Name="host" />@Strings.StartConnect</b>
+                <span class="muted small">@Strings.StartConnectHint</span>
+                <a class="btn ib txt" href="settings"><Icon Name="plus" />@Strings.StartConnectBtn</a>
+            </div>
+            <div class="sc-way">
+                <b><Icon Name="search" />@Strings.StartAlready</b>
+                <span class="muted small">@Strings.StartAlreadyHint</span>
+                <span class="sc-look small" role="status"><Icon Name="s-load" Class="sm" />@Strings.StartLooking(Math.Max(0, (int)(DateTime.Now - e.Registry.LastScan).TotalSeconds))</span>
+            </div>
+        </div>
+        @if (!e.Settings.SetupDismissed && setupOk < setup.Count)
+        {
+            <div class="sc-setup">
+                <div class="row"><b>@Strings.SetupTitle(setupOk, setup.Count)</b>
+                    @if (CanWrite && !ro) { <button class="ib txt quiet" style="margin-left:auto" @onclick='() => ActWith("settings.set", "", ("setupDismissed", "true"))'><Icon Name="x" />@Strings.SetupDismiss</button> }
+                </div>
+                @foreach (var it in setup)
+                {
+                    <div class="sc-item @(it.Ready ? "ok" : "miss")">
+                        <span class="sc-word"><Icon Name="@it.Icon" Class="sm" />@it.Word</span>
+                        <b>@it.Name</b><span class="muted small">@it.Text</span>
+                        @if (!it.Ready) { <a class="btn ib txt" href="@it.Href">@it.Button</a> }
+                    </div>
+                }
+            </div>
+        }
+    </div>
 }
 @{ var recentProxy = e.RecentProxy(); double? gpuFree = e.Gpu is { } gf && gf.MemTotalGb > 0 ? Math.Max(0, gf.MemTotalGb - gf.MemUsedGb) : null; }
 @foreach (var s in e.Registry.Servers)
@@ -898,6 +954,30 @@
     };
 
     private static string P(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    // ── Platz 13: Startkarte ──
+    private static List<GgufInfo>? _ggufs;
+    private static DateTime _ggufAt;
+    private static Task? _ggufScan;
+
+    // Modelle suchen, höchstens alle 5 Minuten, im Hintergrund (das Öffnen vieler Modelldateien dauert); im Simulator dessen Ordner
+    private void ScanGgufs()
+    {
+        if (_ggufScan is { IsCompleted: false } || (_ggufs != null && DateTime.Now - _ggufAt < TimeSpan.FromMinutes(5))) return;
+        var roots = Host.Sim?.World.ModelDir is { } sd ? new[] { sd } : Queue.Settings.ModelRoots.ToArray();
+        _ggufScan = Task.Run(() => { _ggufs = GgufScan.Find(roots, 12); _ggufAt = DateTime.Now; });
+    }
+
+    private string? LlamaProgram() => Host.Sim != null ? @"C:\sim\llama\llama-server.exe" : SetupCheck.FindProgram(Queue.Settings.LlamaServer);
+
+    // „Start…“ an einer Datei: ein Profil für sie merken und den Passt-Rechner öffnen
+    private void StartFromFile(GgufInfo g, string program)
+    {
+        var p = Host.Engine.Library.AddProfile(new HistoryEntry { Program = program, Args = ["-m", g.Path], Name = ServerInfo.ModelName(g.Path), ModelPath = g.Path }, null, DateTime.Now);
+        if (p == null) return;
+        Host.Engine.Library.Save();
+        _fit = p;
+    }
 
     // ── Platz 8: Gesundheitsbefund aus den vorhandenen Hinweisen ──
     private List<HealthFinding> Health(MonitorEngine e)

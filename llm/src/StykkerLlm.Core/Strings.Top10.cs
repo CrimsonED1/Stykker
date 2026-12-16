@@ -127,4 +127,21 @@ public static partial class Strings
 
     // ── Platz 11: Verbindung an der Raute ──
     public const string ConnOff = "disconnected", ConnOnTip = "Bright = connected to StykkerLLM; dimmed with \"disconnected\" = the connection is lost";
+
+    // ── Platz 13: Startkarte für den leeren Zustand ──
+    public const string EmptyStartTitle = "Nothing running yet", StartHint = "Three ways to get a model on this page:";
+    public const string StartFile = "Start a model from a file", StartFileHint = "A GGUF from your models folder; the fit calculator picks context and layers.";
+    public const string StartFileBtn = "Start…", StartFileNone = "No GGUF found yet: set the models folder below.", StartFileNoProgram = "llama-server not found: set its path below.";
+    public const string StartFileTip = "Saves a profile for this file and opens the fit calculator";
+    public const string StartConnect = "Connect Ollama, LM Studio or vLLM", StartConnectHint = "Running elsewhere or on another port? Add it by address.", StartConnectBtn = "Add server";
+    public const string StartAlready = "I already started one", StartAlreadyHint = "llama-server, Ollama and LM Studio on this PC show up by themselves.";
+    public static string StartLooking(int s) => $"Looking for servers … last check {s} s ago";
+    public static string SetupTitle(int n, int of) => $"Setup {n} of {of} ready";
+    public const string SetupReady = "ready", SetupMissing = "missing", SetupDismiss = "Dismiss";
+    public const string SetupGpu = "GPU", SetupGpuNone = "no GPU readings", SetupGpuBtn = "GPU page";
+    public const string SetupLlama = "llama-server", SetupLlamaNone = "not found (path or PATH)", SetupSetPath = "Set path";
+    public const string SetupModels = "Models folder", SetupModelsNone = "no GGUF found", SetupModelsLooking = "looking …", SetupSetFolder = "Set folder";
+    public static string SetupModelsFound(int n) => $"{n} GGUF file{(n == 1 ? "" : "s")}";
+    public const string SetupProxy = "Proxy", SetupProxyOn = "running", SetupProxyOff = "off", SetupProxyBtn = "Settings";
+    public const string SetupPhone = "Phone", SetupPhoneOn = "a device is paired", SetupPhoneOff = "no device paired", SetupPhoneBtn = "Pair";
 }

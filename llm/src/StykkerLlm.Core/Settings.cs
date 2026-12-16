@@ -185,6 +185,8 @@ public sealed class AppSettings
     public bool OverlayVisible { get; set; }
     // Server weiterlaufen lassen, auch wenn kein Fenster, keine TUI und keine Webseite mehr offen ist
     public bool KeepServerRunning { get; set; }
+    // Einrichtungsprüfung auf der Startkarte des Monitors weggeklickt (UI-Top-10, Platz 13)
+    public bool SetupDismissed { get; set; }
     public int? OverlayX { get; set; }
     public int? OverlayY { get; set; }
     public List<ManualServer> ManualServers { get; set; } = new();

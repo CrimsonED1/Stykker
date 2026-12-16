@@ -452,6 +452,25 @@ html.shell .hchip .mini i{transition:none;box-shadow:none}
 .mc.na,.mc.na .ic{color:color-mix(in srgb,var(--muted) 70%,transparent)}.mc.na b{font-weight:400}
 .mc.warn,.mc.warn .ic{color:var(--warn)}
 .hd5 .mc.port{color:var(--muted)}.hd5 .mc.port b{font-weight:400}
+/* UI-Top-10 Platz 13: Startkarte für den leeren Monitor */
+.startcard .sc-title{margin:0 0 2px;font-size:20px}
+.sc-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:10px 0}
+.sc-way{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:rgb(var(--acc-rgb)/.04)}
+.sc-way>b{display:flex;gap:6px;align-items:center}
+.sc-way>.btn{align-self:flex-start}
+.sc-files{display:flex;flex-direction:column;gap:4px}
+.sc-file{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:12.5px}
+.sc-file>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono)}
+.sc-look{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-family:var(--font-mono)}
+.sc-setup{margin-top:6px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.sc-item{display:grid;grid-template-columns:90px 130px minmax(0,1fr) auto;gap:10px;align-items:center}
+.sc-word{display:inline-flex;gap:4px;align-items:center;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.sc-item>b{color:var(--ink)}
+.sc-item.ok .sc-word{color:var(--good)}.sc-item.miss .sc-word{color:var(--warn)}
+.sc-item.ok .sc-word{text-shadow:0 0 8px rgb(var(--good-rgb)/calc(var(--glow)*.5))}
+html.shell .sc-item.ok .sc-word{text-shadow:none}
+html[data-theme=titan] .sc-way{border-radius:0;background:var(--card-2)}
+@media(max-width:700px){.sc-item{grid-template-columns:80px minmax(0,1fr) auto}.sc-item>.muted{grid-column:2/-1;grid-row:2}}
 /* UI-Top-10 Platz 11: Titan als Instrument – Anzeigefenster mit Phosphor-Raster und harter Innenkante, Einheiten in
    Bernstein, Abschnittstitel als gestanzte Schilder mit zwei Schrauben, Lampen mit einheitlichem Übergang (--t-lamp:
    zünden in 150 ms mit Überschwingen, Nachglühen 1,5 s), ein verlorener Server fällt in einem Schritt auf Grau.

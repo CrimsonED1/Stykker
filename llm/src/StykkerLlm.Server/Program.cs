@@ -94,7 +94,7 @@ builder.Logging.AddProvider(new AppLogProvider());
 builder.Services.AddSingleton(paths);
 // --sim: simulierte Server (eigene Welt, gleicher Datenordner); sonst die echte Plattform
 #if DEBUG
-var sim = args.Contains("--sim") ? new SimHost(SimServerSpec.Defaults(), dataDir: paths.Root) : null;   // nur Debug
+var sim = args.Contains("--sim") ? new SimHost(args.Contains("--sim-empty") ? new List<SimServerSpec>() : SimServerSpec.Defaults(), dataDir: paths.Root) : null;   // nur Debug; --sim-empty: ohne Server (Startkarte)
 #else
 SimHost? sim = null;
 #endif

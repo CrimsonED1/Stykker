@@ -32,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   size while running, and *Since last edit* on the profile.
 - **Titan as an instrument:** phosphor raster and hard edge on the display windows, units in amber, section plates
   with screws, one lamp transition with afterglow; the wordmark diamond shows *disconnected* while the page reconnects.
+- **Start card for the empty Monitor:** three ways to a running model (from a file with the fit calculator, add a
+  server, wait for detection) and a setup check *Setup N of 5 ready* with a button per missing part.
 - **Long recordings across server restarts.** A recording of all servers keeps running when a llama-server ends and
   starts again, on the same or another port, with another model; new servers join on their own. Each stretch is a
   *segment* with model file, port, start and end. A recording of all servers may also start before any server runs.
