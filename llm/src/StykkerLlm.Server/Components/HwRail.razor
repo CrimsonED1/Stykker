@@ -1,5 +1,6 @@
 @inject EngineHost Host
 @inject IJSRuntime JS
+@using Stykker.Shared.Disk
 @* Hardware-Leiste rechts (Variante C, docs/ui.md 1a): auf jeder Seite ab 1101 px Breite, mit der Minibar oben darunter
    (HwMiniBar) gibt es sie nie doppelt. Eingeklappt (≈ 72 px): je Feld Symbol und Wert bzw. Prozent. Ausgeklappt (≈ 280 px):
    Name, Balken, Verlauf und darunter die Stapel für VRAM und RAM je Programm. Beides steht im Markup; welche Form zu sehen
@@ -54,6 +55,14 @@
             {
                 <div class="hw-subh">@Strings.RamConsumers</div>
                 <HwStack Items="e.RamTop" UsedGb="sy.RamUsedGb" TotalGb="sy.RamTotalGb" />
+            }
+            @* Hinweis, wenn ein Modellserver stark von einem Laufwerk liest (stand früher in der Laufwerkskarte des Monitors) *@
+            @if (e.Disks is { } dk && dk.Volumes.Count > 0)
+            {
+                foreach (var line in DiskHints.Lines(DiskHints.ServersOf(e.Servers), e.DiskProcesses, dk.Volumes))
+                {
+                    <div class="hw-hint">@line</div>
+                }
             }
         </div>
     </aside>

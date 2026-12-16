@@ -348,21 +348,19 @@ a.hchip:hover{color:var(--ink);border-color:rgb(var(--acc-rgb)/.5)}
 .hchip .mini{display:inline-block;width:42px;height:5px;border-radius:3px;background:var(--track);overflow:hidden}
 .hchip .mini i{display:block;height:100%;background:var(--acc);box-shadow:0 0 6px rgb(var(--acc-rgb)/calc(.7*var(--glow)));transition:width .6s}
 .hchip.warn .mini i{background:var(--warn)}
-.mon{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
-/* Breit (Hardware in der Leiste rechts, HwRail): laufende Server über die volle Breite, darunter links Anfragen und
-   Verlauf, rechts Profile, Proxy und Aktivität. Jede Spalte ist ein Stapel. */
-.mon-run{grid-column:1/-1;grid-row:1;min-width:0}
-.mon-main,.mon-side{display:flex;flex-direction:column;gap:16px;min-width:0}
-.mon-main{grid-column:1;grid-row:2}.mon-side{grid-column:2;grid-row:2}
-.mon-area,.mon-proxy{min-width:0}
-.mon-main>.mon-area:first-child>.sec:first-child,.mon-side>.mon-area:first-child>.sec:first-child{margin-top:0}
-/* schmal in der Reihenfolge von docs/ui.md: Proxy, Saved, laufende Server, Anfragen, Verlauf (die Hardware steht oben
-   in der Minibar). Die Bereiche werden Geschwister im Raster und per order sortiert */
+.mon{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+/* Breit (Hardware in der Leiste rechts, HwRail): laufende Server über die volle Breite; darunter links die gespeicherten
+   Profile, rechts Proxy und Aktivität; dann Anfragen und Verlauf über die volle Breite (die Tabelle braucht den Platz). */
+.mon-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.mon-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.mon-row,.mon-col,.mon-area,.mon-proxy{min-width:0}
+.mon>.mon-area:first-child>.sec:first-child,.mon-row>.mon-area>.sec:first-child,.mon-col>.mon-area>.sec:first-child,.mon-col>.mon-proxy>.sec:first-child{margin-top:0}
+/* schmal (≤ 1100 px): eine Spalte, die Bereiche werden Geschwister im Raster und per order sortiert: laufende Server,
+   Profile, Proxy, Aktivität, Anfragen, Verlauf (die Hardware steht oben in der Minibar) */
 @media(max-width:1100px){
-.mon{grid-template-columns:minmax(0,1fr);gap:0}
-.mon-main,.mon-side{display:contents}
-.mon-run{grid-column:auto;grid-row:auto}
-.mon-proxy{order:1}.mon-saved{order:2}.mon-run{order:3}.mon-rec{order:5}.mon-hist{order:6}.mon-act{order:7}
+.mon{gap:0}
+.mon-row,.mon-col{display:contents}
+.mon-run{order:1}.mon-saved{order:2}.mon-proxy{order:3}.mon-act{order:4}.mon-rec{order:5}.mon-hist{order:6}
 .mon-area>.sec:first-child,.mon-proxy>.sec:first-child{margin-top:0}
 }
 /* schmal (< 640 px): breite Tabellen werden zu Zeilen-Blöcken statt seitlich zu scrollen */
@@ -814,7 +812,7 @@ html[data-card-labels=on] .mc .mlbl{display:block}
 
 /* Handy (bis 640 px): zuerst, was läuft, direkt darunter Saved (zum Starten), dann die letzten Anfragen, der Proxy,
    Hardware und der Verlauf. Breiter (641–1100 px) bleibt es bei der Reihenfolge von docs/ui.md darüber. */
-@media(max-width:640px){.mon-run{order:1}.mon-saved{order:2}.mon-rec{order:3}.mon-proxy{order:4}.mon-hist{order:6}.mon-act{order:7}}
+@media(max-width:640px){.mon-run{order:1}.mon-saved{order:2}.mon-rec{order:3}.mon-proxy{order:4}.mon-hist{order:5}.mon-act{order:6}}
 
 /* Laufwerke: die Karte „Disks“ im Monitor und die Seite /disks (Zahlen in der Schrift der Karten, nie breiter als die Karte) */
 .dsk-list{display:grid;gap:8px}
@@ -1004,7 +1002,9 @@ a.mb-cell:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 /* Hardware-Leiste rechts (HwRail.razor, Variante C) ab 1101 px: Zeile „Inhalt | Leiste“. Ausgeklappt 280 px (Name, Balken,
    Verlauf, Stapel), eingeklappt 72 px (Symbol und Wert). Die Form steuert html[data-hw-rail] (ui.js). Schalter „Hardware bar“
    im ☰ aus = keine Leiste und keine Minibar. Darunter (≤ 1100 px) steht die Minibar oben, auf jeder Seite. */
+:root{--top-h:60px}   /* Standard; ui.js (trackTop) setzt die gemessene Höhe der Kopfzeile, die Leiste klebt darunter */
 .hwrow{max-width:1800px;margin:0 auto}
+html[data-view=small] .hwrail{top:12px;max-height:calc(100vh - 24px)}
 .hwrail{display:none}
 @media(min-width:1101px){
   .minibar{display:none}
@@ -1013,6 +1013,7 @@ a.mb-cell:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
   html[data-hw-rail=closed] .hwrow{grid-template-columns:minmax(0,1fr) 72px}
   html[data-mini-bar=off] .hwrow{grid-template-columns:minmax(0,1fr)}
   .hwrail{display:block;box-sizing:border-box;min-width:0;margin-top:18px;padding:10px 12px 12px;background:var(--card);
+    position:sticky;top:calc(var(--top-h) + 12px);max-height:calc(100vh - var(--top-h) - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
     border:1px solid var(--line);border-radius:var(--radius);box-shadow:inset 0 1px 0 var(--top-line)}
   html[data-hw-rail=closed] .hwrail{padding:8px 6px 10px}
   html[data-mini-bar=off] .hwrail{display:none}

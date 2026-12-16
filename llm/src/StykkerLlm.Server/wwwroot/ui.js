@@ -247,6 +247,18 @@
         tray.focus();
     }
 
+    // Höhe der Kopfzeile: die Hardware-Leiste rechts klebt darunter (app.css, --top-h am <html>). Einmal von MainLayout
+    // angemeldet; der ResizeObserver folgt, wenn die Kopfzeile umbricht
+    let topWatch = null;
+    function trackTop() {
+        const top = document.querySelector('.top');
+        if (!top || topWatch || !window.ResizeObserver) return;
+        const set = () => root.style.setProperty('--top-h', top.offsetHeight + 'px');
+        topWatch = new ResizeObserver(set);
+        topWatch.observe(top);
+        set();
+    }
+
     window.stykkerUi = {
         density: read,
         set: function (d) { try { localStorage.setItem(KEY, d); } catch (e) { /* egal: dann eben nur diese Sitzung */ } apply(); },
@@ -254,6 +266,7 @@
         // zuletzt gewählter Reiter des Proxy-Dialogs (je Browser); ohne Speicher bleibt es bei dem Standard des Dialogs
         cardLabels: labelsRead,
         setCardLabels: function (on) { try { localStorage.setItem(LABELS_KEY, on ? 'on' : 'off'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyLabels(); },
+        trackTop: trackTop,
         miniBar: miniBarRead,
         setMiniBar: function (on) { try { localStorage.setItem(MINIBAR_KEY, on ? 'on' : 'off'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyMiniBar(); },
         hwRail: railRead,       // true = ausgeklappt

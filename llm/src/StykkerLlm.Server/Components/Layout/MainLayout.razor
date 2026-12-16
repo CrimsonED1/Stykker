@@ -227,6 +227,7 @@ else if (Viewer.Known && Viewer.IsViewer)
         _cardLabels = await Safe<bool>("stykkerUi.cardLabels");
         _miniBar = await SafeOr("stykkerUi.miniBar", true);
         _notify = await Safe<string>("stykkerUi.notify") ?? "unsupported";
+        await Safe<object>("stykkerUi.trackTop");   // Höhe der Kopfzeile für die mitlaufende Leiste rechts
         StateHasChanged();
     }
 

@@ -35,9 +35,9 @@
     </div>
 }
 
-@* Zwei Spalten (docs/plan-ui-redesign.md, U3): links was läuft und was passiert ist, rechts Hardware, Profile und Proxy.
-   Schmal in der Reihenfolge von docs/ui.md (Proxy, Saved, laufende Server, Hardware, Anfragen, Verlauf), umgesetzt in
-   app.css (order). *@
+@* Aufteilung (docs/ui.md): laufende Server oben über die volle Breite; darunter links die gespeicherten Profile, rechts
+   Proxy und Aktivität; dann die Anfragen und der Verlauf. Die Hardware steht in der Leiste rechts (HwRail.razor), nicht hier.
+   Schmal (≤ 1100 px) ist es eine Spalte in dieser Reihenfolge, umgesetzt in app.css (order). *@
 <div class="mon">
 <div class="mon-area mon-run">
 <h3 class="sec">@Strings.SectionRunning</h3>
@@ -81,182 +81,7 @@
     }
 }
 </div>
-<div class="mon-main">
-
-<div class="mon-area mon-rec">
-@* Letzte Anfragen (U7): feste Spalten mit Symbolen; Werkzeuge, Denken, Client und Ende aus der Beobachtung des Proxys *@
-@{
-    var finished = e.Registry.Servers.SelectMany(x => x.Finished.Select(f => (F: f, Host: (string?)null)))
-        .Concat(Host.Hosts.List().Where(h => h.Connected && h.State != null)
-            .SelectMany(h => h.State!.Servers.SelectMany(rs => rs.Finished.Select(f => (F: f, Host: (string?)(h.Name.Length > 0 ? h.Name : h.Entry.Name))))));
-    var reqs = RequestRows.Build(finished, recentProxy, take: RequestRows.TakeLong, nameOf: e.Proxies.DisplayName);
-    var reqView = RequestRows.View(reqs, _reqModel, _reqProblems, _reqMore);
-    double maxSec = reqView.Shown.Count > 0 ? Math.Max(1, reqView.Shown.Max(r => r.Seconds)) : 1;
-}
-<div class="card">
-    <div class="row"><h2 style="margin:0">@Strings.RecentRequests</h2>
-        <span class="spdscale" title="@Strings.ReqSpeedScale">t/s <i class="sp1"></i><i class="sp2"></i><i class="sp3"></i><i class="sp4"></i></span>
-        @* Das ganze Protokoll als CSV (B3): die Liste zeigt nur die letzten Anfragen *@
-        <span class="reqdl">
-            @if (e.Csv.Enabled)
-            {
-                <a class="btn ib txt quiet reqcsv" href="api/requests.csv" download title="@Strings.ReqCsvTip"><Icon Name="file" />requests.csv</a>
-            }
-            @if (e.ProxyCsv.Path != null)
-            {
-                <a class="btn ib txt quiet reqcsv" href="api/requests.csv?log=proxy" download title="@Strings.ReqProxyCsvTip"><Icon Name="proxy" />proxy.csv</a>
-            }
-        </span>
-    </div>
-    @{ var reqModels = RequestRows.Models(reqs); var shownReqs = reqView.Shown; }
-    @if (reqs.Count == 0) { <span class="muted small">@Strings.NoneYet</span> }
-    else
-    {
-        @if (reqModels.Count > 0)
-        {
-            <label class="mx-filter"><span class="muted small">@Strings.MxModelFilter</span>
-                <select value="@_reqModel" aria-label="@Strings.MxModelFilter" @onchange='e => _reqModel = e.Value?.ToString() ?? ""'>
-                    <option value="">@Strings.MxAllModels</option>
-                    @foreach (var m in reqModels)
-                    {
-                        <option value="@m">@m</option>
-                    }
-                </select>
-            </label>
-        }
-        @* Nur Probleme (Fehler, Abbruch, Kontext voll): fehlgeschlagene Anfragen eines Agents auf einen Blick *@
-        <span class="fchips reqf" role="group" aria-label="@Strings.ReqFilter">
-            <button class="fchip @(!_reqProblems ? "on" : "")" aria-pressed="@(!_reqProblems ? "true" : "false")" @onclick="() => _reqProblems = false">@Strings.HistAll</button>
-            <button class="fchip @(_reqProblems ? "on" : "") @(reqView.Problems > 0 ? "warnc" : "")" aria-pressed="@(_reqProblems ? "true" : "false")"
-                    title="@Strings.ReqProblemsTip" @onclick="() => _reqProblems = true">@Strings.ReqProblems(reqView.Problems)</button>
-        </span>
-        @if (_reqProblems && shownReqs.Count == 0)
-        {
-            <div class="muted small">@Strings.ReqNoProblems</div>
-        }
-        <div class="reqs">
-            <div class="req head" aria-hidden="true"><span></span><span>@Strings.ReqModel</span><span>@Strings.ReqHost</span><span>@Strings.ReqTime</span><span class="r" title="@Strings.ReqTtftTip">@Strings.ReqTtft</span><span class="r">@Strings.ReqPrompt</span><span class="r">@Strings.ReqCache</span><span class="r">t/s</span><span class="r">@Strings.ReqTokens</span><span class="c">@Strings.ReqTools</span><span class="c">@Strings.ReqThink</span><span class="c">@Strings.ReqResult</span><span class="r">@Strings.ReqAgo</span></div>
-            @foreach (var r in shownReqs)
-            {
-                var kind = r.Host == null ? e.Registry.Servers.FirstOrDefault(x => x.Key == r.ServerKey)?.Kind ?? BackendKind.LlamaCpp : BackendKind.LlamaCpp;
-                var rkey = ReqKey(r);
-                bool open = _openReqs.Contains(rkey);
-                <div class="req mx-req @(open ? "open" : "")" role="button" tabindex="0" aria-expanded="@(open ? "true" : "false")"
-                     title="@Strings.MxDetails" @onclick="() => ToggleReq(rkey)" @onkeydown="k => ReqKeyDown(k, rkey)">
-                    <span class="cl" title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)"><Icon Name="@("c-" + r.ClientKind)" Title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)" /></span>
-                    <span class="mdl" title="@r.Model"><i style="background:var(@BackendColor(kind))"></i><span class="mname">@r.Server</span>@if (ProxyRoutes.Label(r.Route).Length > 0) { <span class="rtag" title="@ProxyRoutes.Tip(r.Route)">@ProxyRoutes.Label(r.Route)</span> }</span>
-                    <span class="hostc">@if (r.Host != null) { <span class="chipi host"><Icon Name="host" />@r.Host</span> } else { <span class="muted small">@Strings.CardLocal</span> }</span>
-                    <span class="dur" title="@r.Seconds.ToString("0.0", CultureInfo.InvariantCulture) s"><span class="dbar"><i style="width:@((int)(100 * r.Seconds / maxSec))%"></i></span><small>@(r.Seconds > 0 ? r.Seconds.ToString("0", CultureInfo.InvariantCulture) + "s" : "–")</small></span>
-                    <span class="r ttft @(r.Ttft == null ? "muted" : "")" title="@(r.Ttft == null ? Strings.ReqNoProxy : Strings.ReqTtftTip)">@(r.Ttft is double tf ? ServerLatency.Seconds(tf) : "–")</span>
-                    <span class="r muted" title="@Strings.ReqPromptTip">@(r.PromptTps > 0 ? r.PromptTps.ToString("0", CultureInfo.InvariantCulture) : "–")</span>
-                    <span class="r cache @(r.PromptReused == 0 ? "miss" : "")" title="@RequestRows.CacheTip(r.PromptReused, r.PromptRead, r.PromptReusedEstimated)">@RequestRows.CacheText(r.PromptReused)</span>
-                    <span class="r spd sp@(RequestRows.SpeedLevel(r.GenTps))">@(r.GenTps > 0 ? r.GenTps.ToString("0.0", CultureInfo.InvariantCulture) : "–")</span>
-                    <span class="r">@r.GenTokens.ToString("N0", CultureInfo.InvariantCulture)</span>
-                    <span class="c ex @(r.Tools is > 0 ? "" : "na")" title="@(r.Tools == null ? Strings.ReqNoProxy : Strings.ReqToolsTip(r.Tools.Value))"><Icon Name="x-tool" />@(r.Tools is int t && t > 0 ? t.ToString(CultureInfo.InvariantCulture) : "–")</span>
-                    <span class="c ex @(r.ThinkTokens is > 0 ? "" : "na")" title="@(r.ThinkTokens == null ? Strings.ReqNoProxy : Strings.ReqThinkTip(r.ThinkTokens.Value))"><Icon Name="x-think" />@(r.ThinkTokens is int k && k > 0 ? (k >= 1000 ? (k / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + "k" : k.ToString(CultureInfo.InvariantCulture)) : "–")</span>
-                    <span class="c res res-@r.Result" title="@Strings.ReqResultText(r.Result)"><Icon Name="@("r-" + r.Result)" Title="@Strings.ReqResultText(r.Result)" /></span>
-                    <span class="r muted small">@Ago(r.Seen)</span>
-                </div>
-                @if (open)
-                {
-                    @* Einzelheiten zur Zeile: nur Werte, die die Zeile schon hat (RequestRow) *@
-                    <div class="mx-detail">
-                        <div class="mx-kv" title="@ProxyRoutes.Tip(r.Route)"><span>@Strings.MxRoute</span><b>@Strings.MxRouteText(r.Route)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxClientLabel</span><b>@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxUserAgent</span><b title="@r.UserAgent">@(r.UserAgent.Length > 0 ? r.UserAgent : Strings.MxNoUserAgent)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxPromptTokens</span><b>@(r.PromptRead > 0 ? r.PromptRead.ToString("N0", CultureInfo.InvariantCulture) : Strings.MxNoValue)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxOutputTokens</span><b>@(r.GenTokens > 0 ? r.GenTokens.ToString("N0", CultureInfo.InvariantCulture) : Strings.MxNoValue)</b></div>
-                        <div class="mx-kv" title="@RequestRows.CacheTip(r.PromptReused, r.PromptRead, r.PromptReusedEstimated)"><span>@Strings.MxCacheLabel</span><b>@(RequestRows.CacheText(r.PromptReused) is { Length: > 0 } ct ? ct : Strings.MxNoValue)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxToolsLabel</span><b>@(r.Tools is int tc ? tc.ToString(CultureInfo.InvariantCulture) : Strings.ReqNoProxy)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxThinkLabel</span><b>@(r.ThinkTokens is int tk ? tk.ToString("N0", CultureInfo.InvariantCulture) : Strings.ReqNoProxy)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxStatusLabel</span><b>@Strings.ReqResultText(r.Result)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxHttpStatus</span><b>@(r.HttpStatus is int hs ? hs.ToString(CultureInfo.InvariantCulture) : Strings.MxNoValue)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxStarted</span><b>@(r.Start?.ToString("HH:mm:ss", CultureInfo.InvariantCulture) ?? Strings.MxNoValue)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxEnded</span><b>@(r.Seen?.ToString("HH:mm:ss", CultureInfo.InvariantCulture) ?? Strings.MxNoValue)</b></div>
-                        <div class="mx-kv"><span>@Strings.MxDuration</span><b>@r.Seconds.ToString("0.0", CultureInfo.InvariantCulture) s</b></div>
-                        <div class="mx-kv" title="@Strings.ReqTtftTip"><span>@Strings.MxTtft</span><b>@(r.Ttft is double tf2 ? ServerLatency.Seconds(tf2) + " s" : Strings.ReqNoProxy)</b></div>
-                        <div class="mx-kv" title="@Strings.ReqPromptTip"><span>@Strings.MxPromptSpeed</span><b>@(r.PromptTps > 0 ? r.PromptTps.ToString("0", CultureInfo.InvariantCulture) + " t/s" : Strings.MxNoValue)</b></div>
-                    </div>
-                }
-            }
-        </div>
-        @* Mehr Zeilen: die kurze Liste zeigt 8, die lange bis zu 24 (was die Server und der Proxy noch wissen) *@
-        @if (reqView.More)
-        {
-            <button class="ib txt quiet reqmore" aria-expanded="@(_reqMore ? "true" : "false")" @onclick="() => _reqMore = !_reqMore">
-                <Icon Name="@(_reqMore ? "x" : "plus")" />@(_reqMore ? Strings.ReqLess : Strings.ReqMore)</button>
-        }
-    }
-</div>
-</div>
-
-<div class="mon-area mon-hist">
-@* History (U8): nach Tagen gruppiert, je Lauf Laufzeit, Ø/Spitze t/s, Tokens des letzten Laufs und wie er endete;
-   Suche (/ springt hinein), Filter, Aktionen als Symbole, Vergessen mit Rückgängig *@
-@{
-    // Ein Verlaufseintrag gilt als laufend bzw. gemerkt, wenn der Vergleichsschlüssel (Library.CompareKey) passt – für Profil,
-    // Verlauf und Start dieselbe Regel
-    Func<HistoryEntry, string> histKey = h => Library.CompareKey(h.Program, h.Args, h.WorkingDir);
-    var runningKeys = e.Registry.Servers.Where(x => !string.IsNullOrEmpty(x.Info.Program) && x.Info.Args != null).Select(x => Library.CompareKey(x.Info.Program!, x.Info.Args!, x.Info.WorkingDir)).ToHashSet();
-    var savedKeys = e.Library.Profiles.Select(p => Library.CompareKey(p.Program, p.Args, p.WorkingDir)).ToHashSet();
-    var hlist = e.Library.History.Where(Match).Where(h => !_forgetting.Contains(h.Key))
-        .Where(h => _hfilter == "all" || (_hfilter == "crashed" && h.LastEnd == "crashed") || (_hfilter == "running" && runningKeys.Contains(histKey(h))))
-        .OrderByDescending(h => h.LastSeen).Take(40).ToList();
-    double maxRun = hlist.Count > 0 ? Math.Max(1, hlist.Max(h => h.Runs > 0 ? h.TotalSeconds / h.Runs : 0)) : 1;
-}
-<div class="card">
-    <div class="histbar">
-        <h2>@Strings.SectionHistory</h2>
-        <label class="search"><input id="hsearch" placeholder="@Strings.HistorySearch" @bind="_q" @bind:event="oninput" aria-label="@Strings.HistorySearch" /><span class="kbd">/</span></label>
-        <span class="fchips" role="group" aria-label="@Strings.HistFilter">
-            @foreach (var (f, label) in new[] { ("all", Strings.HistAll), ("running", Strings.HistRunning), ("crashed", Strings.HistCrashed) })
-            {
-                var ff = f;
-                <button class="fchip @(_hfilter == ff ? "on" : "")" aria-pressed="@(_hfilter == ff ? "true" : "false")" @onclick="() => _hfilter = ff">@label</button>
-            }
-        </span>
-    </div>
-    @if (hlist.Count == 0)
-    {
-        <div class="empty"><Icon Name="timer" Class="lg" /><div><b>@(_q.Length > 0 || _hfilter != "all" ? Strings.HistNoMatch : Strings.HistEmptyTitle)</b><div class="muted small">@(_q.Length > 0 || _hfilter != "all" ? Strings.HistNoMatchHint : Strings.HistEmptyHint)</div></div></div>
-    }
-    <div class="hist">
-        @foreach (var grp in hlist.GroupBy(h => DayGroup(h.LastSeen)))
-        {
-            <div class="hgrp">@grp.Key <span class="muted">@grp.Count()</span></div>
-            @foreach (var h in grp)
-            {
-                var hh = h;
-                bool live = runningKeys.Contains(histKey(h));
-                bool saved = savedKeys.Contains(histKey(h));
-                double avgRun = h.Runs > 0 ? h.TotalSeconds / h.Runs : 0;
-                var endState = live ? "live" : h.LastEnd;
-                <div class="hr">
-                    <i class="hdot @(live ? "on" : "")" style="--b:var(--b-llama)"></i>
-                    <div class="hname">
-                        <b title="@(h.ModelPath ?? h.Name)">@(h.Name.Length > 0 ? h.Name : h.ModelPath != null ? ServerInfo.ModelName(h.ModelPath) : "?")</b>
-                        <span class="muted small">@h.LastSeen.ToString(grp.Key == Strings.HistOlder ? "d.M. HH:mm" : "HH:mm", CultureInfo.InvariantCulture) · :@(h.Port?.ToString(CultureInfo.InvariantCulture) ?? "–") · @h.Runs×@(h.MaxVramGb > 0 ? " · " + h.MaxVramGb.ToString("0.0", CultureInfo.InvariantCulture) + " GB VRAM" : "")@(h.MaxRamGb > 0 ? " · " + Strings.HistRam(h.MaxRamGb) : "")</span>
-                    </div>
-                    <span class="mc @(h.Ctx == null ? "na" : "")" title="@Strings.CardCtx"><Icon Name="ctx" Title="@Strings.CardCtx" /><b>@(h.Ctx is int c ? (c / 1024).ToString(CultureInfo.InvariantCulture) : "–")</b>@if (h.Ctx != null) { <small>k</small> }</span>
-                    <span class="hrun" title="@Strings.HistRunTip(avgRun, h.TotalSeconds)"><span class="dbar"><i style="width:@((int)(100 * avgRun / maxRun))%"></i></span><small>@Dur(avgRun)</small></span>
-                    <span class="htps" title="@Strings.HistTpsTip"><b class="sp@(RequestRows.SpeedLevel(h.MeanTps))">@(h.MeanTps > 0 ? h.MeanTps.ToString("0.0", CultureInfo.InvariantCulture) : "–")</b><small> / @(h.BestTps > 0 ? h.BestTps.ToString("0.0", CultureInfo.InvariantCulture) : "–")</small></span>
-                    <span class="mc @(h.LastRunTokens > 0 ? "" : "na")" title="@Strings.HistTokensTip"><Icon Name="sum" Title="@Strings.CardSum" /><b>@(h.LastRunTokens > 0 ? (h.LastRunTokens / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) : "–")</b>@if (h.LastRunTokens > 0) { <small>k</small> }</span>
-                    <span class="hend end-@(endState.Length > 0 ? endState : "none")" title="@Strings.HistEndText(endState, h.LastEndAt)"><Icon Name="@EndIcon(endState)" Title="@Strings.HistEndText(endState, h.LastEndAt)" /></span>
-                    <span class="hacts">
-                        <button class="ib quiet" disabled="@(ro || !CanWrite || live)" title="@(CanWrite ? Strings.BtnStartAgain : WriteReason)" aria-label="@Strings.BtnStartAgain" @onclick="() => StartHistory(hh)"><Icon Name="play" /></button>
-                        @* Gemerkt: der Knopf zeigt es an und ist gesperrt (ein zweites Merken würde nur ein Duplikat anlegen) *@
-                        <button class="ib quiet @(saved ? "saved" : "")" disabled="@(ro || !CanWrite || saved)" title="@(saved ? Strings.BtnSaved : CanWrite ? Strings.CardSave : WriteReason)" aria-label="@(saved ? Strings.BtnSaved : Strings.CardSave)" @onclick='() => Act("profile.add-history", hh.Key, hh.Name)'><Icon Name="save" /></button>
-                        <button class="ib quiet" title="@Strings.BtnDetails" aria-label="@Strings.BtnDetails" @onclick="() => OpenDetails(hh)"><Icon Name="info" /></button>
-                        <button class="ib quiet danger" disabled="@(ro || !CanWrite)" title="@(CanWrite ? Strings.BtnForget : WriteReason)" aria-label="@Strings.BtnForget" @onclick="() => Forget(hh)"><Icon Name="trash" /></button>
-                    </span>
-                </div>
-            }
-        }
-    </div>
-</div>
-</div>
-</div>
-<aside class="mon-side">
+<div class="mon-row">
 <div class="mon-area mon-saved">
 <h3 class="sec">@Strings.SectionSaved</h3>
 @* Profile als Kacheln (U6): Backend-Streifen, sechs feste Symbole, laufend = leuchtet mit Live-t/s, darunter die
@@ -413,7 +238,7 @@
     }
 </div>
 </div>
-
+<div class="mon-col">
 <div id="proxy" class="mon-proxy">
 @* Proxy-Karte (nur Information): an/aus, Adresse zum Kopieren, Ziel, Port, LAN, Quellen, Prüfmodell. Eingaben und Schalter
    stehen im Proxy-Dialog – über das Zahnrad hier oder einen Klick auf den Proxy-Chip in der Kopfleiste. *@
@@ -488,7 +313,6 @@
     }
 </div>
 </div>
-
 @* Ereignisse (ActivityLog): was passiert ist, während niemand hinsah – Absturz mit Ursache, Neustart, Leerlauf-Entladen,
    fertige Modelltests und Benchmarks; das Banner oben zeigt nur den letzten verlorenen Server *@
 @{ var acts = Host.Activity.Recent(8); var actNow = DateTime.Now; }
@@ -509,7 +333,179 @@
     }
 </div>
 </div>
-</aside>
+</div>
+</div>
+<div class="mon-area mon-rec">
+@* Letzte Anfragen (U7): feste Spalten mit Symbolen; Werkzeuge, Denken, Client und Ende aus der Beobachtung des Proxys *@
+@{
+    var finished = e.Registry.Servers.SelectMany(x => x.Finished.Select(f => (F: f, Host: (string?)null)))
+        .Concat(Host.Hosts.List().Where(h => h.Connected && h.State != null)
+            .SelectMany(h => h.State!.Servers.SelectMany(rs => rs.Finished.Select(f => (F: f, Host: (string?)(h.Name.Length > 0 ? h.Name : h.Entry.Name))))));
+    var reqs = RequestRows.Build(finished, recentProxy, take: RequestRows.TakeLong, nameOf: e.Proxies.DisplayName);
+    var reqView = RequestRows.View(reqs, _reqModel, _reqProblems, _reqMore);
+    double maxSec = reqView.Shown.Count > 0 ? Math.Max(1, reqView.Shown.Max(r => r.Seconds)) : 1;
+}
+<div class="card">
+    <div class="row"><h2 style="margin:0">@Strings.RecentRequests</h2>
+        <span class="spdscale" title="@Strings.ReqSpeedScale">t/s <i class="sp1"></i><i class="sp2"></i><i class="sp3"></i><i class="sp4"></i></span>
+        @* Das ganze Protokoll als CSV (B3): die Liste zeigt nur die letzten Anfragen *@
+        <span class="reqdl">
+            @if (e.Csv.Enabled)
+            {
+                <a class="btn ib txt quiet reqcsv" href="api/requests.csv" download title="@Strings.ReqCsvTip"><Icon Name="file" />requests.csv</a>
+            }
+            @if (e.ProxyCsv.Path != null)
+            {
+                <a class="btn ib txt quiet reqcsv" href="api/requests.csv?log=proxy" download title="@Strings.ReqProxyCsvTip"><Icon Name="proxy" />proxy.csv</a>
+            }
+        </span>
+    </div>
+    @{ var reqModels = RequestRows.Models(reqs); var shownReqs = reqView.Shown; }
+    @if (reqs.Count == 0) { <span class="muted small">@Strings.NoneYet</span> }
+    else
+    {
+        @if (reqModels.Count > 0)
+        {
+            <label class="mx-filter"><span class="muted small">@Strings.MxModelFilter</span>
+                <select value="@_reqModel" aria-label="@Strings.MxModelFilter" @onchange='e => _reqModel = e.Value?.ToString() ?? ""'>
+                    <option value="">@Strings.MxAllModels</option>
+                    @foreach (var m in reqModels)
+                    {
+                        <option value="@m">@m</option>
+                    }
+                </select>
+            </label>
+        }
+        @* Nur Probleme (Fehler, Abbruch, Kontext voll): fehlgeschlagene Anfragen eines Agents auf einen Blick *@
+        <span class="fchips reqf" role="group" aria-label="@Strings.ReqFilter">
+            <button class="fchip @(!_reqProblems ? "on" : "")" aria-pressed="@(!_reqProblems ? "true" : "false")" @onclick="() => _reqProblems = false">@Strings.HistAll</button>
+            <button class="fchip @(_reqProblems ? "on" : "") @(reqView.Problems > 0 ? "warnc" : "")" aria-pressed="@(_reqProblems ? "true" : "false")"
+                    title="@Strings.ReqProblemsTip" @onclick="() => _reqProblems = true">@Strings.ReqProblems(reqView.Problems)</button>
+        </span>
+        @if (_reqProblems && shownReqs.Count == 0)
+        {
+            <div class="muted small">@Strings.ReqNoProblems</div>
+        }
+        <div class="reqs">
+            <div class="req head" aria-hidden="true"><span></span><span>@Strings.ReqModel</span><span>@Strings.ReqHost</span><span>@Strings.ReqTime</span><span class="r" title="@Strings.ReqTtftTip">@Strings.ReqTtft</span><span class="r">@Strings.ReqPrompt</span><span class="r">@Strings.ReqCache</span><span class="r">t/s</span><span class="r">@Strings.ReqTokens</span><span class="c">@Strings.ReqTools</span><span class="c">@Strings.ReqThink</span><span class="c">@Strings.ReqResult</span><span class="r">@Strings.ReqAgo</span></div>
+            @foreach (var r in shownReqs)
+            {
+                var kind = r.Host == null ? e.Registry.Servers.FirstOrDefault(x => x.Key == r.ServerKey)?.Kind ?? BackendKind.LlamaCpp : BackendKind.LlamaCpp;
+                var rkey = ReqKey(r);
+                bool open = _openReqs.Contains(rkey);
+                <div class="req mx-req @(open ? "open" : "")" role="button" tabindex="0" aria-expanded="@(open ? "true" : "false")"
+                     title="@Strings.MxDetails" @onclick="() => ToggleReq(rkey)" @onkeydown="k => ReqKeyDown(k, rkey)">
+                    <span class="cl" title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)"><Icon Name="@("c-" + r.ClientKind)" Title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)" /></span>
+                    <span class="mdl" title="@r.Model"><i style="background:var(@BackendColor(kind))"></i><span class="mname">@r.Server</span>@if (ProxyRoutes.Label(r.Route).Length > 0) { <span class="rtag" title="@ProxyRoutes.Tip(r.Route)">@ProxyRoutes.Label(r.Route)</span> }</span>
+                    <span class="hostc">@if (r.Host != null) { <span class="chipi host"><Icon Name="host" />@r.Host</span> } else { <span class="muted small">@Strings.CardLocal</span> }</span>
+                    <span class="dur" title="@r.Seconds.ToString("0.0", CultureInfo.InvariantCulture) s"><span class="dbar"><i style="width:@((int)(100 * r.Seconds / maxSec))%"></i></span><small>@(r.Seconds > 0 ? r.Seconds.ToString("0", CultureInfo.InvariantCulture) + "s" : "–")</small></span>
+                    <span class="r ttft @(r.Ttft == null ? "muted" : "")" title="@(r.Ttft == null ? Strings.ReqNoProxy : Strings.ReqTtftTip)">@(r.Ttft is double tf ? ServerLatency.Seconds(tf) : "–")</span>
+                    <span class="r muted" title="@Strings.ReqPromptTip">@(r.PromptTps > 0 ? r.PromptTps.ToString("0", CultureInfo.InvariantCulture) : "–")</span>
+                    <span class="r cache @(r.PromptReused == 0 ? "miss" : "")" title="@RequestRows.CacheTip(r.PromptReused, r.PromptRead, r.PromptReusedEstimated)">@RequestRows.CacheText(r.PromptReused)</span>
+                    <span class="r spd sp@(RequestRows.SpeedLevel(r.GenTps))">@(r.GenTps > 0 ? r.GenTps.ToString("0.0", CultureInfo.InvariantCulture) : "–")</span>
+                    <span class="r">@r.GenTokens.ToString("N0", CultureInfo.InvariantCulture)</span>
+                    <span class="c ex @(r.Tools is > 0 ? "" : "na")" title="@(r.Tools == null ? Strings.ReqNoProxy : Strings.ReqToolsTip(r.Tools.Value))"><Icon Name="x-tool" />@(r.Tools is int t && t > 0 ? t.ToString(CultureInfo.InvariantCulture) : "–")</span>
+                    <span class="c ex @(r.ThinkTokens is > 0 ? "" : "na")" title="@(r.ThinkTokens == null ? Strings.ReqNoProxy : Strings.ReqThinkTip(r.ThinkTokens.Value))"><Icon Name="x-think" />@(r.ThinkTokens is int k && k > 0 ? (k >= 1000 ? (k / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + "k" : k.ToString(CultureInfo.InvariantCulture)) : "–")</span>
+                    <span class="c res res-@r.Result" title="@Strings.ReqResultText(r.Result)"><Icon Name="@("r-" + r.Result)" Title="@Strings.ReqResultText(r.Result)" /></span>
+                    <span class="r muted small">@Ago(r.Seen)</span>
+                </div>
+                @if (open)
+                {
+                    @* Einzelheiten zur Zeile: nur Werte, die die Zeile schon hat (RequestRow) *@
+                    <div class="mx-detail">
+                        <div class="mx-kv" title="@ProxyRoutes.Tip(r.Route)"><span>@Strings.MxRoute</span><b>@Strings.MxRouteText(r.Route)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxClientLabel</span><b>@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxUserAgent</span><b title="@r.UserAgent">@(r.UserAgent.Length > 0 ? r.UserAgent : Strings.MxNoUserAgent)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxPromptTokens</span><b>@(r.PromptRead > 0 ? r.PromptRead.ToString("N0", CultureInfo.InvariantCulture) : Strings.MxNoValue)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxOutputTokens</span><b>@(r.GenTokens > 0 ? r.GenTokens.ToString("N0", CultureInfo.InvariantCulture) : Strings.MxNoValue)</b></div>
+                        <div class="mx-kv" title="@RequestRows.CacheTip(r.PromptReused, r.PromptRead, r.PromptReusedEstimated)"><span>@Strings.MxCacheLabel</span><b>@(RequestRows.CacheText(r.PromptReused) is { Length: > 0 } ct ? ct : Strings.MxNoValue)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxToolsLabel</span><b>@(r.Tools is int tc ? tc.ToString(CultureInfo.InvariantCulture) : Strings.ReqNoProxy)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxThinkLabel</span><b>@(r.ThinkTokens is int tk ? tk.ToString("N0", CultureInfo.InvariantCulture) : Strings.ReqNoProxy)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxStatusLabel</span><b>@Strings.ReqResultText(r.Result)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxHttpStatus</span><b>@(r.HttpStatus is int hs ? hs.ToString(CultureInfo.InvariantCulture) : Strings.MxNoValue)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxStarted</span><b>@(r.Start?.ToString("HH:mm:ss", CultureInfo.InvariantCulture) ?? Strings.MxNoValue)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxEnded</span><b>@(r.Seen?.ToString("HH:mm:ss", CultureInfo.InvariantCulture) ?? Strings.MxNoValue)</b></div>
+                        <div class="mx-kv"><span>@Strings.MxDuration</span><b>@r.Seconds.ToString("0.0", CultureInfo.InvariantCulture) s</b></div>
+                        <div class="mx-kv" title="@Strings.ReqTtftTip"><span>@Strings.MxTtft</span><b>@(r.Ttft is double tf2 ? ServerLatency.Seconds(tf2) + " s" : Strings.ReqNoProxy)</b></div>
+                        <div class="mx-kv" title="@Strings.ReqPromptTip"><span>@Strings.MxPromptSpeed</span><b>@(r.PromptTps > 0 ? r.PromptTps.ToString("0", CultureInfo.InvariantCulture) + " t/s" : Strings.MxNoValue)</b></div>
+                    </div>
+                }
+            }
+        </div>
+        @* Mehr Zeilen: die kurze Liste zeigt 8, die lange bis zu 24 (was die Server und der Proxy noch wissen) *@
+        @if (reqView.More)
+        {
+            <button class="ib txt quiet reqmore" aria-expanded="@(_reqMore ? "true" : "false")" @onclick="() => _reqMore = !_reqMore">
+                <Icon Name="@(_reqMore ? "x" : "plus")" />@(_reqMore ? Strings.ReqLess : Strings.ReqMore)</button>
+        }
+    }
+</div>
+</div>
+<div class="mon-area mon-hist">
+@* History (U8): nach Tagen gruppiert, je Lauf Laufzeit, Ø/Spitze t/s, Tokens des letzten Laufs und wie er endete;
+   Suche (/ springt hinein), Filter, Aktionen als Symbole, Vergessen mit Rückgängig *@
+@{
+    // Ein Verlaufseintrag gilt als laufend bzw. gemerkt, wenn der Vergleichsschlüssel (Library.CompareKey) passt – für Profil,
+    // Verlauf und Start dieselbe Regel
+    Func<HistoryEntry, string> histKey = h => Library.CompareKey(h.Program, h.Args, h.WorkingDir);
+    var runningKeys = e.Registry.Servers.Where(x => !string.IsNullOrEmpty(x.Info.Program) && x.Info.Args != null).Select(x => Library.CompareKey(x.Info.Program!, x.Info.Args!, x.Info.WorkingDir)).ToHashSet();
+    var savedKeys = e.Library.Profiles.Select(p => Library.CompareKey(p.Program, p.Args, p.WorkingDir)).ToHashSet();
+    var hlist = e.Library.History.Where(Match).Where(h => !_forgetting.Contains(h.Key))
+        .Where(h => _hfilter == "all" || (_hfilter == "crashed" && h.LastEnd == "crashed") || (_hfilter == "running" && runningKeys.Contains(histKey(h))))
+        .OrderByDescending(h => h.LastSeen).Take(40).ToList();
+    double maxRun = hlist.Count > 0 ? Math.Max(1, hlist.Max(h => h.Runs > 0 ? h.TotalSeconds / h.Runs : 0)) : 1;
+}
+<div class="card">
+    <div class="histbar">
+        <h2>@Strings.SectionHistory</h2>
+        <label class="search"><input id="hsearch" placeholder="@Strings.HistorySearch" @bind="_q" @bind:event="oninput" aria-label="@Strings.HistorySearch" /><span class="kbd">/</span></label>
+        <span class="fchips" role="group" aria-label="@Strings.HistFilter">
+            @foreach (var (f, label) in new[] { ("all", Strings.HistAll), ("running", Strings.HistRunning), ("crashed", Strings.HistCrashed) })
+            {
+                var ff = f;
+                <button class="fchip @(_hfilter == ff ? "on" : "")" aria-pressed="@(_hfilter == ff ? "true" : "false")" @onclick="() => _hfilter = ff">@label</button>
+            }
+        </span>
+    </div>
+    @if (hlist.Count == 0)
+    {
+        <div class="empty"><Icon Name="timer" Class="lg" /><div><b>@(_q.Length > 0 || _hfilter != "all" ? Strings.HistNoMatch : Strings.HistEmptyTitle)</b><div class="muted small">@(_q.Length > 0 || _hfilter != "all" ? Strings.HistNoMatchHint : Strings.HistEmptyHint)</div></div></div>
+    }
+    <div class="hist">
+        @foreach (var grp in hlist.GroupBy(h => DayGroup(h.LastSeen)))
+        {
+            <div class="hgrp">@grp.Key <span class="muted">@grp.Count()</span></div>
+            @foreach (var h in grp)
+            {
+                var hh = h;
+                bool live = runningKeys.Contains(histKey(h));
+                bool saved = savedKeys.Contains(histKey(h));
+                double avgRun = h.Runs > 0 ? h.TotalSeconds / h.Runs : 0;
+                var endState = live ? "live" : h.LastEnd;
+                <div class="hr">
+                    <i class="hdot @(live ? "on" : "")" style="--b:var(--b-llama)"></i>
+                    <div class="hname">
+                        <b title="@(h.ModelPath ?? h.Name)">@(h.Name.Length > 0 ? h.Name : h.ModelPath != null ? ServerInfo.ModelName(h.ModelPath) : "?")</b>
+                        <span class="muted small">@h.LastSeen.ToString(grp.Key == Strings.HistOlder ? "d.M. HH:mm" : "HH:mm", CultureInfo.InvariantCulture) · :@(h.Port?.ToString(CultureInfo.InvariantCulture) ?? "–") · @h.Runs×@(h.MaxVramGb > 0 ? " · " + h.MaxVramGb.ToString("0.0", CultureInfo.InvariantCulture) + " GB VRAM" : "")@(h.MaxRamGb > 0 ? " · " + Strings.HistRam(h.MaxRamGb) : "")</span>
+                    </div>
+                    <span class="mc @(h.Ctx == null ? "na" : "")" title="@Strings.CardCtx"><Icon Name="ctx" Title="@Strings.CardCtx" /><b>@(h.Ctx is int c ? (c / 1024).ToString(CultureInfo.InvariantCulture) : "–")</b>@if (h.Ctx != null) { <small>k</small> }</span>
+                    <span class="hrun" title="@Strings.HistRunTip(avgRun, h.TotalSeconds)"><span class="dbar"><i style="width:@((int)(100 * avgRun / maxRun))%"></i></span><small>@Dur(avgRun)</small></span>
+                    <span class="htps" title="@Strings.HistTpsTip"><b class="sp@(RequestRows.SpeedLevel(h.MeanTps))">@(h.MeanTps > 0 ? h.MeanTps.ToString("0.0", CultureInfo.InvariantCulture) : "–")</b><small> / @(h.BestTps > 0 ? h.BestTps.ToString("0.0", CultureInfo.InvariantCulture) : "–")</small></span>
+                    <span class="mc @(h.LastRunTokens > 0 ? "" : "na")" title="@Strings.HistTokensTip"><Icon Name="sum" Title="@Strings.CardSum" /><b>@(h.LastRunTokens > 0 ? (h.LastRunTokens / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) : "–")</b>@if (h.LastRunTokens > 0) { <small>k</small> }</span>
+                    <span class="hend end-@(endState.Length > 0 ? endState : "none")" title="@Strings.HistEndText(endState, h.LastEndAt)"><Icon Name="@EndIcon(endState)" Title="@Strings.HistEndText(endState, h.LastEndAt)" /></span>
+                    <span class="hacts">
+                        <button class="ib quiet" disabled="@(ro || !CanWrite || live)" title="@(CanWrite ? Strings.BtnStartAgain : WriteReason)" aria-label="@Strings.BtnStartAgain" @onclick="() => StartHistory(hh)"><Icon Name="play" /></button>
+                        @* Gemerkt: der Knopf zeigt es an und ist gesperrt (ein zweites Merken würde nur ein Duplikat anlegen) *@
+                        <button class="ib quiet @(saved ? "saved" : "")" disabled="@(ro || !CanWrite || saved)" title="@(saved ? Strings.BtnSaved : CanWrite ? Strings.CardSave : WriteReason)" aria-label="@(saved ? Strings.BtnSaved : Strings.CardSave)" @onclick='() => Act("profile.add-history", hh.Key, hh.Name)'><Icon Name="save" /></button>
+                        <button class="ib quiet" title="@Strings.BtnDetails" aria-label="@Strings.BtnDetails" @onclick="() => OpenDetails(hh)"><Icon Name="info" /></button>
+                        <button class="ib quiet danger" disabled="@(ro || !CanWrite)" title="@(CanWrite ? Strings.BtnForget : WriteReason)" aria-label="@Strings.BtnForget" @onclick="() => Forget(hh)"><Icon Name="trash" /></button>
+                    </span>
+                </div>
+            }
+        }
+    </div>
+</div>
+</div>
 </div>
 
 
@@ -592,8 +588,6 @@
         var r = await Web.RunAsync(new ActionRequest { Action = "host.stop", Arg = hostId, Arg2 = key });
         if (!r.Ok) await Prompt.InformAsync(Strings.ActionFailed, r.Message, warning: true);
     }
-
-    // (Die Messanzeigen der Hardware-Karte sind die Bausteine HwMeter und HwStack.)
 
     // VRAM-Vorhersage eines Profils (U6): gemessen beim letzten Lauf, sonst aus dem GGUF-Kopf geschätzt (einmal je
     // Profil im Hintergrund gelesen und gemerkt), sonst null
