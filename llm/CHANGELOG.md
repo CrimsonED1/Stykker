@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   offers update, new profile or variant (fast / long context / low VRAM); favorites as chips with keys 1–9.
 - **Health finding:** the most important hint in one sentence with a button on top of the Monitor (e.g. *Unload
   Ollama (2.0 GB)*), warning stripe on the card concerned.
+- **Live requests:** phase bands for running requests (waiting, thinking, answering, tool), a waterfall per table
+  row (wait, prompt with reused share, generate), a Client column and a result word.
 - **Long recordings across server restarts.** A recording of all servers keeps running when a llama-server ends and
   starts again, on the same or another port, with another model; new servers join on their own. Each stretch is a
   *segment* with model file, port, start and end. A recording of all servers may also start before any server runs.

@@ -150,8 +150,15 @@ public sealed class SimWorld
                     }
                     else { phase = ProxyLivePhase.Answering; since = sl.GenStart.AddSeconds(sl.ReasoningTokens / tps); }
                     if (since > now) since = now;
+                    // frühere Phasen aus denselben Zeitpunkten: warten (Prompt), denken, antworten
+                    var past = new List<LiveSegment>();
+                    if (phase != ProxyLivePhase.Waiting && sl.GenStart > sl.Start) past.Add(new LiveSegment(ProxyLivePhase.Waiting, sl.Start, sl.GenStart, null));
+                    var answerAt = sl.GenStart.AddSeconds(sl.ReasoningTokens / tps);
+                    if (phase is ProxyLivePhase.Answering or ProxyLivePhase.Tool && sl.ReasoningTokens > 0 && answerAt > sl.GenStart)
+                        past.Add(new LiveSegment(ProxyLivePhase.Thinking, sl.GenStart, answerAt < since ? answerAt : since, null));
+                    if (phase == ProxyLivePhase.Tool && since > answerAt) past.Add(new LiveSegment(ProxyLivePhase.Answering, answerAt, since, null));
                     list.Add(new ProxyLiveRequest(s.Key, sl.Agent, phase, tool, sl.Start, since, sl.ReasoningTokens, (int)Math.Max(0, sl.Gen - sl.ReasoningTokens),
-                        tool != null ? 1 : 0));
+                        tool != null ? 1 : 0, past));
                 }
             }
         }

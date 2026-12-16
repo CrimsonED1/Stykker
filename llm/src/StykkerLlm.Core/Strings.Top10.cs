@@ -101,4 +101,16 @@ public static partial class Strings
     public static string HealthSlower(string name, int pct) => $"{name} is {pct} % slower than usual.";
     public static string HealthAllGood(int servers, string? free) => $"All good: {servers} server{(servers == 1 ? "" : "s")} online" + (free != null ? $", {free} GB VRAM free." : ".");
     public static string HealthUnload(string gb) => $"Unload Ollama ({gb} GB)";
+
+    // ── Platz 6: laufende Anfragen, Wasserfall, Ergebniswort ──
+    public const string LiveTitle = "Live", LiveNone = "No request running right now.";
+    public const string LiveWaiting = "waiting", LiveThinking = "thinking", LiveAnswering = "answering", LiveTool = "tool";
+    public const string LiveTip = "Phases of the running request (dashed = thinking, full = answering, box = tool call, frame = waiting)";
+    public static string LiveTokens(int n) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{n:N0} tok");
+    public const string ResOk = "ok", ResCancelled = "cancelled", ResCtxFull = "ctx full", ResTimeout = "timeout", ResError = "error";
+    public const string ReqClientCol = "Client", FallTitle = "Waterfall", FallNone = "No speeds for this request, so no waterfall.";
+    public static string FallWait(string s) => $"wait {s}";
+    public static string FallPrompt(string s, int tokens) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"prompt {s} ({tokens:N0} tokens)");
+    public static string FallGen(string s, int tokens) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"generate {s} ({tokens:N0} tokens)");
+    public static string FallReused(int reused, int read) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{reused:N0} of {read:N0} prompt tokens reused");
 }

@@ -449,6 +449,30 @@
             }
         </span>
     </div>
+    @* Platz 6: laufende Anfragen über den Proxy als Phasenband (gestrichelt = denken, voll = antworten, Kästchen = Werkzeug, Rahmen = warten) *@
+    @{ var liveReqs = e.Proxies.Live(); var nowLive = DateTime.Now; }
+    <div class="live" title="@Strings.LiveTip">
+        <span class="live-h"><Icon Name="s-gen" Class="sm" />@Strings.LiveTitle</span>
+        @if (liveReqs.Count == 0) { <span class="muted small">@Strings.LiveNone</span> }
+        @foreach (var lr in liveReqs)
+        {
+            var lsv = lr.ServerKey == null ? null : e.Registry.Servers.FirstOrDefault(x => x.Key == lr.ServerKey);
+            <div class="live-row">
+                <span class="lv-cl" title="@(lr.Client.Length > 0 ? lr.Client : Strings.ReqClientUnknown)"><Icon Name="@("c-" + RequestRows.ClientKind(lr.Client))" Class="sm" />@(lr.Client.Length > 0 ? lr.Client : "–")</span>
+                <span class="lv-srv">@(lsv?.Name ?? "–")</span>
+                <span class="lv-band">
+                    @foreach (var b in RequestLive.Band(lr, nowLive))
+                    {
+                        <i class="lb lb-@b.Phase.ToString().ToLowerInvariant()" style="left:@P(b.Left)%;width:@P(b.Width)%" title="@RequestLive.PhaseWord(b.Phase) @b.Seconds.ToString("0.0", CultureInfo.InvariantCulture) s">@(b.Tool != null && b.Width > 8 ? b.Tool : "")</i>
+                    }
+                </span>
+                <span class="lv-ph">@RequestLive.PhaseWord(lr.Phase)@(lr.Tool != null ? " · " + lr.Tool : "")</span>
+                <span class="r lv-tok">@Strings.LiveTokens(lr.ReasoningDeltas + lr.ContentDeltas)</span>
+                <span class="r lv-tps">@(lsv != null && lsv.Current > 0 ? lsv.Current.ToString("0.0", CultureInfo.InvariantCulture) + " t/s" : "–")</span>
+                <span class="r muted small">@((nowLive - lr.Started).TotalSeconds.ToString("0", CultureInfo.InvariantCulture)) s</span>
+            </div>
+        }
+    </div>
     @{ var reqModels = RequestRows.Models(reqs); var shownReqs = reqView.Shown; }
     @if (reqs.Count == 0) { <span class="muted small">@Strings.NoneYet</span> }
     else
@@ -476,7 +500,7 @@
             <div class="muted small">@Strings.ReqNoProblems</div>
         }
         <div class="reqs">
-            <div class="req head" aria-hidden="true"><span></span><span>@Strings.ReqModel</span><span>@Strings.ReqHost</span><span>@Strings.ReqTime</span><span class="r" title="@Strings.ReqTtftTip">@Strings.ReqTtft</span><span class="r">@Strings.ReqPrompt</span><span class="r">@Strings.ReqCache</span><span class="r">t/s</span><span class="r">@Strings.ReqTokens</span><span class="c">@Strings.ReqTools</span><span class="c">@Strings.ReqThink</span><span class="c">@Strings.ReqResult</span><span class="r">@Strings.ReqAgo</span></div>
+            <div class="req head" aria-hidden="true"><span>@Strings.ReqClientCol</span><span>@Strings.ReqModel</span><span>@Strings.ReqHost</span><span>@Strings.ReqTime</span><span class="r" title="@Strings.ReqTtftTip">@Strings.ReqTtft</span><span class="r">@Strings.ReqPrompt</span><span class="r">@Strings.ReqCache</span><span class="r">t/s</span><span class="r">@Strings.ReqTokens</span><span class="c">@Strings.ReqTools</span><span class="c">@Strings.ReqThink</span><span class="c">@Strings.ReqResult</span><span class="r">@Strings.ReqAgo</span></div>
             @foreach (var r in shownReqs)
             {
                 var kind = r.Host == null ? e.Registry.Servers.FirstOrDefault(x => x.Key == r.ServerKey)?.Kind ?? BackendKind.LlamaCpp : BackendKind.LlamaCpp;
@@ -484,7 +508,7 @@
                 bool open = _openReqs.Contains(rkey);
                 <div class="req mx-req @(open ? "open" : "")" role="button" tabindex="0" aria-expanded="@(open ? "true" : "false")"
                      title="@Strings.MxDetails" @onclick="() => ToggleReq(rkey)" @onkeydown="k => ReqKeyDown(k, rkey)">
-                    <span class="cl" title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)"><Icon Name="@("c-" + r.ClientKind)" Title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)" /></span>
+                    <span class="cl" title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)"><Icon Name="@("c-" + r.ClientKind)" Title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)" /><span class="cl-n">@(r.Client.Length > 0 ? r.Client : "–")</span></span>
                     <span class="mdl" title="@r.Model"><i style="background:var(@BackendColor(kind))"></i><span class="mname">@r.Server</span>@if (ProxyRoutes.Label(r.Route).Length > 0) { <span class="rtag" title="@ProxyRoutes.Tip(r.Route)">@ProxyRoutes.Label(r.Route)</span> }</span>
                     <span class="hostc">@if (r.Host != null) { <span class="chipi host"><Icon Name="host" />@r.Host</span> } else { <span class="muted small">@Strings.CardLocal</span> }</span>
                     <span class="dur" title="@r.Seconds.ToString("0.0", CultureInfo.InvariantCulture) s"><span class="dbar"><i style="width:@((int)(100 * r.Seconds / maxSec))%"></i></span><small>@(r.Seconds > 0 ? r.Seconds.ToString("0", CultureInfo.InvariantCulture) + "s" : "–")</small></span>
@@ -495,13 +519,28 @@
                     <span class="r">@r.GenTokens.ToString("N0", CultureInfo.InvariantCulture)</span>
                     <span class="c ex @(r.Tools is > 0 ? "" : "na")" title="@(r.Tools == null ? Strings.ReqNoProxy : Strings.ReqToolsTip(r.Tools.Value))"><Icon Name="x-tool" />@(r.Tools is int t && t > 0 ? t.ToString(CultureInfo.InvariantCulture) : "–")</span>
                     <span class="c ex @(r.ThinkTokens is > 0 ? "" : "na")" title="@(r.ThinkTokens == null ? Strings.ReqNoProxy : Strings.ReqThinkTip(r.ThinkTokens.Value))"><Icon Name="x-think" />@(r.ThinkTokens is int k && k > 0 ? (k >= 1000 ? (k / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + "k" : k.ToString(CultureInfo.InvariantCulture)) : "–")</span>
-                    <span class="c res res-@r.Result" title="@Strings.ReqResultText(r.Result)"><Icon Name="@("r-" + r.Result)" Title="@Strings.ReqResultText(r.Result)" /></span>
+                    <span class="c res res-@r.Result" title="@Strings.ReqResultText(r.Result)"><Icon Name="@("r-" + r.Result)" Title="@Strings.ReqResultText(r.Result)" /><span class="res-w">@RequestLive.ResultWord(r)</span></span>
                     <span class="r muted small">@Ago(r.Seen)</span>
                 </div>
                 @if (open)
                 {
                     @* Einzelheiten zur Zeile: nur Werte, die die Zeile schon hat (RequestRow) *@
                     <div class="mx-detail">
+                        @{ var fall = RequestLive.Waterfall(r); }
+                        <div class="fall" aria-label="@Strings.FallTitle">
+                            <span class="muted small">@Strings.FallTitle</span>
+                            @if (fall.Count == 0) { <span class="muted small">– @Strings.FallNone</span> }
+                            else
+                            {
+                                <div class="fall-bar">
+                                    @foreach (var f in fall.Where(f => f.Width > 0))
+                                    {
+                                        <i class="fp fp-@f.Kind" style="left:@P(f.Left)%;width:@P(Math.Max(0.6, f.Width))%" title="@f.Text"></i>
+                                    }
+                                </div>
+                                <div class="fall-legend">@foreach (var f in fall) { <span class="fl fl-@f.Kind"><i></i>@f.Text</span> }</div>
+                            }
+                        </div>
                         <div class="mx-kv" title="@ProxyRoutes.Tip(r.Route)"><span>@Strings.MxRoute</span><b>@Strings.MxRouteText(r.Route)</b></div>
                         <div class="mx-kv"><span>@Strings.MxClientLabel</span><b>@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)</b></div>
                         <div class="mx-kv"><span>@Strings.MxUserAgent</span><b title="@r.UserAgent">@(r.UserAgent.Length > 0 ? r.UserAgent : Strings.MxNoUserAgent)</b></div>
@@ -853,6 +892,8 @@
     {
         "live" => "s-gen", "clean" => "r-ok", "crashed" => "e-crash", "lost" => "e-crash", "outside" => "e-kill", _ => "s-idle",
     };
+
+    private static string P(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
     // ── Platz 8: Gesundheitsbefund aus den vorhandenen Hinweisen ──
     private List<HealthFinding> Health(MonitorEngine e)
