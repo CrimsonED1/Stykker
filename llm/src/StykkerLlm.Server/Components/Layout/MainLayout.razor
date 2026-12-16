@@ -64,14 +64,14 @@
         @if (Host.Engine.Gpu is { } g)
         {
             var frac = g.MemTotalGb > 0 ? Math.Clamp(g.MemUsedGb / g.MemTotalGb, 0, 1) : 0;
-            <a class="hchip @(frac > .92 ? "warn" : "")" href="gpu" title="@g.Name · @Strings.GpuHeadline(g.MemUsedGb, g.MemTotalGb)">
+            <a class="hchip hwchip @(frac > .92 ? "warn" : "")" href="gpu" title="@g.Name · @Strings.GpuHeadline(g.MemUsedGb, g.MemTotalGb)">
                 <Icon Name="vram" /><span class="mini"><i style="width:@((int)(frac * 100))%"></i></span>
                 <b>@g.MemUsedGb.ToString("0.0", CultureInfo.InvariantCulture)</b><span class="muted hchip-unit tight">/@g.MemTotalGb.ToString("0", CultureInfo.InvariantCulture) GB</span>
             </a>
         }
         @if (Host.Engine.Sys is { } s)
         {
-            <span class="hchip" title="@Strings.RamFreeGb(s.RamTotalGb - s.RamUsedGb)"><Icon Name="ram" /><b>@((s.RamTotalGb - s.RamUsedGb).ToString("0.0", CultureInfo.InvariantCulture))</b><span class="muted hchip-unit">@Strings.HdrRamFree</span></span>
+            <span class="hchip hwchip" title="@Strings.RamFreeGb(s.RamTotalGb - s.RamUsedGb)"><Icon Name="ram" /><b>@((s.RamTotalGb - s.RamUsedGb).ToString("0.0", CultureInfo.InvariantCulture))</b><span class="muted hchip-unit">@Strings.HdrRamFree</span></span>
         }
         @* Ein Chip je Proxy-Client (Claude Desktop, Claude Code): Lampe an, wenn er über den Stykker-Proxy läuft; Klick öffnet den Dialog *@
         @foreach (var client in Host.Engine.Clients.All)

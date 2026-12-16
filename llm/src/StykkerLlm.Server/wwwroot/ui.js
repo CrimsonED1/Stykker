@@ -34,7 +34,8 @@
     // Kurznamen unter den Kennzahlen der Serverkarten (Schalter „Labels“ im ☰ → Ansicht): je Browser gemerkt, aus
     // ist der Standard. Die Klasse am <html> setzt schon dieses Skript, damit die Karten nicht umspringen.
     const LABELS_KEY = 'stykker.cardLabels';
-    const labelsRead = () => { try { return localStorage.getItem(LABELS_KEY) === 'on'; } catch (e) { return false; } };
+    // Kurznamen unter den Kennzahlen: an ist der Standard (ohne sie sind die Zahlen nur über die Symbole zu deuten)
+    const labelsRead = () => { try { return localStorage.getItem(LABELS_KEY) !== 'off'; } catch (e) { return true; } };
     function applyLabels() { root.dataset.cardLabels = labelsRead() ? 'on' : 'off'; }
 
     // Hardware-Minibar oben (Schalter „Hardware bar“ im ☰ → Ansicht): je Browser gemerkt, an ist der Standard

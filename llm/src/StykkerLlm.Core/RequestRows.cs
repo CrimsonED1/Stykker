@@ -30,6 +30,12 @@ public static class RequestRows
     // Ein Problem ist alles außer „ok“: Fehlerstatus, vom Client abgebrochen, Kontext/Längenlimit erreicht
     public static bool IsProblem(RequestRow r) => r.Result != "ok";
 
+    // Welche Spalten die Tabelle braucht: Zeit bis zum ersten Token, Werkzeuge und Denken kommen nur aus dem Proxy,
+    // der Host nur von Model-Hosts. Fehlt das in allen Zeilen (nicht nur den gezeigten, sonst springt die Tabelle beim
+    // Filtern), blendet die Seite die Spalte aus.
+    public static (bool Proxy, bool Hosts) Columns(IReadOnlyList<RequestRow> rows) =>
+        (rows.Any(r => r.Ttft != null || r.Tools != null || r.ThinkTokens != null), rows.Any(r => r.Host != null));
+
     // Die Ansicht der Liste: Modellfilter, dann nur Probleme, dann kurz oder lang. More = es gibt mehr als die kurze Liste.
     public static (IReadOnlyList<RequestRow> Shown, int Problems, bool More) View(IReadOnlyList<RequestRow> rows, string? model, bool problemsOnly, bool longList)
     {
