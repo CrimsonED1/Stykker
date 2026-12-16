@@ -8,13 +8,36 @@ namespace StykkerLlm.Core;
 
 public sealed record RecMeta(string Id, DateTime Started, string Target, string[] ServerKeys, string[] ServerNames, string Model, string Gpu, bool Proxy);
 
-public sealed record SlotSampleRec(int Id, bool Busy, double Tps, int Ctx, int Generated);
+// Task = id_task des Slots (-1 = unbekannt, ältere Aufnahmen): trennt zwei Anfragen, die ohne Pause aufeinander folgen
+public sealed record SlotSampleRec(int Id, bool Busy, double Tps, int Ctx, int Generated, long Task = -1);
 
-public sealed record ServerSampleRec(string Key, double Tps, double? VramGb, double? RamGb, double? CpuPct, SlotSampleRec[] Slots, string[] Clients, int CtxUsed, int CtxMax);
+// PromptTotal/PredictedTotal: Token-Zähler des llama-servers aus /metrics (seit seinem Start), null = nicht verfügbar
+public sealed record ServerSampleRec(string Key, double Tps, double? VramGb, double? RamGb, double? CpuPct, SlotSampleRec[] Slots, string[] Clients, int CtxUsed, int CtxMax,
+    double? PromptTotal = null, double? PredictedTotal = null);
 
-public sealed record GpuSampleRec(double Util, double MemUsedGb, double MemTotalGb, double PowerW, double TempC, double GfxMhz, double MemMhz);
+// MemUtil = Auslastung des Speichercontrollers in %, Pcie* = Link und Durchsatz (siehe PcieInfo); -1 = nicht gemessen
+public sealed record GpuSampleRec(double Util, double MemUsedGb, double MemTotalGb, double PowerW, double TempC, double GfxMhz, double MemMhz,
+    double MemUtil = -1, int PcieGen = -1, int PcieWidth = -1, int PcieGenMax = -1, int PcieWidthMax = -1, int PcieGpuGenMax = -1,
+    double PcieRxMBs = -1, double PcieTxMBs = -1);
 
-public sealed record SysSampleRec(double CpuPct, double RamUsedGb);
+public sealed record SysSampleRec(double CpuPct, double RamUsedGb, double RamTotalGb = 0, int Cores = 0);
+
+// Ein Abschnitt einer Aufnahme: ein Server mit einem Modell, von seinem Auftauchen bis zu seinem Ende (Neustart, anderes Modell,
+// Ende der Aufnahme). StartT/EndT in Sekunden seit Beginn der Aufnahme; EndT null = lief bis zum Ende.
+public sealed class RecSegment
+{
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string ModelFile { get; set; } = "";   // nur der Dateiname, nie der Pfad
+    public int Port { get; set; }
+    public int Pid { get; set; }
+    public string Backend { get; set; } = "";
+    public double StartT { get; set; }
+    public double? EndT { get; set; }
+}
+
+// Markierung von außen (record.mark), z. B. „Pi-Lauf qwen4 Start“
+public sealed record RecMark(double T, string Text);
 
 public sealed record RecSample(double T, GpuSampleRec? Gpu, SysSampleRec? Sys, ServerSampleRec[] Servers)
 {
@@ -49,6 +72,8 @@ public sealed class RequestEvent
     public string Client { get; set; } = "";
     public bool FromProxy { get; set; }
     public bool LogSeen { get; set; }
+    // Nicht beobachtet, sondern aus den /slots-Messpunkten geschätzt (kein Proxy, kein Log); wird nie geschrieben
+    public bool Derived { get; set; }
 
     public double DurationSec => Math.Max(0, (End - Start).TotalSeconds);
     public int TotalPromptTokens => PromptTokens < 0 ? -1 : PromptTokens + Math.Max(0, CachedTokens);
@@ -126,6 +151,8 @@ public sealed class RecordingData
     public DateTime? Ended { get; set; }
     public List<RecSample> Samples { get; } = new();
     public List<RequestEvent> Requests { get; } = new();
+    public List<RecSegment> Segments { get; } = new();
+    public List<RecMark> Marks { get; } = new();
     public double DurationSec => Samples.Count > 0 ? Samples[^1].T : (Ended != null ? (Ended.Value - Meta.Started).TotalSeconds : 0);
 }
 
@@ -160,6 +187,12 @@ public sealed class RecordingSummary
     public int Truncated { get; set; }
     public int Cancelled { get; set; }
     public int ToolCalls { get; set; }
+    public int Segments { get; set; }
+    public int Marks { get; set; }
+    // Anfragen, Token und TTFT wurden aus /slots und /metrics geschätzt (Client direkt am Server, kein Proxy, kein Log)
+    public bool RequestsEstimated { get; set; }
+    // Engpass-Einschätzung des Abschnitts mit der meisten Arbeit (leer = nichts zu sagen)
+    public string Bottleneck { get; set; } = "";
 }
 
 // ───────────── Lesen, Zusammenfassen, Exportieren ─────────────
@@ -211,6 +244,8 @@ public static class RecordingStore
                         case "meta": data.Meta = ReadMeta(r); break;
                         case "s": data.Samples.Add(ReadSample(r)); break;
                         case "r": data.Requests.Add(ReadRequest(r)); break;
+                        case "seg": ReadSegment(r, data); break;
+                        case "mark": data.Marks.Add(new RecMark(Dbl(r, "ts"), Str(r, "text") ?? "")); break;
                         case "end": data.Ended = DateTime.Parse(Str(r, "ended") ?? "", Inv, DateTimeStyles.RoundtripKind); break;
                     }
                 }
@@ -233,21 +268,40 @@ public static class RecordingStore
         new(Str(r, "id") ?? "", Time(r, "started"), Str(r, "target") ?? "", StrArr(r, "keys"), StrArr(r, "names"), Str(r, "model") ?? "", Str(r, "gpu") ?? "",
             r.TryGetProperty("proxy", out var p) && p.ValueKind == JsonValueKind.True);
 
+    // "open" beginnt einen Abschnitt, "close" beendet den letzten offenen desselben Servers
+    private static void ReadSegment(JsonElement r, RecordingData d)
+    {
+        var key = Str(r, "k") ?? "";
+        if (Str(r, "ev") == "close")
+        {
+            var open = d.Segments.LastOrDefault(x => x.Key == key && x.EndT == null);
+            if (open != null) open.EndT = Dbl(r, "ts");
+            return;
+        }
+        d.Segments.Add(new RecSegment
+        {
+            Key = key, Name = Str(r, "name") ?? key, ModelFile = Str(r, "file") ?? "", Port = Int(r, "port"), Pid = Int(r, "pid"),
+            Backend = Str(r, "backend") ?? "", StartT = Dbl(r, "ts"),
+        });
+    }
+
     private static RecSample ReadSample(JsonElement r)
     {
         GpuSampleRec? gpu = null;
         if (r.TryGetProperty("gpu", out var g) && g.ValueKind == JsonValueKind.Object)
-            gpu = new GpuSampleRec(Dbl(g, "u"), Dbl(g, "vu"), Dbl(g, "vt"), Dbl(g, "pw"), Dbl(g, "tc"), Dbl(g, "gc"), Dbl(g, "mc"));
+            gpu = new GpuSampleRec(Dbl(g, "u"), Dbl(g, "vu"), Dbl(g, "vt"), Dbl(g, "pw"), Dbl(g, "tc"), Dbl(g, "gc"), Dbl(g, "mc"),
+                Dbl(g, "mu", -1), Int(g, "lg", -1), Int(g, "lw", -1), Int(g, "lgm", -1), Int(g, "lwm", -1), Int(g, "lgg", -1), Dbl(g, "rx", -1), Dbl(g, "tx", -1));
         SysSampleRec? sys = null;
-        if (r.TryGetProperty("sys", out var s) && s.ValueKind == JsonValueKind.Object) sys = new SysSampleRec(Dbl(s, "cpu"), Dbl(s, "ram"));
+        if (r.TryGetProperty("sys", out var s) && s.ValueKind == JsonValueKind.Object) sys = new SysSampleRec(Dbl(s, "cpu"), Dbl(s, "ram"), Dbl(s, "rt"), Int(s, "cores"));
         var servers = new List<ServerSampleRec>();
         if (r.TryGetProperty("sv", out var sv) && sv.ValueKind == JsonValueKind.Array)
             foreach (var x in sv.EnumerateArray())
             {
                 var slots = new List<SlotSampleRec>();
                 if (x.TryGetProperty("sl", out var sl) && sl.ValueKind == JsonValueKind.Array)
-                    foreach (var q in sl.EnumerateArray()) slots.Add(new SlotSampleRec(Int(q, "i"), Int(q, "b") != 0, Dbl(q, "tps"), Int(q, "ctx"), Int(q, "gen")));
-                servers.Add(new ServerSampleRec(Str(x, "k") ?? "", Dbl(x, "tps"), DblN(x, "vram"), DblN(x, "ram"), DblN(x, "cpu"), slots.ToArray(), StrArr(x, "cl"), Int(x, "cu"), Int(x, "cm")));
+                    foreach (var q in sl.EnumerateArray()) slots.Add(new SlotSampleRec(Int(q, "i"), Int(q, "b") != 0, Dbl(q, "tps"), Int(q, "ctx"), Int(q, "gen"), (long)Dbl(q, "tk", -1)));
+                servers.Add(new ServerSampleRec(Str(x, "k") ?? "", Dbl(x, "tps"), DblN(x, "vram"), DblN(x, "ram"), DblN(x, "cpu"), slots.ToArray(), StrArr(x, "cl"), Int(x, "cu"), Int(x, "cm"),
+                    DblN(x, "pt"), DblN(x, "tp")));
             }
         return new RecSample(Dbl(r, "ts"), gpu, sys, servers.ToArray());
     }
@@ -265,10 +319,15 @@ public static class RecordingStore
     // Zusammenfassung: Dauer, Anfragen, Anteil "Modell beschäftigt", Token rein/raus, Cache-Treffer, Energie, Zeitaufteilung
     public static RecordingSummary Summarize(RecordingData d, string file = "")
     {
+        // Server ohne beobachtete Anfragen (Client direkt am llama-server, kein Log): Anfragen aus den /slots-Messpunkten schätzen
+        var derived = RecordingAnalysis.SlotRequests(d);
+        var requests = derived.Count == 0 ? d.Requests : d.Requests.Concat(derived).ToList();
+        var counters = RecordingAnalysis.CounterTokens(d, derived.Select(r => r.ServerKey).Distinct());
         var s = new RecordingSummary
         {
             Id = d.Meta.Id, File = file, Started = d.Meta.Started, DurationSec = d.DurationSec, Target = d.Meta.Target, Model = d.Meta.Model,
-            Gpu = d.Meta.Gpu, Proxy = d.Meta.Proxy, Requests = d.Requests.Count,
+            Gpu = d.Meta.Gpu, Proxy = d.Meta.Proxy, Requests = requests.Count, RequestsEstimated = derived.Count > 0,
+            Segments = d.Segments.Count, Marks = d.Marks.Count,
         };
         // Energie: Leistung mal Abstand der Messpunkte
         for (int i = 1; i < d.Samples.Count; i++)
@@ -291,7 +350,7 @@ public static class RecordingStore
         }
         s.AvgTps = tpsN > 0 ? tpsSum / tpsN : 0;
         // Kurze Anfragen fallen zwischen zwei Messpunkte: die Zahlen der Anfragen (Token durch Erzeugungszeit) sind genauer
-        var gens = d.Requests.Where(r => r.GenTokens > 0 && r.GenTps > 0).ToList();
+        var gens = requests.Where(r => r.GenTokens > 0 && r.GenTps > 0).ToList();
         if (gens.Count > 0)
         {
             s.AvgTps = gens.Sum(r => r.GenTokens) / gens.Sum(r => r.GenTokens / r.GenTps);
@@ -300,25 +359,27 @@ public static class RecordingStore
         if (s.MaxVramGb == 0) s.MaxVramGb = d.Samples.Where(x => x.Gpu != null).Select(x => x.Gpu!.MemUsedGb).DefaultIfEmpty(0).Max();
 
         long cached = 0, evald = 0;
-        foreach (var r in d.Requests)
+        foreach (var r in requests)
         {
             if (r.PromptTokens >= 0) { evald += r.PromptTokens; if (r.CachedTokens > 0) cached += r.CachedTokens; }
-            if (r.GenTokens > 0) s.TokensOut += r.GenTokens;
+            // geschätzte Anfragen: die Zähler aus /metrics sind genauer als das Maximum von n_decoded je Messpunkt
+            if (r.GenTokens > 0 && !(r.Derived && counters.ContainsKey(r.ServerKey))) s.TokensOut += r.GenTokens;
             s.PromptSec += r.PromptSec; s.ThinkSec += r.ThinkSec; s.AnswerSec += r.AnswerSec;
             if (r.Status == "truncated") s.Truncated++;
             if (r.Status == "cancelled") s.Cancelled++;
             s.ToolCalls += r.Tools.Length;
         }
+        foreach (var (inTok, outTok) in counters.Values) { evald += inTok; s.TokensOut += outTok; }
         s.TokensIn = evald + cached;
         s.CachePct = s.TokensIn > 0 ? 100.0 * cached / s.TokensIn : 0;
         // Zeit bis zum ersten Token (nur mit Proxy gemessen): Perzentile über alle Anfragen
-        var ttfts = d.Requests.Where(r => r.TtftSec >= 0).Select(r => r.TtftSec).OrderBy(v => v).ToList();
+        var ttfts = requests.Where(r => r.TtftSec >= 0).Select(r => r.TtftSec).OrderBy(v => v).ToList();
         s.TtftSamples = ttfts.Count;
         s.TtftP50 = Percentile(ttfts, 0.50); s.TtftP95 = Percentile(ttfts, 0.95); s.TtftP99 = Percentile(ttfts, 0.99);
         // "Modell beschäftigt": Vereinigung der Anfrage-Intervalle (parallele Anfragen zählen einmal)
         double busy = 0;
         DateTime? curStart = null, curEnd = null;
-        foreach (var r in d.Requests.OrderBy(x => x.Start))
+        foreach (var r in requests.OrderBy(x => x.Start))
         {
             if (curEnd == null || r.Start > curEnd) { if (curStart != null) busy += (curEnd!.Value - curStart.Value).TotalSeconds; curStart = r.Start; curEnd = r.End; }
             else if (r.End > curEnd) curEnd = r.End;
@@ -328,6 +389,7 @@ public static class RecordingStore
         busy = Math.Min(busy, dur);
         s.BusyPct = 100.0 * busy / dur;
         s.WaitSec = Math.Max(0, dur - busy);
+        s.Bottleneck = RecordingAnalysis.Segments(d).Where(x => x.BusySamples > 0).OrderByDescending(x => x.BusySamples).FirstOrDefault()?.Text ?? "";
         return s;
     }
 
@@ -469,7 +531,7 @@ public static class RecordingStore
     public static string ToCsv(RecordingData d)
     {
         var sb = new StringBuilder();
-        sb.Append("Time,ElapsedSec,Server,TokensPerSec,SlotsBusy,ContextUsed,ContextMax,ServerVramGb,ServerRamGb,ServerCpuPct,Clients,GpuUtilPct,GpuVramUsedGb,GpuPowerW,GpuTempC,GpuClockMHz,MemClockMHz,SystemCpuPct,SystemRamUsedGb\r\n");
+        sb.Append("Time,ElapsedSec,Server,TokensPerSec,SlotsBusy,ContextUsed,ContextMax,ServerVramGb,ServerRamGb,ServerCpuPct,Clients,GpuUtilPct,GpuVramUsedGb,GpuPowerW,GpuTempC,GpuClockMHz,MemClockMHz,SystemCpuPct,SystemRamUsedGb,GpuMemUtilPct,PcieGen,PcieWidth,PcieGenMax,PcieRxMBs,PcieTxMBs,SystemRamTotalGb\r\n");
         var names = d.Meta.ServerKeys.Zip(d.Meta.ServerNames, (k, n) => (k, n)).ToDictionary(x => x.k, x => x.n);
         string F(double v, string f = "0.0") => v.ToString(f, Inv);
         string FN(double? v) => v == null ? "" : F(v.Value, "0.00");
@@ -486,7 +548,11 @@ public static class RecordingStore
                   .Append(s.Gpu != null ? F(s.Gpu.Util) : "").Append(',').Append(s.Gpu != null ? F(s.Gpu.MemUsedGb, "0.00") : "").Append(',')
                   .Append(s.Gpu != null ? F(s.Gpu.PowerW) : "").Append(',').Append(s.Gpu != null ? F(s.Gpu.TempC, "0") : "").Append(',')
                   .Append(s.Gpu != null ? F(s.Gpu.GfxMhz, "0") : "").Append(',').Append(s.Gpu != null ? F(s.Gpu.MemMhz, "0") : "").Append(',')
-                  .Append(s.Sys != null ? F(s.Sys.CpuPct) : "").Append(',').Append(s.Sys != null ? F(s.Sys.RamUsedGb, "0.00") : "").Append("\r\n");
+                  .Append(s.Sys != null ? F(s.Sys.CpuPct) : "").Append(',').Append(s.Sys != null ? F(s.Sys.RamUsedGb, "0.00") : "").Append(',')
+                  .Append(s.Gpu is { MemUtil: >= 0 } g1 ? F(g1.MemUtil, "0") : "").Append(',').Append(s.Gpu is { PcieGen: > 0 } g2 ? g2.PcieGen.ToString(Inv) : "").Append(',')
+                  .Append(s.Gpu is { PcieWidth: > 0 } g3 ? g3.PcieWidth.ToString(Inv) : "").Append(',').Append(s.Gpu is { PcieGenMax: > 0 } g4 ? g4.PcieGenMax.ToString(Inv) : "").Append(',')
+                  .Append(s.Gpu is { PcieRxMBs: >= 0 } g5 ? F(g5.PcieRxMBs) : "").Append(',').Append(s.Gpu is { PcieTxMBs: >= 0 } g6 ? F(g6.PcieTxMBs) : "").Append(',')
+                  .Append(s.Sys is { RamTotalGb: > 0 } y1 ? F(y1.RamTotalGb, "0.00") : "").Append("\r\n");
             }
         }
         return sb.ToString();
@@ -522,6 +588,9 @@ public sealed class RecordingSession : IDisposable
     private DateTime _lastFlush = DateTime.MinValue;
     private bool _closed;
     private long _bytes;
+    // Offene Abschnitte je Server: Kennung (PID + Modelldatei) und Zeit des letzten Messpunkts, an dem er da war
+    private readonly Dictionary<string, (string Ident, double LastT)> _open = new();
+    private double _lastT;
 
     public string Id { get; }
     public string File { get; }
@@ -529,6 +598,12 @@ public sealed class RecordingSession : IDisposable
     public DateTime Started { get; }
     public bool IsGlobal => Target == "all";
     public int Requests { get; private set; }
+    public int Segments { get; private set; }
+    public int Marks { get; private set; }
+    // Von der Einstellung „Automatisch aufnehmen“ gestartet: endet nach langer Ruhe von selbst
+    public bool Auto { get; init; }
+    // Letzter Messpunkt, an dem ein Server Token erzeugte oder ein Slot arbeitete
+    public DateTime LastBusy { get; private set; }
     // Bisher geschriebene Zeichen (ungefähr die Dateigröße)
     public long Bytes { get { lock (_lock) return _bytes; } }
     public double LastTps { get; private set; }
@@ -541,6 +616,7 @@ public sealed class RecordingSession : IDisposable
     {
         _now = now ?? (() => DateTime.Now);
         Started = _now();
+        LastBusy = Started;
         Target = target;
         Directory.CreateDirectory(dir);
         string model = target == "all" ? "all" : servers.Select(s => s.Name).FirstOrDefault() ?? "server";
@@ -567,12 +643,68 @@ public sealed class RecordingSession : IDisposable
         lock (_lock) { if (_closed) return; var text = Encoding.UTF8.GetString(ms.ToArray()); _w.WriteLine(text); _bytes += text.Length + 1; }
     }
 
+    // Modelldatei eines Servers ohne Ordner (die Aufnahme nennt nie Pfade); sonst das gemeldete Modell
+    internal static string ModelFileOf(ServerWatcher s)
+    {
+        var path = s.Info.ModelPath;
+        if (!string.IsNullOrEmpty(path)) { var f = System.IO.Path.GetFileName(path.Replace('\\', '/').TrimEnd('/')); if (f.Length > 0) return f; }
+        return s.Model is { Length: > 0 } m && m != "–" ? m : s.Name;
+    }
+
+    // Abschnitte nachführen: ein Server, der neu da ist oder mit anderem Prozess/Modell wiederkommt, beginnt einen;
+    // einer, der fehlt (beendet, abgestürzt), schließt seinen mit der Zeit, zu der er zuletzt da war
+    private void TrackSegments(IReadOnlyList<ServerWatcher> list, double t)
+    {
+        var present = new HashSet<string>();
+        foreach (var s in list)
+        {
+            if (!s.Online && !s.Loading) continue;
+            present.Add(s.Key);
+            string file = ModelFileOf(s);
+            string ident = (s.Pid ?? 0).ToString(Inv) + "|" + file;
+            if (_open.TryGetValue(s.Key, out var cur))
+            {
+                if (cur.Ident == ident) { _open[s.Key] = (ident, t); continue; }
+                CloseSegment(s.Key, t);
+            }
+            _open[s.Key] = (ident, t);
+            Segments++;
+            WriteLine(w =>
+            {
+                w.WriteString("t", "seg"); w.WriteString("ev", "open"); w.WriteString("k", s.Key); w.WriteNumber("ts", Math.Round(t, 2));
+                w.WriteString("name", s.Name); w.WriteString("file", file); w.WriteNumber("port", s.Info.Port); w.WriteNumber("pid", s.Pid ?? 0);
+                w.WriteString("backend", BackendProbes.DisplayName(s.Kind));
+            });
+        }
+        foreach (var key in _open.Keys.Where(k => !present.Contains(k)).ToList()) CloseSegment(key, _open[key].LastT);
+    }
+
+    private void CloseSegment(string key, double t)
+    {
+        _open.Remove(key);
+        WriteLine(w => { w.WriteString("t", "seg"); w.WriteString("ev", "close"); w.WriteString("k", key); w.WriteNumber("ts", Math.Round(t, 2)); });
+    }
+
+    // Markierung von außen (Skript über record.mark): Steuerzeichen raus, höchstens 200 Zeichen
+    public void Mark(string text)
+    {
+        var clean = new string((text ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim();
+        if (clean.Length > 200) clean = clean[..200];
+        var t = (_now() - Started).TotalSeconds;
+        Marks++;
+        WriteLine(w => { w.WriteString("t", "mark"); w.WriteNumber("ts", Math.Round(t, 2)); w.WriteString("text", clean); });
+        lock (_lock) if (!_closed) _w.Flush();
+    }
+
     // Ein Messpunkt (einmal pro Sekunde aus dem UI-Takt)
     public void Sample(IReadOnlyList<ServerWatcher> servers, GpuSample? gpu, SystemSample? sys)
     {
         var t = (_now() - Started).TotalSeconds;
+        _lastT = t;
         var list = IsGlobal ? servers : servers.Where(s => s.Key == Target).ToList();
         LastTps = list.Sum(s => s.Current);
+        if (list.Any(s => s.Current > 0 || s.Slots.Any(x => x.Busy))) LastBusy = _now();
+        TrackSegments(list, t);
         WriteLine(w =>
         {
             w.WriteString("t", "s"); w.WriteNumber("ts", Math.Round(t, 2));
@@ -581,9 +713,26 @@ public sealed class RecordingSession : IDisposable
                 w.WriteStartObject("gpu");
                 w.WriteNumber("u", Math.Round(gpu.Util, 1)); w.WriteNumber("vu", Math.Round(gpu.MemUsedGb, 3)); w.WriteNumber("vt", Math.Round(gpu.MemTotalGb, 2));
                 w.WriteNumber("pw", Math.Round(gpu.PowerW, 1)); w.WriteNumber("tc", gpu.TempC); w.WriteNumber("gc", gpu.GfxMhz); w.WriteNumber("mc", gpu.MemMhz);
+                w.WriteNumber("mu", Math.Round(gpu.MemUtil, 1));
+                if (gpu.Pcie is { } pc)
+                {
+                    if (pc.Gen > 0) w.WriteNumber("lg", pc.Gen);
+                    if (pc.Width > 0) w.WriteNumber("lw", pc.Width);
+                    if (pc.GenMax > 0) w.WriteNumber("lgm", pc.GenMax);
+                    if (pc.WidthMax > 0) w.WriteNumber("lwm", pc.WidthMax);
+                    if (pc.GpuGenMax > 0) w.WriteNumber("lgg", pc.GpuGenMax);
+                    if (pc.RxMBs >= 0) w.WriteNumber("rx", Math.Round(pc.RxMBs, 1));
+                    if (pc.TxMBs >= 0) w.WriteNumber("tx", Math.Round(pc.TxMBs, 1));
+                }
                 w.WriteEndObject();
             }
-            if (sys != null) { w.WriteStartObject("sys"); w.WriteNumber("cpu", Math.Round(sys.CpuPercent, 1)); w.WriteNumber("ram", Math.Round(sys.RamUsedGb, 2)); w.WriteEndObject(); }
+            if (sys != null)
+            {
+                w.WriteStartObject("sys"); w.WriteNumber("cpu", Math.Round(sys.CpuPercent, 1)); w.WriteNumber("ram", Math.Round(sys.RamUsedGb, 2));
+                if (sys.RamTotalGb > 0) w.WriteNumber("rt", Math.Round(sys.RamTotalGb, 2));
+                if (sys.Cores > 0) w.WriteNumber("cores", sys.Cores);
+                w.WriteEndObject();
+            }
             w.WriteStartArray("sv");
             foreach (var s in list)
             {
@@ -593,11 +742,18 @@ public sealed class RecordingSession : IDisposable
                 if (s.RamGb is double r) w.WriteNumber("ram", Math.Round(r, 3));
                 if (s.CpuPercent is double c) w.WriteNumber("cpu", Math.Round(c, 1));
                 w.WriteNumber("cu", s.Slots.Sum(x => x.CtxUsed)); w.WriteNumber("cm", s.Unified && s.Slots.Count > 0 ? s.Slots[0].CtxMax : s.Slots.Sum(x => x.CtxMax));
+                if (s.Counters is { } mc)
+                {
+                    if (mc.PromptTokens is double pt) w.WriteNumber("pt", Math.Round(pt));
+                    if (mc.PredictedTokens is double tp) w.WriteNumber("tp", Math.Round(tp));
+                }
                 w.WriteStartArray("sl");
                 foreach (var sl in s.Slots)
                 {
                     w.WriteStartObject(); w.WriteNumber("i", sl.Id); w.WriteNumber("b", sl.Busy ? 1 : 0); w.WriteNumber("tps", Math.Round(sl.Tps, 2));
-                    w.WriteNumber("ctx", sl.CtxUsed); w.WriteNumber("gen", sl.Generated); w.WriteEndObject();
+                    w.WriteNumber("ctx", sl.CtxUsed); w.WriteNumber("gen", sl.Generated);
+                    if (sl.Busy && sl.Task >= 0) w.WriteNumber("tk", sl.Task);
+                    w.WriteEndObject();
                 }
                 w.WriteEndArray();
                 w.WriteStartArray("cl"); foreach (var cl in s.Clients) w.WriteStringValue(cl); w.WriteEndArray();
@@ -690,6 +846,7 @@ public sealed class RecordingSession : IDisposable
     public RecordingSummary? Stop()
     {
         FlushPending(_now(), all: true);
+        foreach (var key in _open.Keys.ToList()) CloseSegment(key, Math.Max(_open[key].LastT, _lastT));
         WriteLine(w => { w.WriteString("t", "end"); w.WriteString("ended", _now().ToString("o", Inv)); });
         lock (_lock) { if (!_closed) { _w.Flush(); _w.Dispose(); _closed = true; } }
         var d = RecordingStore.Load(File);
@@ -718,10 +875,10 @@ public sealed class RecordingManager : IDisposable
     public RecordingSession? SessionFor(string key) { lock (_sessions) return _sessions.FirstOrDefault(s => s.Target == key) ?? _sessions.FirstOrDefault(s => s.IsGlobal); }
 
     // target = Schlüssel des Servers oder "all"
-    public RecordingSession Start(string target, IReadOnlyList<ServerWatcher> servers, string gpuName, bool proxy)
+    public RecordingSession Start(string target, IReadOnlyList<ServerWatcher> servers, string gpuName, bool proxy, bool auto = false)
     {
         var scope = target == "all" ? servers : servers.Where(s => s.Key == target).ToList();
-        var s = new RecordingSession(_dir, target, scope, gpuName, proxy);
+        var s = new RecordingSession(_dir, target, scope, gpuName, proxy) { Auto = auto };
         lock (_sessions) _sessions.Add(s);
         return s;
     }
@@ -735,6 +892,14 @@ public sealed class RecordingManager : IDisposable
     }
 
     public void StopAll() { foreach (var s in Sessions) Stop(s); }
+
+    // Markierung in alle laufenden Aufnahmen schreiben; gibt die Zahl der Aufnahmen zurück (0 = keine läuft)
+    public int Mark(string text)
+    {
+        var list = Sessions;
+        foreach (var s in list) s.Mark(text);
+        return list.Count;
+    }
 
     // Größe, ab der eine einzelne Aufnahme beendet werden soll (Tick meldet sie dann)
     public long MaxSessionBytes { get; set; } = 100L * 1024 * 1024;

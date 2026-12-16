@@ -31,8 +31,16 @@ public sealed record SystemSample(double CpuPercent, int Cores, double RamUsedGb
     public int CommitLevel => CommitFrac >= CommitCriticalFrac ? 2 : CommitFrac >= CommitWarnFrac ? 1 : 0;
 }
 
+// PCIe-Anbindung der GPU (NVML). Gen/Width = jetzt (fällt im Leerlauf zum Stromsparen ab), GenMax/WidthMax = was GPU und
+// Hauptplatine zusammen können (das kleinere von beiden), GpuGenMax = was die GPU allein kann. GenMax < GpuGenMax heißt:
+// die Hauptplatine (der Steckplatz) bremst. RxMBs/TxMBs = Durchsatz in MB/s; -1 = nicht gemessen bzw. unbekannt.
+public sealed record PcieInfo(int Gen, int Width, int GenMax, int WidthMax, int GpuGenMax, double RxMBs, double TxMBs)
+{
+    public bool HostLimited => GenMax > 0 && GpuGenMax > GenMax;
+}
+
 public sealed record GpuSample(string Name, double Util, double MemUsedGb, double MemTotalGb, double PowerW, double PowerLimitW, double TempC,
-    double MemUtil, double GfxMhz, double GfxMaxMhz, double MemMhz, double MemMaxMhz, ulong ThrottleBits)
+    double MemUtil, double GfxMhz, double GfxMaxMhz, double MemMhz, double MemMaxMhz, ulong ThrottleBits, PcieInfo? Pcie = null)
 {
     public double MemFreeGb => MemTotalGb - MemUsedGb;
 

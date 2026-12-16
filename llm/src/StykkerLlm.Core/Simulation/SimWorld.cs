@@ -51,6 +51,9 @@ public sealed class SimWorld
         public bool HasEngine => Spec.Kind != BackendKind.Ollama;
         public int SlotContext => Math.Max(256, Spec.Context / Math.Max(1, Spec.Slots));
         public int BusySlots => Slots.Count(s => s.Busy);
+        // Zähler wie llamacpp:prompt_tokens_total / tokens_predicted_total in /metrics
+        public double PromptTokensTotal { get; internal set; }
+        public double PredictedTotal { get; internal set; }
         internal long TaskCounter;
         // Spekulatives Decoding: Zähler wie beim echten llama-server, null wenn kein Entwurfsmodell läuft
         public SpecCounters Draft { get; } = new();
@@ -288,7 +291,9 @@ public sealed class SimWorld
             s.LastActivity = now;
             if (sl.Prompting)
             {
+                double before = sl.PromptDone;
                 sl.PromptDone = Math.Min(sl.Read, sl.PromptDone + sl.PromptTps * dt);
+                s.PromptTokensTotal += sl.PromptDone - before;
                 double frac = sl.Read > 0 ? sl.PromptDone / sl.Read : 1;
                 if (frac < 1 && frac - sl.PromptLogged >= 0.25)
                 {
@@ -310,6 +315,7 @@ public sealed class SimWorld
             // Erzeugung: Geschwindigkeit schwankt leicht um den Wert dieser Anfrage
             sl.Tps = Math.Clamp(sl.Tps * (1 + (_rng.NextDouble() - 0.5) * 0.05), spec.TpsMin * 0.8, spec.TpsMax * 1.1);
             sl.Gen += sl.Tps * dt;
+            s.PredictedTotal += sl.Tps * dt;
             // Spekulatives Decoding: je erzeugtem Token entwirft das kleine Modell DraftModel Token, davon werden
             // je Entwurfsdurchlauf rund 60 % angenommen (schwankt leicht, damit sich der Wert über die Zeit bewegt)
             if (s.Draft.HasDraftModel) s.Draft.Count(sl.Tps * dt, 0.58 + _rng.NextDouble() * 0.12);

@@ -255,7 +255,9 @@ public sealed class SimPlatform : IPlatform
         double util = Math.Clamp(3 + busy * 88 + (_noise.NextDouble() - 0.5) * 6, 0, 100);
         double used = Math.Min(_w.GpuTotalGb, _w.TotalVramGb());
         double power = 38 + util * 2.5;
-        return new GpuSample(_w.GpuName, util, used, _w.GpuTotalGb, power, 300, 36 + util * 0.42, util * 0.55, 600 + util * 22, 2900, 13800, 14000, 0);
+        // PCIe: im Leerlauf fällt der Link wie bei echten Karten auf Gen 1 zurück; Durchsatz wächst mit der Last
+        var pcie = new PcieInfo(busy > 0.05 ? 4 : 1, 16, 4, 16, 4, Math.Round(busy * 900 + _noise.NextDouble() * 20, 1), Math.Round(busy * 120 + _noise.NextDouble() * 5, 1));
+        return new GpuSample(_w.GpuName, util, used, _w.GpuTotalGb, power, 300, 36 + util * 0.42, util * 0.55, 600 + util * 22, 2900, 13800, 14000, 0, pcie);
     }
 
     public SystemSample? ReadSystem()

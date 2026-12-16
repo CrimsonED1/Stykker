@@ -40,8 +40,9 @@ public static class RecordingMetrics
             foreach (var s in d.Samples) { var v = f(s); if (v != null) { x.Add(s.T); y.Add(v.Value); } }
             return new MetricSeries(name, x.ToArray(), y.ToArray());
         }
-        string NameOf(string key) => d.Meta.ServerKeys.Zip(d.Meta.ServerNames, (k, n) => (k, n)).FirstOrDefault(t => t.k == key).n ?? key;
-        var keys = d.Meta.ServerKeys.Length > 0 ? d.Meta.ServerKeys : d.Samples.SelectMany(s => s.Servers.Select(v => v.Key)).Distinct().ToArray();
+        string NameOf(string key) => RecordingAnalysis.NameOf(d, key);
+        // auch Server, die erst während der Aufnahme dazukamen (neu gestartet, anderes Modell)
+        var keys = RecordingAnalysis.Keys(d);
         switch (metric)
         {
             case "tps":

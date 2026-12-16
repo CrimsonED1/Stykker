@@ -1131,3 +1131,22 @@ html[data-theme=titan] .mdl-verdict{border-radius:0;font-family:var(--font-mono)
 html[data-theme=titan] .dt-be,html[data-theme=titan] .dt-chip,html[data-theme=titan] .dt-opt,html[data-theme=titan] .dt-st i{border-radius:0}
 html[data-theme=titan] .dt-kl{font-family:var(--font-mono)}
 html[data-theme=titan] .dt-kpi .spark{background:none;border:0}html[data-theme=titan] .dt-kpi .spark polyline.line{stroke:var(--acc)}html[data-theme=titan] .dt-kpi .spark .area{fill:rgb(var(--acc-rgb)/.1)}
+/* Aufnahme-Detailseite (/recording): Diagramme untereinander in voller Breite, Abschnitte als Bänder (abwechselnd getönt),
+   Markierungen als gestrichelte Linien; die Einschätzung trägt ihre Art im Text, die Farbe ist nur Beiwerk */
+.rec-charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:12px 24px;margin-bottom:6px}
+.rec-chart .band{fill:rgb(var(--acc-rgb)/.05)}.rec-chart .band.alt{fill:rgb(var(--second-rgb)/.09)}
+.rec-chart .mark{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:4 3}
+.rec-chart .ln{stroke-width:1.5}
+.rec-segs td{vertical-align:top}
+.rec-verdict{font-weight:600}.rec-verdict.v-cpu,.rec-verdict.v-ram{color:var(--warn)}.rec-verdict.v-gpu{color:var(--good)}.rec-verdict.v-idle{color:var(--muted);font-weight:400}
+.rec-est{margin-left:6px;font-size:11px;vertical-align:middle}
+.rec-bneck{margin-top:8px}
+html[data-theme=titan] .rec-chart .band{fill:rgb(var(--ink-rgb)/.03)}html[data-theme=titan] .rec-chart .band.alt{fill:rgb(var(--ink-rgb)/.06)}
+/* Telefon: die Abschnittstabelle als Blöcke je Abschnitt (Modell oben, Werte mit kleinem Namen, Einschätzung unten) */
+@media(max-width:640px){
+  .rec-segs,.rec-segs tbody{display:block}.rec-segs tr:first-child{display:none}
+  .rec-segs tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .rec-segs td{padding:0;border:0;text-align:left}
+  .rec-segs td[data-l]::before{content:attr(data-l);display:block;font:11px var(--font-sans);color:var(--muted)}
+  .rec-segs td.rs-n{display:none}.rec-segs td.rs-m,.rec-segs td.rs-v{grid-column:1/-1}.rec-segs td.rs-m{font-weight:600}
+}

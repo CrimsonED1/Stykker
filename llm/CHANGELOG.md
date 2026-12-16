@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 ### Added
+- **Long recordings across server restarts.** A recording of all servers keeps running when a llama-server ends and
+  starts again, on the same or another port, with another model; new servers join on their own. Each stretch is a
+  *segment* with model file, port, start and end. A recording of all servers may also start before any server runs.
+- **More values per sample:** PCIe link (generation and width now and at most, and whether the board limits a faster
+  GPU), PCIe throughput, the GPU memory controller's load, clocks, system RAM in total and the CPU cores.
+- **Marks from scripts:** the action `record.mark` (text) puts a mark into every running recording, e.g. to label test
+  runs through `/api/action` with `X-Stykker-Key`.
+- **Recording details** (`/recording`): figures, segments with a bottleneck assessment ("CPU-bound: GPU avg 23 %,
+  server CPU avg 50 %", RAM or VRAM nearly full, PCIe slower than the GPU could), charts over time with segments as
+  bands and marks as lines.
+- **Requests without the proxy:** when clients talk to llama-server directly and there is no server log, a recording
+  estimates requests, busy time and time to first token from `/slots` and tokens in/out from the `/metrics` counters
+  (`prompt_tokens_total`, `tokens_predicted_total`; llama-server needs `--metrics` for those). Marked *estimated*.
+- **Setting *Record automatically*:** records all servers as soon as one generates tokens and stops after 10 minutes
+  without work.
 - **Model view** on the details page of a llama.cpp server: what the model is and what it is doing now. Mixture of
   experts: how many experts a layer has and how many work per token (e.g. 8 of 128), the active parameters per token
   (≈ 3.3 B of 30.5 B), and a grid that lights that share. The layers as a strip, upper half attention, lower half

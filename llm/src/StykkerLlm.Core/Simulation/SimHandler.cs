@@ -100,6 +100,8 @@ public sealed class SimHandler : HttpMessageHandler
                 lock (_w.Gate)
                     return Text("# TYPE llamacpp:requests_processing gauge\nllamacpp:requests_processing " + s.BusySlots +
                                 "\n# TYPE llamacpp:requests_deferred gauge\nllamacpp:requests_deferred " + s.Queue + "\n" +
+                                "# TYPE llamacpp:prompt_tokens_total counter\nllamacpp:prompt_tokens_total " + ((long)s.PromptTokensTotal).ToString(CultureInfo.InvariantCulture) + "\n" +
+                                "# TYPE llamacpp:tokens_predicted_total counter\nllamacpp:tokens_predicted_total " + ((long)s.PredictedTotal).ToString(CultureInfo.InvariantCulture) + "\n" +
                                 SpecMetrics(s));
             case "/tokenize" when req.Method == HttpMethod.Post:
             {

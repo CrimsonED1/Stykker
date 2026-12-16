@@ -106,6 +106,8 @@ public sealed class ServerWatcher : IDisposable
     public bool Unified { get; private set; }    // kv_unified: alle Slots teilen einen Kontext
     public double? ModelFileGb { get; private set; }
     public int? QueueCount { get; private set; }   // Anfragen, die auf einen freien Slot warten (llama-server /metrics, requests_deferred)
+    // Letzte Werte aus /metrics (llama-server mit --metrics): Token-Zähler seit Serverstart, laufende Anfragen; null = kein /metrics
+    public LlamaMetricsApi.Requests? Counters { get; private set; }
 
     // Spekulatives Decoding: entworfene und angenommene Token seit dem Start des Servers.
     // Ohne Entwürfe bleibt Drafted = 0, und die Oberflächen zeigen nichts an.
@@ -417,10 +419,12 @@ public sealed class ServerWatcher : IDisposable
             {
                 // Ein Abruf für beides: Warteschlange und die Zähler des spekulativen Decodings
                 var metrics = await GetStringAsync("/metrics");
-                QueueCount = LlamaMetricsApi.Parse(metrics).Deferred;
+                var req = LlamaMetricsApi.Parse(metrics);
+                QueueCount = req.Deferred;
+                Counters = req;
                 Spec = LlamaSpecApi.Parse(metrics);
             }
-            catch { QueueCount = null; }
+            catch { QueueCount = null; Counters = null; }
         }
 
         var list = new List<SlotView>();
