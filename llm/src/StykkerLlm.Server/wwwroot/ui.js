@@ -42,8 +42,13 @@
     const MINIBAR_KEY = 'stykker.miniBar';
     const miniBarRead = () => { try { return localStorage.getItem(MINIBAR_KEY) !== 'off'; } catch (e) { return true; } };
     function applyMiniBar() { root.dataset.miniBar = miniBarRead() ? 'on' : 'off'; }
+    // Server als kompakte Zeilen statt Karten (Knopf neben „Running“ im Monitor): je Browser gemerkt, Karten sind Standard
+    const SRVVIEW_KEY = 'stykker.srvView';
+    const rowsRead = () => { try { return localStorage.getItem(SRVVIEW_KEY) === 'rows'; } catch (e) { return false; } };
+    function applyRows() { root.dataset.srvView = rowsRead() ? 'rows' : 'cards'; }
     applyMiniBar();
     applyLabels();
+    applyRows();
 
     // Hardware-Leiste rechts (HwRail, Variante C): ausgeklappt oder eingeklappt, je Browser gemerkt; ausgeklappt ist der Standard.
     // html[data-hw-rail] setzt dieses Skript schon vor dem ersten Bild, damit die Leiste nicht umspringt.
@@ -266,6 +271,8 @@
         shell: inShell,
         // zuletzt gewählter Reiter des Proxy-Dialogs (je Browser); ohne Speicher bleibt es bei dem Standard des Dialogs
         cardLabels: labelsRead,
+        srvRows: rowsRead,
+        setSrvRows: function (on) { try { localStorage.setItem(SRVVIEW_KEY, on ? 'rows' : 'cards'); } catch (e) { /* nur diese Sitzung */ } applyRows(); },
         setCardLabels: function (on) { try { localStorage.setItem(LABELS_KEY, on ? 'on' : 'off'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyLabels(); },
         trackTop: trackTop,
         miniBar: miniBarRead,

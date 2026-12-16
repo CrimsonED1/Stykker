@@ -14,6 +14,7 @@ public static partial class Strings
     public const string LblSpec = "spec", LblClients = "clients";
 
     // Umschalter im Menü ☰ → Ansicht
+    public const string SrvRows = "Compact rows: one short line per server", SrvCards = "Full cards with chart and slots";
     public const string CardLabels = "Labels", CardLabelsTip = "Show a short name under each figure on the server cards";
 
     // Tooltip des Kontext-Balkens je Slot, z. B. „18.2k / 40k context used“

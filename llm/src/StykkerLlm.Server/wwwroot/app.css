@@ -812,6 +812,17 @@ html:root details.menu>div,html:root .cmdk,html:root .toast{background:linear-gr
 .mc .mlbl{display:none;flex-basis:100%;font:10px/1.1 var(--font-mono);color:var(--muted);font-weight:400;white-space:nowrap}
 html[data-card-labels=on] .mgrid .mc{flex-wrap:wrap;row-gap:1px}
 html[data-card-labels=on] .mc .mlbl{display:block}
+/* Server als kompakte Zeilen (Knopf neben „Running“, ui.js setzt html[data-srv-view]): Kopf wie gehabt, darunter
+   nur die wichtigsten Kennzahlen in einer Reihe, Kurve, Slots und Modellliste fallen weg. Glow und Farben bleiben. */
+.sec .srvview{margin-left:auto;width:26px;height:26px}
+html[data-srv-view=rows] .card.srv{padding-top:8px;padding-bottom:8px}
+html[data-srv-view=rows] .card.srv .body2,html[data-srv-view=rows] .card.srv .mods,html[data-srv-view=rows] .card.srv .mods-empty{display:none}
+html[data-srv-view=rows] .card.srv .tps b{font-size:22px}
+html[data-srv-view=rows] .card.srv .mgrid{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:6px;padding-top:6px}
+html[data-srv-view=rows] .card.srv .mgrid .mc{display:none}
+html[data-srv-view=rows] .card.srv .mgrid .mc:is(.k-vram,.k-ctx,.k-slots,.k-layers,.k-queue,.k-peak,.k-timer,.k-users){display:inline-flex;flex-wrap:nowrap}
+html[data-srv-view=rows] .card.srv .mgrid .mc.sep::before{display:none}
+html[data-srv-view=rows][data-card-labels=on] .card.srv .mc .mlbl{flex-basis:auto;margin-left:4px;align-self:center}
 /* Kontext-Balken je Slot (llama.cpp): dünn, Warnfarbe ab 85 %, Fehlerfarbe ab 100 %; ohne Werte kein Balken */
 .slot .cbar{display:block;width:26px;height:3px;margin-top:2px;border-radius:2px;background:var(--track);overflow:hidden}
 .slot .cbar i{display:block;height:100%;background:var(--acc)}

@@ -223,7 +223,7 @@
     private RenderFragment Metric(string icon, string title, string? value, string unit, bool sep = false, bool warn = false, string label = "") => __builder =>
     {
         if (value == null) return;
-        var cls = "mc" + (sep ? " sep" : "") + (warn ? " warn" : "");
+        var cls = "mc k-" + icon + (sep ? " sep" : "") + (warn ? " warn" : "");
         <span class="@cls" title="@title"><Icon Name="@icon" Title="@title" /><b>@value</b>@if (unit.Length > 0) { <small>@unit</small> }<em class="mlbl">@label</em></span>
     };
 }

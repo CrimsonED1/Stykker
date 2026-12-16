@@ -40,7 +40,12 @@
    Schmal (≤ 1100 px) ist es eine Spalte in dieser Reihenfolge, umgesetzt in app.css (order). *@
 <div class="mon">
 <div class="mon-area mon-run">
-<h3 class="sec">@Strings.SectionRunning</h3>
+<h3 class="sec">@Strings.SectionRunning
+    @if (e.Registry.Servers.Count > 0)
+    {
+        <button class="ib quiet srvview" title="@(_rows ? Strings.SrvCards : Strings.SrvRows)" aria-label="@(_rows ? Strings.SrvCards : Strings.SrvRows)" aria-pressed="@(_rows ? "true" : "false")" @onclick="ToggleRows"><Icon Name="@(_rows ? "slots" : "rows")" /></button>
+    }
+</h3>
 @if (e.Registry.Servers.Count == 0)
 {
     <div class="card"><b>@Strings.NoServersTitle</b><div class="muted small">@Strings.NoServersHint</div></div>
@@ -535,6 +540,19 @@
     private readonly HashSet<string> _startTipBusy = new();
 
     protected override void OnInitialized() => _t = new Timer(_ => InvokeAsync(StateHasChanged), null, 1000, 1000);
+
+    // Server als Zeilen oder Karten (ui.js merkt es je Browser und setzt html[data-srv-view]; das CSS ordnet um)
+    private bool _rows;
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (!first) return;
+        try { _rows = await JS.InvokeAsync<bool>("stykkerUi.srvRows"); StateHasChanged(); } catch (JSException) { } catch (JSDisconnectedException) { }
+    }
+    private async Task ToggleRows()
+    {
+        _rows = !_rows;
+        try { await JS.InvokeVoidAsync("stykkerUi.setSrvRows", _rows); } catch (JSException) { } catch (JSDisconnectedException) { }
+    }
     public void Dispose() => _t?.Dispose();
 
     private string StartTip(Profile p)
