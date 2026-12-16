@@ -63,4 +63,15 @@ public class N101_CardProfileNameTests
         Assert.AreEqual("Saved profile \"Bonsai\" · bonsai-27b", Strings.CardProfileTip("Bonsai", "bonsai-27b", "bonsai-27b"));
         Assert.AreEqual("Saved profile \"Bonsai\" · bonsai-27b", Strings.CardProfileTip("Bonsai", "bonsai-27b", "–"));
     }
+
+    [TestMethod]
+    public void EngineNamesItselfInBuildInfoOtherwiseTheProgramDecides()
+    {
+        Assert.AreEqual("Basalt 0.7.3", ServerSubtitle.EngineOf(@"C:\Python312\python.exe", BackendKind.LlamaCpp, "basalt 0.7.3"));
+        Assert.AreEqual("llama.cpp-prism", ServerSubtitle.EngineOf(@"C:\x\llama.cpp-prism\build\bin\llama-server.exe", BackendKind.LlamaCpp, "b6000-abc123"));
+        Assert.AreEqual("llama.cpp", ServerSubtitle.EngineOf(null, BackendKind.LlamaCpp, "b7012"));
+        Assert.AreEqual("python", ServerSubtitle.EngineOf(@"C:\Python312\python.exe", BackendKind.LlamaCpp, null));
+        Assert.AreEqual("LM Studio", ServerSubtitle.EngineOf(null, BackendKind.LmStudio, ""));
+        Assert.AreEqual("Engine that holds the model: llama.cpp · build b6000", Strings.CardEngineTip("llama.cpp", "b6000"));
+    }
 }

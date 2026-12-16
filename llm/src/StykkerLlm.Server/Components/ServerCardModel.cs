@@ -28,6 +28,11 @@ public sealed class ServerCardModel
     // Zeile 1 der Karte (groß): Profilname, sonst Alias/Modell; Zeile 2 (klein): Modelldatei und womit es läuft
     public string Title => ProfileName ?? Name;
     public string Subtitle { get; init; } = "";
+    // Die Engine, die das Modell hält (llama.cpp, ein Fork, Basalt, Ollama …) als eigener Chip; der Tooltip nennt die Build-Kennung
+    public string Engine { get; init; } = "";
+    public string? EngineBuild { get; init; }
+    // Den Chip nur zeigen, wenn er nicht dasselbe sagt wie der Name darüber (Karte „LM Studio“ mit Engine „LM Studio“)
+    public bool ShowEngine => Engine.Length > 0 && !Engine.Equals(Title, StringComparison.OrdinalIgnoreCase);
     public BackendKind Kind { get; init; }
     public int Port { get; init; }
     public string Url { get; init; } = "";
@@ -100,8 +105,8 @@ public sealed class ServerCardModel
         return new ServerCardModel
         {
             Key = s.Key, Name = s.Name, Model = s.Model, ProfileName = profileName,
-            Subtitle = ServerSubtitle.Of(profileName ?? s.Name, ServerSubtitle.BackendOf(s.Info.Program, s.Kind),
-                modelPath is { Length: > 0 } mp ? ServerInfo.ModelName(mp) : s.Model),
+            Subtitle = ServerSubtitle.Of(profileName ?? s.Name, "", modelPath is { Length: > 0 } mp ? ServerInfo.ModelName(mp) : s.Model),
+            Engine = ServerSubtitle.EngineOf(s.Info.Program, s.Kind, s.Props?.BuildInfo), EngineBuild = s.Props?.BuildInfo,
             Kind = s.Kind, Port = s.Info.Port, Url = s.Url,
             Online = s.Online, Loading = s.Loading, Manual = s.Info.Manual,
             Current = s.Current, Peak = s.Peak, Avg = s.AverageActive(), GeneratedTotal = s.GeneratedTotal,
@@ -132,7 +137,8 @@ public sealed class ServerCardModel
         return new ServerCardModel
         {
             Key = rs.Key, Name = rs.Name, Model = rs.Model, Kind = KindOf(rs.Backend), Port = rs.Port, Url = rs.Url,
-            Subtitle = ServerSubtitle.Of(rs.Name, BackendProbes.DisplayName(KindOf(rs.Backend)), rs.Model),
+            Subtitle = ServerSubtitle.Of(rs.Name, "", rs.Model),
+            Engine = ServerSubtitle.EngineOf(null, KindOf(rs.Backend), rs.Props?.BuildInfo), EngineBuild = rs.Props?.BuildInfo,
             HostId = hostId, HostName = hostName,
             Online = rs.Online, Loading = rs.Loading, Manual = rs.Manual,
             Current = rs.Current, Peak = rs.Peak, Avg = rs.AverageActive, GeneratedTotal = rs.GeneratedTotal,

@@ -31,4 +31,19 @@ public static class ServerSubtitle
         var fork = parts.FirstOrDefault(p => p.StartsWith(Base, StringComparison.OrdinalIgnoreCase) && p.Length > Base.Length);
         return fork ?? BackendProbes.DisplayName(kind);
     }
+
+    // Die Engine, die das Modell hält (Chip auf der Serverkarte): nennt sich eine Engine in /props build_info selbst
+    // („basalt 0.7.3“ → „Basalt 0.7.3“), gilt dieser Name; eine llama.cpp-Build-Kennung („b6000-abc123“) ist kein Name,
+    // dann wie BackendOf aus dem Programm (llama.cpp, ein Fork, python …) oder dem Backend (Ollama, LM Studio, vLLM).
+    public static string EngineOf(string? program, BackendKind kind, string? buildInfo)
+    {
+        var b = buildInfo?.Trim() ?? "";
+        if (b.Length > 0 && char.IsLetter(b[0]) && !IsLlamaBuild(b))
+            return char.ToUpperInvariant(b[0]) + b[1..];
+        return BackendOf(program, kind);
+    }
+
+    // llama.cpp meldet „b6000-abc123“ oder „b6000“: ein b, dann Ziffern
+    private static bool IsLlamaBuild(string b) =>
+        b.Length > 1 && (b[0] == 'b' || b[0] == 'B') && char.IsDigit(b[1]);
 }
