@@ -452,6 +452,31 @@ html.shell .hchip .mini i{transition:none;box-shadow:none}
 .mc.na,.mc.na .ic{color:color-mix(in srgb,var(--muted) 70%,transparent)}.mc.na b{font-weight:400}
 .mc.warn,.mc.warn .ic{color:var(--warn)}
 .hd5 .mc.port{color:var(--muted)}.hd5 .mc.port b{font-weight:400}
+/* UI-Top-10 Platz 10: Favoriten-Chips (Tasten 1–9), Stern, Varianten unter dem Profil, Speichern mit Diff */
+.favs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.fav{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 5px;border-radius:999px;font-size:12px}
+.fav .kbd{min-width:18px;text-align:center;padding:0 4px}
+.fav.on{border-color:rgb(var(--good-rgb)/.6);box-shadow:0 0 10px rgb(var(--good-rgb)/calc(var(--glow)*.35))}
+.fav.on .ic{color:var(--good)}
+.fav.load{border-color:rgb(var(--acc-rgb)/.6)}
+.star{font-size:15px;line-height:1;padding:2px 5px;color:var(--muted)}
+.star.on{color:var(--warn);text-shadow:0 0 8px rgb(var(--warn-rgb)/calc(var(--glow)*.7))}
+.pf-var{align-self:flex-start;width:max-content;display:inline-flex;gap:3px;align-items:center;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:999px;font-size:10.5px;color:var(--muted);letter-spacing:.03em}
+.pf.variant{margin-left:22px}
+.modal.saved{max-width:620px}
+.diffs{list-style:none;margin:6px 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.diffs li code{display:inline-block;padding:3px 8px;border-radius:var(--radius-xs);border:1px solid var(--line);font:12px var(--font-mono)}
+.diffs li.add code{border-color:rgb(var(--good-rgb)/.5);color:var(--good)}
+.diffs li.del code{border-color:rgb(var(--bad-rgb)/.5);color:var(--bad)}
+.diffs li.chg code{border-color:rgb(var(--acc-rgb)/.5)}
+.sv-name{display:flex;gap:8px;align-items:center;margin-bottom:10px}.sv-name input{flex:1}
+.sv-var{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.sv-var button.on{border-color:rgb(var(--acc-rgb)/.7);background:rgb(var(--acc-rgb)/.14)}
+.sugg{margin-left:6px;font-size:10px;color:var(--good);text-transform:uppercase;letter-spacing:.06em}
+html.shell .fav.on,html.shell .star.on{box-shadow:none;text-shadow:none}
+html[data-theme=titan] .fav{border-radius:0}
+html[data-theme=titan] .fav .kbd{background:var(--disp);color:var(--amber)}
+html[data-theme=titan] .pf-var,html[data-theme=titan] .diffs li code{border-radius:0}
 /* UI-Top-10 Platz 4: Startsequenz mit Phasen, einmaliges Aufleuchten bei „bereit“ und beim ersten Token */
 .seq{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;margin-top:10px;padding:8px 10px;border:1px solid rgb(var(--acc-rgb)/.3);border-radius:var(--radius-sm);background:rgb(var(--acc-rgb)/.05);font-size:12px;flex:1 1 100%}
 .seq-steps{display:flex;gap:4px 14px;flex-wrap:wrap}

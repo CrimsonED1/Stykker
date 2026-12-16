@@ -31,6 +31,11 @@ public sealed class Profile
     public int UnloadAfterIdleMin { get; set; }
 
     // Stabiler Schlüssel aus Programm und Argumenten (gleich für Profil und Verlauf)
+    // UI-Top-10 Platz 10: Variante eines anderen Profils (fast, long context, low VRAM; null = eigenständig), Favorit (Taste 1–9)
+    public string? Variant { get; set; }
+    public Guid? VariantOf { get; set; }
+    public bool Favorite { get; set; }
+
     [JsonIgnore] public string Key => Library.MakeKey(Program, Args);
 }
 
@@ -494,6 +499,18 @@ public sealed class Library
         if (string.IsNullOrWhiteSpace(name)) return false;
         return Edit(id, p => p.Name = name.Trim());
     }
+
+    public bool SetFavorite(Guid id, bool on)
+    {
+        lock (_lock)
+            if (on && _data.Profiles.Count(p => p.Favorite) >= ProfileDiff.MaxFavorites) return false;
+        return Edit(id, p => p.Favorite = on);
+    }
+
+    public bool SetVariant(Guid id, string? variant, Guid? of) => Edit(id, p => { p.Variant = variant; p.VariantOf = of; });
+
+    // Favoriten in der Reihenfolge der Profile (Taste 1 = erster)
+    public IReadOnlyList<Profile> Favorites { get { lock (_lock) return _data.Profiles.Where(p => p.Favorite).Take(ProfileDiff.MaxFavorites).ToList(); } }
 
     public bool SetNote(Guid id, string? note) => Edit(id, p => p.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim());
 

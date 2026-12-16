@@ -197,7 +197,18 @@ public static class ActionApi
                     var s = FindServer(e, req.Arg);
                     if (s == null) return ActionResult.Fail($"server '{req.Arg}' not found");
                     if (!s.Info.CanSave) return ActionResult.Fail(Strings.SaveBlockText(s.Info.SaveBlock));
-                    e.Library.AddProfile(s.Info, req.Name, DateTime.Now);
+                    // Platz 10: mode=update schreibt die Argumente ins Ursprungsprofil (Arg2), mode=variant legt eine Variante davon an
+                    var mode = req.Get("mode");
+                    if (mode == "update")
+                    {
+                        if (!TryProfile(e.Library, req.Arg2, out var up)) return ActionResult.Fail("profile not found");
+                        e.Library.UpdateArgs(up!.Id, s.Info.Args);
+                        e.Library.Save();
+                        return Ok(up.Name);
+                    }
+                    var added = e.Library.AddProfile(s.Info, req.Name, DateTime.Now);
+                    if (mode == "variant" && added != null && TryProfile(e.Library, req.Arg2, out var of))
+                        e.Library.SetVariant(added.Id, req.Get("variant") is { Length: > 0 } v ? v : ProfileDiff.Fast, of!.Id);
                     e.Library.Save();
                     return Ok(req.Name ?? s.Name);
                 }
@@ -207,6 +218,13 @@ public static class ActionApi
                     if (!TryProfile(e.Library, req.Arg, out var p)) return ActionResult.Fail("profile not found");
                     if (req.Action == "profile.rename") e.Library.RenameProfile(p!.Id, req.Name ?? "");
                     else e.Library.SetNote(p!.Id, req.Name);
+                    e.Library.Save();
+                    return Ok();
+                }
+                case "profile.favorite":
+                {
+                    if (!TryProfile(e.Library, req.Arg, out var p)) return ActionResult.Fail("profile not found");
+                    if (!e.Library.SetFavorite(p!.Id, req.Flag)) return ActionResult.Fail(Strings.FavFull);
                     e.Library.Save();
                     return Ok();
                 }

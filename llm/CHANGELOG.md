@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   status band *Stopping → Loading → Ready*.
 - **Start sequence:** phases *Process → Weights → Context → Warm-up → Ready* from the server log with an estimate from
   the last start; the card lights up once when ready and the t/s display flashes at the first token.
+- **Save with diff, variants and favorites:** saving a changed server shows what changed against its profile and
+  offers update, new profile or variant (fast / long context / low VRAM); favorites as chips with keys 1–9.
 - **Long recordings across server restarts.** A recording of all servers keeps running when a llama-server ends and
   starts again, on the same or another port, with another model; new servers join on their own. Each stretch is a
   *segment* with model file, port, start and end. A recording of all servers may also start before any server runs.

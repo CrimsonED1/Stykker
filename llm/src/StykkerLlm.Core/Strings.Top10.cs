@@ -77,4 +77,16 @@ public static partial class Strings
     public static string SeqLeft(int s, int last) => $"about {s} s left · last start {last} s";
     public static string SeqLonger(int last) => $"taking longer than last time ({last} s)";
     public static string SeqTook(int s) => $"ready in {s} s";
+
+    // ── Platz 10: Save mit Diff, Varianten, Favoriten ──
+    public const string KeyFavorite = "Monitor: start (or jump to) favorite profile 1 to 9";
+    public const string SaveTitle = "Save profile", SaveChanged = "Changed against", SaveNoChange = "Same arguments as";
+    public const string SaveUpdate = "Update profile", SaveAsNew = "Save as new profile", SaveAsVariant = "Save as variant";
+    public const string SaveVariantTip = "A variant is grouped under its profile; the suggestion comes from what changed";
+    public const string SaveName = "Name", SaveSuggested = "suggested";
+    public static string SaveUpdateTip(string name) => $"Write these arguments into {name}";
+    public const string FavOn = "Mark as favorite (key 1 to 9 on the Monitor)", FavOff = "Remove from favorites", FavFull = "Nine favorites already";
+    public const string FavRow = "Favorites";
+    public static string FavTip(int n, string name, bool running) => running ? $"{n}: jump to {name}" : $"{n}: start {name}";
+    public static string VariantOfText(string name) => $"variant of {name}";
 }

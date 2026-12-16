@@ -41,6 +41,20 @@
 <div class="mon">
 <div class="mon-area mon-run">
 <h3 class="sec">@Strings.SectionRunning</h3>
+@* Platz 10: Favoriten als Chips, Tasten 1–9 (ui.js klickt #fav-N); laufend = zur Karte springen, sonst starten *@
+@if (e.Library.Favorites is { Count: > 0 } favs)
+{
+    <div class="favs" role="group" aria-label="@Strings.FavRow">
+        @for (int i = 0; i < favs.Count; i++)
+        {
+            var fav = favs[i]; int n = i + 1;
+            var fr = Launcher.RunningFor(fav);
+            var fs = Launcher.StartingFor(fav);
+            <button id="fav-@n" class="fav @(fr != null ? "on" : fs != null ? "load" : "")" title="@Strings.FavTip(n, fav.Name, fr != null)" disabled="@(fr == null && (!CanWrite || ro || fs != null))"
+                    @onclick="() => Favorite(fav)"><span class="kbd">@n</span><Icon Name="@(fr != null ? "s-idle" : fs != null ? "s-load" : "play")" Class="@(fs != null ? "sm spin" : "sm")" />@fav.Name</button>
+        }
+    </div>
+}
 @if (e.Registry.Servers.Count == 0)
 {
     <div class="card"><b>@Strings.NoServersTitle</b><div class="muted small">@Strings.NoServersHint</div></div>
@@ -51,7 +65,7 @@
     var sv = s;
     <ServerCard Model="ServerCardModel.From(sv, e.Recorder.Sessions.FirstOrDefault(r => r.Target == sv.Key), UsualFor(sv), e.Library.FindProfile(sv.Info), recentProxy, gpuFree)" CanWrite="CanWrite && !ro"
                 Served="px.IsServed(sv.Key)" ProxyRunning="px.Running" SparkAgo="@SparkAgo"
-                OnServe="() => Serve(sv)" OnSave='() => Act("save", sv.Key, sv.Name)'
+                OnServe="() => Serve(sv)" OnSave="() => SaveCard(sv)"
                 OnRecord='() => Act(e.Recorder.Sessions.Any(r => r.Target == sv.Key) ? "record.stop" : "record.start", sv.Key)'
                 OnStop='() => Act("stop", sv.Key)'
                 OnUnload='m => ActArg2("unload", sv.Key, m)'
@@ -95,7 +109,7 @@
 <div class="card pf-card">
     @if (e.Library.Profiles.Count == 0) { <span class="muted small">@Strings.SavedEmpty</span> }
     <div class="pfs">
-        @foreach (var p in e.Library.Profiles)
+        @foreach (var p in Grouped(e.Library.Profiles))
         {
             var pr = p;
             var a = LlamaServerArgs.Parse(p.Args);
@@ -107,14 +121,20 @@
             double? free = e.Gpu is { } fg && fg.MemTotalGb > 0 ? Math.Max(0, fg.MemTotalGb - fg.MemUsedGb) : null;
             bool tight = running == null && need is double nd && free is double fr && nd > fr;
             bool draft = p.Args.Any(x => x is "-md" or "--model-draft" or "--hf-repo-draft" or "-hfd");
-            <div class="pf @(running != null ? "on" : "") @(starting != null ? "starting" : "") @(tight ? "tight" : "")" style="--b:var(--b-llama)">
+            <div class="pf @(p.VariantOf != null && e.Library.Profiles.Any(x => x.Id == p.VariantOf) ? "variant" : "") @(running != null ? "on" : "") @(starting != null ? "starting" : "") @(tight ? "tight" : "")" style="--b:var(--b-llama)">
                 <div class="pf-hd">
                     <span class="bk" title="llama.cpp"><Icon Name="b-llama" Title="llama.cpp" /></span>
                     @{ var pfSub = ServerSubtitle.Of(p.Name, ServerSubtitle.BackendOf(p.Program, BackendKind.LlamaCpp), a.Model is { Length: > 0 } am ? ServerInfo.ModelName(am) : null); }
                     <span class="ttl" title="@NameTip(p, a.Model)">
                         <span class="name">@p.Name</span>
                         @if (pfSub.Length > 0) { <span class="sub">@pfSub</span> }
+                        @if (p.Variant is { Length: > 0 } pv) { <span class="pf-var" title="@(e.Library.Profiles.FirstOrDefault(x => x.Id == p.VariantOf)?.Name is { } vo ? Strings.VariantOfText(vo) : pv)"><Icon Name="layers" Class="sm" />@pv</span> }
                     </span>
+                    @if (CanWrite && !ro)
+                    {
+                        <button class="ib quiet star @(p.Favorite ? "on" : "")" aria-pressed="@(p.Favorite ? "true" : "false")" title="@(p.Favorite ? Strings.FavOff : Strings.FavOn)" aria-label="@(p.Favorite ? Strings.FavOff : Strings.FavOn)"
+                                @onclick='() => ActFlag("profile.favorite", pr.Id.ToString("N"), !pr.Favorite)'>@(p.Favorite ? "★" : "☆")</button>
+                    }
                     <span class="st" data-s="@(running != null ? (running.Current > 0 ? "gen" : "idle") : starting != null ? "load" : "off")" title="@(running != null ? Strings.RunningTag : starting != null ? Strings.StartingShort : Strings.CardStateOff)">
                         <Icon Name="@(running != null ? (running.Current > 0 ? "s-gen" : "s-idle") : starting != null ? "s-load" : "s-off")" Class="@(starting != null ? "spin" : null)" />
                     </span>
@@ -218,6 +238,10 @@
             </div>
         }
     </div>
+    @if (_save is { } sd)
+    {
+        <SaveDialog Origin="sd.Origin" Args="sd.Server.Info.Args" OnClose="SaveClosed" />
+    }
     @if (_fit != null && e.Library.Profiles.FirstOrDefault(x => x.Id == _fit.Id) is { } fp)
     {
         <FitDialog Profile="fp" FreeVramGb="@(e.Gpu is { } fgg && fgg.MemTotalGb > 0 ? Math.Max(0, fgg.MemTotalGb - fgg.MemUsedGb) : null)"
@@ -803,6 +827,44 @@
         "live" => "s-gen", "clean" => "r-ok", "crashed" => "e-crash", "lost" => "e-crash", "outside" => "e-kill", _ => "s-idle",
     };
 
+    // ── Platz 10: Save mit Diff, Varianten, Favoriten ──
+    private (ServerWatcher Server, Profile Origin)? _save;
+
+    private async Task SaveCard(ServerWatcher s)
+    {
+        var origin = Host.Engine.Library.FindProfile(s.Info) == null ? ProfileDiff.Origin(Host.Engine.Library.Profiles, s.Info.Program ?? "", s.Info.Args) : null;
+        if (origin == null) { await Act("save", s.Key, s.Name); return; }
+        _save = (s, origin);
+    }
+
+    private async Task SaveClosed(SaveDialog.SaveResult? r)
+    {
+        var sv = _save; _save = null;
+        if (r == null || sv is not { } x) return;
+        var req = new ActionRequest { Action = "save", Arg = x.Server.Key, Arg2 = x.Origin.Id.ToString("N"), Name = r.Name };
+        req.Values["mode"] = r.Choice switch { SaveDialog.SaveChoice.Update => "update", SaveDialog.SaveChoice.Variant => "variant", _ => "new" };
+        req.Values["variant"] = r.Variant;
+        var result = await Web.RunAsync(req);
+        if (!result.Ok) await Prompt.InformAsync(Strings.ActionFailed, result.Message, warning: true);
+    }
+
+    private async Task Favorite(Profile p)
+    {
+        if (Launcher.RunningFor(p) is { } run) { await JS.InvokeVoidAsync("stykkerScrollTo", "srv-" + run.Info.Port); return; }
+        await Start(p);
+    }
+
+    // Varianten direkt unter ihrem Profil, sonst die gespeicherte Reihenfolge
+    private static IEnumerable<Profile> Grouped(IReadOnlyList<Profile> all)
+    {
+        var ids = all.Select(p => p.Id).ToHashSet();
+        foreach (var p in all.Where(p => p.VariantOf is not Guid g || !ids.Contains(g)))
+        {
+            yield return p;
+            foreach (var v in all.Where(v => v.VariantOf == p.Id)) yield return v;
+        }
+    }
+
     // Platz 5: Neustart aus dem Kartenmenü (eine Rückfrage im Core) und die Profile für „Swap model…“
     private async Task Restart(string key, RestartRequest r)
     {
@@ -879,6 +941,12 @@
         var result = await Web.RunAsync(new ActionRequest { Action = action, Arg = arg, Name = name });
         if (!result.Ok) await Prompt.InformAsync(Strings.ActionFailed, result.Message, warning: true);
         else _flash = result.Message == "ok" ? "" : result.Message;
+    }
+
+    private async Task ActFlag(string action, string arg, bool flag)
+    {
+        var result = await Web.RunAsync(new ActionRequest { Action = action, Arg = arg, Flag = flag });
+        if (!result.Ok) await Prompt.InformAsync(Strings.ActionFailed, result.Message, warning: true);
     }
 
     private async Task ActWith(string action, string arg, params (string Key, string Value)[] values)

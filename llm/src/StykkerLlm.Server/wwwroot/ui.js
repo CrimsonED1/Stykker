@@ -167,6 +167,7 @@
     // im offenen Befehlsfenster bleibt der Fokus im Eingabefeld (Tab springt nicht hinaus)
     let lastFocus = null;
     window.stykkerRestoreFocus = function () { if (lastFocus && document.contains(lastFocus)) lastFocus.focus(); lastFocus = null; };
+    window.stykkerScrollTo = function (id) { const el = document.getElementById(id); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } };
     window.stykkerFocus = function (id) { const el = document.getElementById(id); if (el) { el.focus(); if (el.select) el.select(); } };
     document.addEventListener('keydown', function (e) {
         const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -176,6 +177,11 @@
         if (!typing && e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
             if (document.getElementById('hsearch')) window.stykkerFocus('hsearch'); else open();
+        }
+        // 1–9: Favoriten-Chip auf dem Monitor (UI-Top-10 Platz 10), nur ohne Umschalter und außerhalb von Eingaben
+        if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key) && !document.querySelector('.modal')) {
+            const fav = document.getElementById('fav-' + e.key);
+            if (fav && !fav.disabled) { e.preventDefault(); fav.click(); return; }
         }
         // ? zeigt die Tastenkürzel (auf deutscher Tastatur Umschalt+ß – e.key ist trotzdem „?“)
         if (!typing && e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('.cmdk')) {
