@@ -1,6 +1,7 @@
 @* Hardware-Minibar (Entwurf: docs/design/minibar-preview.svg): acht Felder in zwei Reihen.
    Was in den Feldern steht, entscheidet Core/MiniBar.cs; hier wird nur gezeichnet. Ein- und ausblenden je Browser über den
-   Schalter „Hardware bar“ im ☰ → Ansicht (ui.js setzt html[data-mini-bar]). Neu gezeichnet wird mit dem Kopf (MainLayout).
+   Schalter „Hardware bar“ im ☰ → Ansicht (ui.js setzt html[data-mini-bar]). Auf breiten Fenstern (ab 1101 px) steht die
+   Leiste rechts (HwRail), dann ist diese Minibar ausgeblendet (CSS). Neu gezeichnet wird mit dem Kopf (MainLayout).
    Ein Feld mit Ziel ist ein Link (GPU-Seite, Hardware im Monitor, Laufwerke). Hinter jedem Feld liegt der Verlauf der
    letzten Messtakte als feine Linie (EngineHost.MiniHistory). Auf dem Telefon stehen zugeklappt nur VRAM, GPU und
    Temperatur; „+5“ klappt auf. *@

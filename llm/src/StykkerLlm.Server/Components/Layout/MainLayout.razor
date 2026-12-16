@@ -169,12 +169,13 @@ else if (Viewer.Known && Viewer.IsViewer)
         <button class="ib" title="@Strings.BtnDismiss" aria-label="@Strings.BtnDismiss" @onclick="DismissLost"><Icon Name="x" /></button>
     </div>
 }
-@* Hardware-Minibar auf jeder Seite außer dem Monitor (der hat die große Hardware-Karte) *@
-@if (RelPath() != "")
-{
-    <HwMiniBar />
-}
+@* Hardware: schmal (≤ 1100 px) oben die Minibar, breit rechts neben dem Inhalt die Leiste (HwRail). Auf jeder Seite,
+   auch auf dem Monitor; CSS zeigt immer nur eine der beiden. *@
+<HwMiniBar />
+<div class="hwrow">
 <main>@Body</main>
+<HwRail />
+</div>
 <PromptDialog />
 <ClientDialog />
 <ProxyDialog />
@@ -226,6 +227,7 @@ else if (Viewer.Known && Viewer.IsViewer)
         _cardLabels = await Safe<bool>("stykkerUi.cardLabels");
         _miniBar = await SafeOr("stykkerUi.miniBar", true);
         _notify = await Safe<string>("stykkerUi.notify") ?? "unsupported";
+        await Safe<object>("stykkerUi.trackTop");   // Höhe der Kopfzeile für die mitlaufende Leiste rechts
         StateHasChanged();
     }
 

@@ -153,6 +153,65 @@ public static class MiniBar
             g.Throttled ? Strings.GpuClocksLimited + ": " + g.ThrottleText() : Strings.GpuClocksFree);
     }
 
+    // Die eingeklappte Leiste (HwRail): nur der Wert, bei Anteilen ein Prozent, bei der Temperatur die Grad. Fehlt der Wert: „–“.
+    // Ohne Anteil (Raten ohne bekannte Verbindung) bleibt der Text stehen, die Leiste kürzt ihn.
+    public static string Compact(MiniCell c)
+    {
+        if (c.Missing) return None;
+        if (c.Key == "temp") return c.Value.Replace(" °C", "°", StringComparison.Ordinal);
+        if (c.Fraction is double f && double.IsFinite(f)) return Math.Round(100 * Math.Clamp(f, 0, 1)).ToString("0", Inv) + "%";
+        return c.Value;
+    }
+
+    // Die zweite Zeile eines Felds in der ausgeklappten Leiste (HwRail): was zum Wert dazugehört – frei, Anteil, Leistung,
+    // Takt, Kerne, Auslagerung, Verbindung. null, wenn es nichts Zusätzliches gibt; Teile ohne Messwert (≤ 0) fallen weg.
+    public static string? Detail(string key, GpuSample? g, SystemSample? s, DiskSample? d, NetSample? n)
+    {
+        var parts = new List<string>();
+        switch (key)
+        {
+            case "vram" when g != null && g.MemTotalGb > 0:
+                parts.Add(Strings.MiniGbFree(Math.Max(0, g.MemFreeGb)));
+                parts.Add(Percent(g.MemUsedGb / g.MemTotalGb));
+                break;
+            case "gpu" when g != null:
+                if (g.PowerW > 0) parts.Add(g.PowerLimitW > 0 ? $"{g.PowerW.ToString("0", Inv)} / {g.PowerLimitW.ToString("0", Inv)} W" : $"{g.PowerW.ToString("0", Inv)} W");
+                if (g.GfxMhz > 0) parts.Add($"{g.GfxMhz.ToString("0", Inv)} MHz");
+                break;
+            case "cpu" when s != null:
+                parts.Add(Strings.MiniCores(s.Cores));
+                if (s.CoreLoads is { Length: > 0 } cores) parts.Add(Strings.MiniBusiestCore(cores.Max()));
+                break;
+            case "ram" when s != null && s.RamTotalGb > 0:
+                parts.Add($"{s.RamUsedGb.ToString("0.0", Inv)} / {s.RamTotalGb.ToString("0", Inv)} GB");
+                parts.Add(Percent(s.RamFrac));
+                if (s.CommitLimitGb > 0) parts.Add(Strings.MiniCommit(s.CommitFrac));
+                break;
+            case "disk" when d != null:
+                var v = d.Volumes.Where(x => x.TotalBytes > 0).OrderByDescending(x => x.UsedBytes / x.TotalBytes).FirstOrDefault();
+                if (v != null) parts.Add(Strings.MiniDiskFree(DiskFormat.Size(v.FreeBytes), DiskFormat.Size(v.TotalBytes)));
+                if (d.Volumes.Count > 1) parts.Add(Strings.MiniDrives(d.Volumes.Count));
+                break;
+            case "io" when d != null:
+                var busy = d.Disks.Where(x => x.BusyPercent != null).Select(x => x.BusyPercent!.Value).DefaultIfEmpty(-1).Max();
+                parts.Add(Strings.MiniReadWrite);
+                if (busy >= 0) parts.Add(Strings.MiniBusiestDisk(busy));
+                break;
+            case "net" when n != null:
+                parts.Add(Strings.MiniRxTx);
+                if (n.LinkBytesPerSec > 0) parts.Add(LinkText(n.LinkBytesPerSec));
+                break;
+            case "temp" when g != null && g.TempC > 0:
+                parts.Add(g.Throttled ? Strings.GpuClocksLimited + ": " + g.ThrottleText() : Strings.GpuClocksFree);
+                break;
+        }
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    // Anteil als ganze Prozent, nie über 100 (für Detailzeilen und die Programme in den Stapeln)
+    public static string Percent(double fraction) =>
+        (double.IsFinite(fraction) ? Math.Round(100 * Math.Clamp(fraction, 0, 1)) : 0).ToString("0", Inv) + "%";
+
     // Zwei Raten in einer Einheit („10.6 / 23.8 MB/s“), damit die Zahlen sich vergleichen lassen
     public static string Pair(double a, double b)
     {

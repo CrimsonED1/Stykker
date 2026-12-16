@@ -10,6 +10,8 @@ public static partial class Strings
     public const string CardSum = "Tokens generated", CardDraft = "Draft acceptance (speculative decoding)", CardClients = "Clients";
     public const string CardNone = "none";
     public const string CardLocal = "local", CardLocalTip = "Runs on this machine";
+    public static string CardEngineTip(string engine, string? build) =>
+        $"Engine that holds the model: {engine}" + (string.IsNullOrWhiteSpace(build) ? "" : $" · build {build}");
     public static string CardHostTip(string host) => $"Runs on model host {host}";
     public const string CardServed = "Served by the proxy as \"stykker\"", CardServe = "Serve via the proxy as \"stykker\"";
     public const string CardRecord = "Record requests", CardStopRecord = "Stop recording", CardRecording = "Recording requests";

@@ -44,6 +44,13 @@
     applyMiniBar();
     applyLabels();
 
+    // Hardware-Leiste rechts (HwRail, Variante C): ausgeklappt oder eingeklappt, je Browser gemerkt; ausgeklappt ist der Standard.
+    // html[data-hw-rail] setzt dieses Skript schon vor dem ersten Bild, damit die Leiste nicht umspringt.
+    const RAIL_KEY = 'stykker.hwRail';
+    const railRead = () => { try { return localStorage.getItem(RAIL_KEY) !== 'closed'; } catch (e) { return true; } };
+    function applyRail() { root.dataset.hwRail = railRead() ? 'open' : 'closed'; }
+    applyRail();
+
     // Thema: html[data-theme] = dark | titan. Die Wahl kommt vom Server (data-theme-choice beim ersten Bild, danach
     // <meta name="stykker-theme"> im Kopf, den Blazor bei einem Wechsel neu schreibt); „system“ folgt dem Hell/Dunkel
     // des Systems und wechselt mit, wenn es sich ändert.
@@ -240,6 +247,18 @@
         tray.focus();
     }
 
+    // Höhe der Kopfzeile: die Hardware-Leiste rechts klebt darunter (app.css, --top-h am <html>). Einmal von MainLayout
+    // angemeldet; der ResizeObserver folgt, wenn die Kopfzeile umbricht
+    let topWatch = null;
+    function trackTop() {
+        const top = document.querySelector('.top');
+        if (!top || topWatch || !window.ResizeObserver) return;
+        const set = () => root.style.setProperty('--top-h', top.offsetHeight + 'px');
+        topWatch = new ResizeObserver(set);
+        topWatch.observe(top);
+        set();
+    }
+
     window.stykkerUi = {
         density: read,
         set: function (d) { try { localStorage.setItem(KEY, d); } catch (e) { /* egal: dann eben nur diese Sitzung */ } apply(); },
@@ -247,8 +266,11 @@
         // zuletzt gewählter Reiter des Proxy-Dialogs (je Browser); ohne Speicher bleibt es bei dem Standard des Dialogs
         cardLabels: labelsRead,
         setCardLabels: function (on) { try { localStorage.setItem(LABELS_KEY, on ? 'on' : 'off'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyLabels(); },
+        trackTop: trackTop,
         miniBar: miniBarRead,
         setMiniBar: function (on) { try { localStorage.setItem(MINIBAR_KEY, on ? 'on' : 'off'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyMiniBar(); },
+        hwRail: railRead,       // true = ausgeklappt
+        setHwRail: function (open) { try { localStorage.setItem(RAIL_KEY, open ? 'open' : 'closed'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyRail(); },
         proxyTab: function () { try { return localStorage.getItem(TAB_KEY) || ''; } catch (e) { return ''; } },
         setProxyTab: function (t) { try { localStorage.setItem(TAB_KEY, t); } catch (e) { /* egal: dann eben nur diese Sitzung */ } },
         keys: keys,             // Fenster „Keyboard shortcuts“ (auch aus dem Befehlsfenster)
