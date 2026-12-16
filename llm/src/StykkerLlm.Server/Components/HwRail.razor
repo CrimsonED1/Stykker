@@ -24,7 +24,7 @@
                 var cls = $"mb-cell rl-cell lv-{c.Level.ToString().ToLowerInvariant()} {(c.Missing ? "na" : "")}";
                 var pts = Sparkline.Points(hist, 1.0);
                 RenderFragment body =@<text>
-                    <span class="rl-mini"><Icon Name="@c.Key" /><b>@MiniBar.Compact(c)</b></span>
+                    <span class="rl-mini"><Icon Name="@c.Key" /><b>@MiniBar.Compact(c)</b><small>@c.Label</small></span>
                     <span class="rl-full">
                         @if (pts.Length > 0)
                         {
