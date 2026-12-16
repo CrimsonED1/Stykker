@@ -54,7 +54,13 @@
                 OnServe="() => Serve(sv)" OnSave='() => Act("save", sv.Key, sv.Name)'
                 OnRecord='() => Act(e.Recorder.Sessions.Any(r => r.Target == sv.Key) ? "record.stop" : "record.start", sv.Key)'
                 OnStop='() => Act("stop", sv.Key)'
-                OnUnload='m => ActArg2("unload", sv.Key, m)' />
+                OnUnload='m => ActArg2("unload", sv.Key, m)'
+                OnRestart="r => Restart(sv.Key, r)" SwapProfiles="SwapList(sv)" RestartState="e.Restarts.Get(sv.Key, DateTime.Now)" />
+}
+@* Platz 5: solange ein Server neu startet und noch nicht wieder lauscht, steht an seiner Stelle das Zustandsband *@
+@foreach (var rs in e.Restarts.All(DateTime.Now).Where(r => e.Registry.Servers.All(x => x.Key != r.Key)))
+{
+    <div class="card srv restarting"><RestartBand Status="rs" /></div>
 }
 
 @* Server auf den Model-Hosts (docs/plan-hosts-gateway.md): dieselbe Karte mit Host-Badge; Stop geht an den Host *@
@@ -788,6 +794,23 @@
     {
         "live" => "s-gen", "clean" => "r-ok", "crashed" => "e-crash", "lost" => "e-crash", "outside" => "e-kill", _ => "s-idle",
     };
+
+    // Platz 5: Neustart aus dem Kartenmenü (eine Rückfrage im Core) und die Profile für „Swap model…“
+    private async Task Restart(string key, RestartRequest r)
+    {
+        var req = new ActionRequest { Action = "restart", Arg = key, Arg2 = r.ProfileId };
+        if (r.Ctx is int c) req.Values["ctx"] = c.ToString(CultureInfo.InvariantCulture);
+        if (r.Slots is int n) req.Values["np"] = n.ToString(CultureInfo.InvariantCulture);
+        var result = await Web.RunAsync(req);
+        if (!result.Ok) await Prompt.InformAsync(Strings.ActionFailed, result.Message, warning: true);
+    }
+
+    private IReadOnlyList<(string Id, string Name)> SwapList(ServerWatcher s)
+    {
+        var own = Host.Engine.Library.FindProfile(s.Info);
+        return Host.Engine.Library.Profiles.Where(p => p.Id != own?.Id && Launcher.RunningFor(p) == null && ServerLauncher.IsLlamaServer(p.Program, p.Args))
+            .Select(p => (p.Id.ToString("N"), p.Name)).ToList();
+    }
 
     // Lösungsknöpfe eines Fehlstarts (Platz 3): einmal je Start gerechnet
     private readonly Dictionary<Guid, IReadOnlyList<CrashFixOption>> _launchFixes = new();

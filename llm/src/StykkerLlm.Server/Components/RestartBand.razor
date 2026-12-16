@@ -1,0 +1,17 @@
+@* Zustandsband eines Neustarts (UI-Top-10, Platz 5): drei Schritte als Text und Symbol, der aktuelle hervorgehoben *@
+@{
+    int step = Status.Phase switch { RestartPhase.Stopping => 0, RestartPhase.Loading => 1, _ => 2 };
+    bool failed = Status.Phase == RestartPhase.Failed;
+}
+<div class="rband @(failed ? "failed" : "") @(Status.Phase == RestartPhase.Ready ? "ready" : "")" role="status">
+    <span class="rb-step @(step == 0 ? "now" : "done")"><Icon Name="stop" Class="sm" />@Strings.RestartStopping</span>
+    <i></i>
+    <span class="rb-step @(step == 1 ? "now" : step > 1 ? "done" : "")"><Icon Name="s-load" Class="@(step == 1 ? "sm spin" : "sm")" />@Strings.RestartLoadingWord</span>
+    <i></i>
+    <span class="rb-step @(step == 2 ? "now" : "")"><Icon Name="@(failed ? "e-crash" : "r-ok")" Class="sm" />@(failed ? Strings.CardRestartFailed(null) : Strings.RestartReady)</span>
+    <b class="rb-txt">@Status.Name · @Status.Text(DateTime.Now)</b>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RestartStatus Status { get; set; } = null!;
+}

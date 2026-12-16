@@ -87,6 +87,11 @@
             {
                 <a class="btn ib" href="hosts" title="@Strings.CardOpenHost" aria-label="@Strings.CardOpenHost"><Icon Name="open" /></a>
             }
+            @if (CanWrite && m.IsLocal && !m.Manual && m.Kind == BackendKind.LlamaCpp && OnRestart.HasDelegate)
+            {
+                @* Platz 5: Restart, Restart with…, Swap model… in einem Menü an der Karte *@
+                <button class="ib @(_menuOpen ? "on" : "")" title="@Strings.RestartMenu" aria-label="@Strings.RestartMenu" aria-expanded="@(_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = !_menuOpen"><Icon Name="restart" /></button>
+            }
             @if (CanWrite && !m.Manual && m.Kind == BackendKind.LlamaCpp)
             {
                 <button class="ib danger" title="@Strings.CardStop" aria-label="@Strings.CardStop" @onclick="OnStop"><Icon Name="stop" /></button>
@@ -95,6 +100,40 @@
         <span class="tps" title="@Strings.ColTps"><b class="@(m.Online ? "" : "na")">@F1(m.Current)</b><span>t/s</span></span>
     </div>
 
+    @if (_menuOpen && CanWrite && OnRestart.HasDelegate)
+    {
+        @* Platz 5: Restart, Restart with…, Swap model… als Zeile unter dem Kopf (ein Aufklappmenü würde von der Titan-Kartenform abgeschnitten) *@
+        <div class="rmenu" role="group" aria-label="@Strings.RestartMenu">
+                        <button class="ib txt" title="@Strings.RestartTip" @onclick="() => Restart(new RestartRequest(null, null, null))"><Icon Name="restart" />@Strings.BtnRestart</button>
+                        <div class="rm-grp" title="@Strings.RestartWithTip">
+                            <span class="rm-h">@Strings.BtnRestartWith</span>
+                            <label>@Strings.RestartCtx <input type="number" min="1024" step="1024" @bind="_ctx" placeholder="@(m.CtxPerSlot * Math.Max(1, m.Slots.Count))" /></label>
+                            <label>@Strings.RestartSlots <input type="number" min="1" max="64" @bind="_slots" placeholder="@m.Slots.Count" /></label>
+                            <button class="ib txt" disabled="@(_ctx == null && _slots == null)" @onclick="() => Restart(new RestartRequest(_ctx, _slots, null))"><Icon Name="play" />@Strings.RestartGo</button>
+                        </div>
+                        <div class="rm-grp" title="@Strings.SwapTip">
+                            <span class="rm-h">@Strings.BtnSwap</span>
+                            @if (SwapProfiles.Count == 0)
+                            {
+                                <span class="muted small">@Strings.SwapNone</span>
+                            }
+                            else
+                            {
+                                <label>@Strings.SwapTo
+                                    <select @bind="_swap">
+                                        <option value="">–</option>
+                                        @foreach (var sp in SwapProfiles) { <option value="@sp.Id">@sp.Name</option> }
+                                    </select>
+                                </label>
+                                <button class="ib txt" disabled="@(string.IsNullOrEmpty(_swap))" @onclick="() => Restart(new RestartRequest(null, null, _swap))"><Icon Name="open" />@Strings.SwapGo</button>
+                            }
+                        </div>
+                            </div>
+    }
+    @if (RestartState is { } rs)
+    {
+        <RestartBand Status="rs" />
+    }
     @if (m.MultiModel)
     {
         @if (m.Models.Count == 0)
@@ -226,6 +265,21 @@
     [Parameter] public EventCallback OnRecord { get; set; }
     [Parameter] public EventCallback OnStop { get; set; }
     [Parameter] public EventCallback<string> OnUnload { get; set; }
+    // Platz 5: Neustart aus dem Kartenmenü, Profile für „Swap model…“ und das Zustandsband
+    [Parameter] public EventCallback<RestartRequest> OnRestart { get; set; }
+    [Parameter] public IReadOnlyList<(string Id, string Name)> SwapProfiles { get; set; } = Array.Empty<(string, string)>();
+    [Parameter] public RestartStatus? RestartState { get; set; }
+
+    private bool _menuOpen;
+    private int? _ctx, _slots;
+    private string? _swap;
+
+    private async Task Restart(RestartRequest r)
+    {
+        _menuOpen = false;
+        await OnRestart.InvokeAsync(r);
+        _ctx = null; _slots = null; _swap = null;
+    }
 
     // neuer Schlüssel je Messwert: der Endpunkt wird neu gezeichnet und glimmt einmal auf (CSS tip-flash)
     private string TipKey => Model.History.Length + ":" + (Model.History.Length > 0 ? Model.History[^1] : 0).ToString(CultureInfo.InvariantCulture);

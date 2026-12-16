@@ -126,6 +126,56 @@ public sealed class LaunchCoordinator
         return null;
     }
 
+    // ── Neustart an der Karte (UI-Top-10, Platz 5) ──
+
+    // Stoppt den Server ohne zweite Rückfrage (die Karte fragt einmal), wartet, bis der Port frei ist, und startet mit args auf
+    // demselben Port. profile: das Profil, aus dem gestartet wird (Swap, oder das passende Profil); sonst ein Start ohne Profil.
+    // Zustand in _engine.Restarts. true = der neue Prozess wurde gestartet (ob er lädt, zeigt das Band).
+    public async Task<bool> RestartAsync(ServerWatcher s, IReadOnlyList<string> args, Profile? profile, string? name = null)
+    {
+        var info = s.Info;
+        if (info.Manual || info.Pid is not int || string.IsNullOrEmpty(info.Program))
+        {
+            await _prompt.InformAsync(Strings.RestartTitle, Strings.RestartNotOurs);
+            return false;
+        }
+        string key = s.Key, label = name ?? profile?.Name ?? s.Name;
+        var board = _engine.Restarts;
+        if (board.Busy(key)) return false;
+        var fixedArgs = RestartPlan.KeepPort(args, info.Port);
+        board.Set(key, label, RestartPhase.Stopping);
+        if (!await StopStartedAsync(s)) { board.Set(key, label, RestartPhase.Failed, Strings.RestartStopFailed); return false; }
+        // warten, bis niemand mehr am Port lauscht (höchstens 30 s)
+        for (int i = 0; i < 60 && _engine.Platform.ReadListeners().Any(l => l.Port == info.Port); i++) await Task.Delay(500);
+        board.Set(key, label, RestartPhase.Loading);
+        var spec = new LaunchSpec(label, profile?.Program ?? info.Program!, fixedArgs, profile?.WorkingDir ?? info.WorkingDir, profile?.Id,
+            null, profile?.Env, null);
+        if (!await StartSpecAsync(spec)) { board.Set(key, label, RestartPhase.Failed, Strings.RestartStartFailed); return false; }
+        _ = Task.Run(() => WatchReadyAsync(key, label, info.Port));
+        return true;
+    }
+
+    // Bis der Server am Port antwortet und fertig geladen hat (höchstens 10 Minuten), dann „Ready“
+    private async Task WatchReadyAsync(string key, string label, int port)
+    {
+        var until = DateTime.Now.AddMinutes(10);
+        while (DateTime.Now < until)
+        {
+            await Task.Delay(1000);
+            if (_engine.Servers.FirstOrDefault(x => x.Info.Port == port) is { Online: true, Loading: false })
+            {
+                _engine.Restarts.Set(key, label, RestartPhase.Ready);
+                return;
+            }
+            if (_engine.Registry.Launches.Any(l => l.Port == port && l.State == LaunchState.Failed))
+            {
+                _engine.Restarts.Set(key, label, RestartPhase.Failed, Strings.RestartStartFailed);
+                return;
+            }
+        }
+        _engine.Restarts.Set(key, label, RestartPhase.Failed, Strings.RestartTimeout);
+    }
+
     // ── Stoppen ──
 
     // Nur nach Bestätigung mit Name und PID; PID und Startzeit stammen aus der Erkennung, der Prozess wird nie über den Namen geraten

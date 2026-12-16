@@ -132,6 +132,23 @@ public static class ActionApi
                     bool ok = await ctx.Launcher.StartProfileWithAsync(profile, args);
                     return ok ? Ok(profile.Name, profile.Id.ToString("N")) : ActionResult.Fail(Strings.StartFailed(profile.Program));
                 }
+                // Neustart an der Karte (UI-Top-10 Platz 5): Arg = Server, „ctx“/„np“ = Restart with, Arg2 = Profil für Swap.
+                // Eine Rückfrage; danach Stopp, Start auf demselben Port, Zustandsband in e.Restarts
+                case "restart":
+                {
+                    var s = FindServer(e, req.Arg);
+                    if (s == null) return ActionResult.Fail($"server '{req.Arg}' not found");
+                    Profile? swap = req.Arg2 is { Length: > 0 } pid ? FindProfile(e.Library, pid) : null;
+                    if (req.Arg2 is { Length: > 0 } && swap == null) return ActionResult.Fail($"profile '{req.Arg2}' not found");
+                    var clients = s.Clients.Length > 0 ? Strings.StopClients(string.Join(", ", s.Clients)) : "";
+                    string question = swap != null ? Strings.SwapConfirm(s.Name, swap.Name) : Strings.RestartConfirm(s.Name, clients);
+                    if (!await prompt.ConfirmAsync(Strings.RestartTitle, question, warning: true)) return Ok("cancelled");
+                    int? ctxNew = int.TryParse(req.Get("ctx"), out var c) ? c : null, npNew = int.TryParse(req.Get("np"), out var n) ? n : null;
+                    var own = e.Library.FindProfile(s.Info);
+                    var args = swap != null ? RestartPlan.Swap(swap.Args, s.Info.Port) : RestartPlan.With(s.Info.Args, ctxNew, npNew);
+                    bool ok = await ctx.Launcher.RestartAsync(s, args, swap ?? own);
+                    return ok ? Ok(swap?.Name ?? s.Name) : ActionResult.Fail(Strings.CardRestartFailed(null));
+                }
                 case "start-history":
                 {
                     var h = e.Library.History.FirstOrDefault(x => x.Key == req.Arg || x.Name == req.Arg);

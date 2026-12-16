@@ -56,4 +56,18 @@ public static partial class Strings
     public const string CrashRetryTip = "Starts the profile once with this change; the saved profile stays as it is";
     public static string LostMore(int n) => $"+{n} more";
     public const string LostCouldNotStart = "Could not start";
+
+    // ── Platz 5: Restart, Restart with, Swap model ──
+    public const string RestartTitle = "Restart", RestartMenu = "Restart or swap model", BtnRestart = "Restart", BtnRestartWith = "Restart with…", BtnSwap = "Swap model…";
+    public const string RestartTip = "Stop and start again with the same arguments on the same port (the proxy keeps its target)";
+    public const string RestartWithTip = "Restart with another context or number of slots";
+    public const string SwapTip = "Load another saved profile on this port: the proxy keeps its target";
+    public const string RestartNotOurs = "This server was not started with a known command line, so it cannot be restarted from here.";
+    public static string RestartConfirm(string name, string clients) => $"Restart {name}? Running requests are cut off." + (clients.Length > 0 ? " " + clients : "");
+    public static string SwapConfirm(string name, string profile) => $"Stop {name} and load {profile} on the same port?";
+    public const string RestartStopping = "Stopping", RestartReady = "Ready", RestartLoadingWord = "Loading";
+    public static string RestartLoading(int s) => $"Loading · {s} s";
+    public static string CardRestartFailed(string? why) => "Restart failed" + (string.IsNullOrEmpty(why) ? "" : ": " + why);
+    public const string RestartStopFailed = "could not stop the process", RestartStartFailed = "the new start did not come up", RestartTimeout = "not ready after 10 minutes";
+    public const string RestartCtx = "Context", RestartSlots = "Slots", RestartGo = "Restart", SwapTo = "Profile", SwapGo = "Swap", SwapNone = "No other saved llama.cpp profile";
 }

@@ -170,7 +170,7 @@ public sealed class SimWorld
         {
             s = new Server(spec) { Pid = _nextPid++, StartTicks = DateTime.Now.AddMinutes(-_rng.Next(5, 120)).ToFileTime() + _nextPid };
             s.Draft.DraftModel = spec.DraftModel;
-            s.Port = spec.Kind switch
+            s.Port = spec.Port is int want && !_servers.Any(x => x.Port == want) ? want : spec.Kind switch
             {
                 BackendKind.Ollama => FreePort(11434),
                 BackendKind.LmStudio => FreePort(1234),
@@ -250,7 +250,7 @@ public sealed class SimWorld
         var model = a.Model != null ? ServerInfo.ModelName(a.Model) : spec.Name;
         return new SimServerSpec
         {
-            Kind = BackendKind.LlamaCpp, Name = spec.Name, Model = model, Context = a.Ctx is > 0 ? a.Ctx.Value : 8192, Slots = slots,
+            Kind = BackendKind.LlamaCpp, Name = spec.Name, Model = model, Context = a.Ctx is > 0 ? a.Ctx.Value : 8192, Slots = slots, Port = a.Port,
             TpsMin = 35, TpsMax = 60, RequestsPerMinute = 8, ModelGb = 5,
         };
     }

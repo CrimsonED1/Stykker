@@ -452,6 +452,26 @@ html.shell .hchip .mini i{transition:none;box-shadow:none}
 .mc.na,.mc.na .ic{color:color-mix(in srgb,var(--muted) 70%,transparent)}.mc.na b{font-weight:400}
 .mc.warn,.mc.warn .ic{color:var(--warn)}
 .hd5 .mc.port{color:var(--muted)}.hd5 .mc.port b{font-weight:400}
+/* UI-Top-10 Platz 5: Neustart-Menü an der Karte und Zustandsband */
+.rmenu{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:rgb(var(--ink-rgb)/.03)}
+.rm-grp{display:flex;flex-direction:column;gap:5px;padding-left:18px;border-left:1px solid var(--line)}
+.rm-h{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rm-grp label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.rm-grp input,.rm-grp select{width:130px}
+.rm-grp button{align-self:flex-end}
+.rband{display:flex;align-items:center;gap:8px;margin-top:10px;padding:6px 10px;border-radius:var(--radius-sm);border:1px solid rgb(var(--acc-rgb)/.35);background:rgb(var(--acc-rgb)/.06);font-size:12px;flex-wrap:wrap}
+.rband>i{flex:0 0 18px;height:1px;background:var(--line)}
+.rb-step{display:inline-flex;gap:4px;align-items:center;color:var(--muted)}
+.rb-step.done{color:var(--good)}
+.rb-step.now{color:var(--ink);font-weight:600;text-shadow:0 0 8px rgb(var(--acc-rgb)/calc(var(--glow)*.6))}
+.rb-txt{margin-left:auto;font:11px var(--font-mono);color:var(--muted)}
+.rband.ready{border-color:rgb(var(--good-rgb)/.5);box-shadow:0 0 14px rgb(var(--good-rgb)/calc(var(--glow)*.3))}
+.rband.failed{border-color:rgb(var(--bad-rgb)/.6)}.rband.failed .rb-step.now{color:var(--bad)}
+.card.srv.restarting{opacity:.85}
+html.shell .rb-step.now{text-shadow:none}html.shell .rband.ready{box-shadow:none}
+html[data-theme=titan] .rmenu{border-radius:0}
+html[data-theme=titan] .rband{border-radius:0;background:var(--disp);color:var(--disp-ink)}
+html[data-theme=titan] .rb-step.now{color:var(--phos)}
 /* UI-Top-10 Platz 3: Lösungsknöpfe und Stapel der Verluste */
 .lost-fix{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .lost-stack.more .lost-bar{box-shadow:4px 4px 0 -1px rgb(var(--bad-rgb)/.25),8px 8px 0 -2px rgb(var(--bad-rgb)/.15)}

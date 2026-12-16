@@ -17,6 +17,9 @@ public sealed record CardSlot(int Id, string State, double Frac, double Tps, lon
     public CtxFill Ctx => SlotContextFill.Of(CtxUsed, CtxMax);
 }
 
+// Neustart aus dem Kartenmenü (Platz 5): Restart with (Kontext, Slots) oder Swap (Profil-ID); alles null = gleiche Argumente
+public sealed record RestartRequest(int? Ctx, int? Slots, string? ProfileId);
+
 // Ein Abschnitt der Lesephase in der Kurve: X und Breite (SVG-Einheiten) und der Tooltip
 public sealed record ReadBand(string X, string W, string Tip);
 
