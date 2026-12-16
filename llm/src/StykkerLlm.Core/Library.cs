@@ -61,6 +61,10 @@ public sealed class HistoryEntry
     // Letzter Lauf (U8): erzeugte Tokens und wie er endete – "" (läuft/unbekannt), clean (über StykkerLLM gestoppt),
     // crashed (abgestürzt, Ursache im Log erkannt), lost (unerwartet weg, Ursache unbekannt), outside (von außen beendet, nicht von StykkerLLM gestartet)
     public long LastRunTokens { get; set; }
+    // Die Engine des letzten Laufs (llama.cpp, ein Fork, Basalt …); fehlt bei Einträgen von vor dieser Version
+    public string? Engine { get; set; }
+    // Was die Verlaufszeile zeigt: die gemerkte Engine, sonst aus dem Programm wie auf der Karte
+    [JsonIgnore] public string EngineText => !string.IsNullOrWhiteSpace(Engine) ? Engine! : ServerSubtitle.EngineOf(Program, BackendKind.LlamaCpp, null);
     public string LastEnd { get; set; } = "";
     public DateTime? LastEndAt { get; set; }
     // Letzter gezählter Serverprozess (PID + Startzeit): ein Neustart des Monitors zählt nicht als neuer Lauf
@@ -79,7 +83,9 @@ public sealed class LibraryData
 }
 
 // Was ein Beobachtungsschritt über einen laufenden Server weiß
-public sealed record Observation(double Tps, double? VramGb, double? ModelGb, int? Ctx = null, long Generated = 0, double? RamGb = null);
+// Engine: was das Modell hält (ServerSubtitle.EngineOf), null = nicht bekannt (der Verlaufseintrag behält dann den alten Wert)
+public sealed record Observation(double Tps, double? VramGb, double? ModelGb, int? Ctx = null, long Generated = 0, double? RamGb = null,
+    string? Engine = null);
 
 // library.json: gemerkte Profile und Verlauf. Änderungen nur vom UI-Thread (intern trotzdem gesperrt).
 // Gespeichert wird verzögert (SaveIfDirty) und atomar; eine unlesbare Datei wird zur Seite gelegt, nicht überschrieben.
@@ -335,6 +341,7 @@ public sealed class Library
             if (obs.RamGb is double ram) h.MaxRamGb = Math.Max(h.MaxRamGb, ram);
             if (obs.Generated > 0) h.LastRunTokens = obs.Generated;
             if (obs.ModelGb is double m && m > 0) h.ModelSizeGb = m;
+            if (!string.IsNullOrWhiteSpace(obs.Engine)) h.Engine = obs.Engine;
 
             if (_data.History.Count > MaxHistory)
             {

@@ -74,4 +74,22 @@ public class N101_CardProfileNameTests
         Assert.AreEqual("LM Studio", ServerSubtitle.EngineOf(null, BackendKind.LmStudio, ""));
         Assert.AreEqual("Engine that holds the model: llama.cpp · build b6000", Strings.CardEngineTip("llama.cpp", "b6000"));
     }
+
+    [TestMethod]
+    public void HistoryKeepsTheEngineOfTheLastRun()
+    {
+        // alter Eintrag ohne gemerkte Engine: aus dem Programm
+        var old = new HistoryEntry { Program = @"C:\x\llama.cpp-prism\build\bin\llama-server.exe" };
+        Assert.AreEqual("llama.cpp-prism", old.EngineText);
+        // die Beobachtung merkt die Engine; eine Beobachtung ohne Engine überschreibt sie nicht
+        var lib = new Library();
+        var info = new ServerInfo
+        {
+            Key = "127.0.0.1:8000", Pid = 7, StartTicks = 1, Program = @"C:\Python312\python.exe",
+            Args = new List<string> { "-m", "serve.server" }, CommandLineReadable = true, Port = 8000,
+        };
+        lib.Observe(info, new Observation(0, null, null, Engine: "Basalt 0.7.3"), new DateTime(2026, 12, 16, 10, 0, 0));
+        lib.Observe(info, new Observation(0, null, null), new DateTime(2026, 12, 16, 10, 0, 1));
+        Assert.AreEqual("Basalt 0.7.3", lib.History.Single().EngineText);
+    }
 }
