@@ -191,6 +191,19 @@
     });
     function keys() { const b = document.getElementById('keys-open'); if (b) b.click(); }
 
+    // Verbindung (UI-Top-10 Platz 11): die Standard-Anzeige von Blazor beim Wiederverbinden liegt in einem Shadow-Root unter
+    // #components-reconnect-modal; ist ihr Overlay sichtbar, bekommt <html> die Klasse conn-off (Raute gedimmt, „disconnected“)
+    function watchConn() {
+        const host = document.getElementById('components-reconnect-modal');
+        const ov = host && host.shadowRoot && host.shadowRoot.querySelector('.components-reconnect-overlay');
+        if (!ov) return false;
+        const upd = () => root.classList.toggle('conn-off', ov.classList.contains('components-reconnect-visible'));
+        new MutationObserver(upd).observe(ov, { attributes: true, attributeFilter: ['class'] });
+        upd();
+        return true;
+    }
+    if (!watchConn()) { const mo = new MutationObserver(() => { if (watchConn()) mo.disconnect(); }); mo.observe(root, { childList: true, subtree: true }); }
+
     // Im Fenster StykkerUI gibt es keine Browser-Knöpfe und -Tasten: Photino baut in jede Seite
     // window.external ein – daran ist die Hülle zu erkennen.
     const inShell = () => !!(window.external && typeof window.external.receiveMessage === 'function');

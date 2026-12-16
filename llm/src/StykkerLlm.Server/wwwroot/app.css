@@ -452,6 +452,25 @@ html.shell .hchip .mini i{transition:none;box-shadow:none}
 .mc.na,.mc.na .ic{color:color-mix(in srgb,var(--muted) 70%,transparent)}.mc.na b{font-weight:400}
 .mc.warn,.mc.warn .ic{color:var(--warn)}
 .hd5 .mc.port{color:var(--muted)}.hd5 .mc.port b{font-weight:400}
+/* UI-Top-10 Platz 11: Titan als Instrument – Anzeigefenster mit Phosphor-Raster und harter Innenkante, Einheiten in
+   Bernstein, Abschnittstitel als gestanzte Schilder mit zwei Schrauben, Lampen mit einheitlichem Übergang (--t-lamp:
+   zünden in 150 ms mit Überschwingen, Nachglühen 1,5 s), ein verlorener Server fällt in einem Schritt auf Grau.
+   Alles statisch oder einmalig; im Fenster (html.shell) ohne Übergang. Die Raute der Marke zeigt die Verbindung. */
+html[data-theme=titan]{--t-lamp:150ms;--t-afterglow:1.5s;--disp-raster:repeating-linear-gradient(0deg,rgb(var(--disp-ink-rgb)/.045) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 40%,rgb(var(--disp-ink-rgb)/.06),transparent 70%)}
+html[data-theme=titan] :is(.tps,.pf-tps,.big,.spark,.health,.seq,.rband,.bcell.done,.pxp-url,.fav .kbd,.hchip .mini,.fc-bar,.dbar){background-image:var(--disp-raster);background-color:var(--disp);box-shadow:inset 0 0 0 1px #000,inset 0 2px 3px rgb(0 0 0/.65)}
+html[data-theme=titan] :is(.pf-tps,.big,.seq-eta,.rb-txt) :is(small,span:not(.seq-step)){color:var(--amber)}
+html[data-theme=titan] .pf-tps small{color:var(--amber)}
+html[data-theme=titan] h3.sec{display:flex;align-items:center;padding:4px 22px;background:radial-gradient(circle at 9px 50%,var(--border) 0 2.5px,#00000040 2.5px 3.5px,transparent 3.6px),radial-gradient(circle at calc(100% - 9px) 50%,var(--border) 0 2.5px,#00000040 2.5px 3.5px,transparent 3.6px),var(--card-2);border:1px solid var(--border);box-shadow:inset 0 1px 0 #ffffff80,inset 0 -1px 0 #00000026}
+html[data-theme=titan] h3.sec::after{display:none}
+html[data-theme=titan] .st{transition:background-color var(--t-afterglow) ease-out,box-shadow var(--t-afterglow) ease-out,color var(--t-afterglow) ease-out}
+html[data-theme=titan] .st:is([data-s=gen],[data-s=read],[data-s=idle],[data-s=load]){background:color-mix(in srgb,var(--sc) 28%,var(--card-2));box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--border),0 0 7px color-mix(in srgb,var(--sc) calc(var(--glow)*80%),transparent);transition:background-color var(--t-lamp) cubic-bezier(.3,1.8,.5,1),box-shadow var(--t-lamp) cubic-bezier(.3,1.8,.5,1),color var(--t-lamp) ease-out}
+html[data-theme=titan] .card.srv.off,html[data-theme=titan] .card.srv.off .st{transition:none;filter:grayscale(1)}
+html.shell[data-theme=titan] .st{transition:none}
+.brand .conn-word{display:none;margin-left:8px;font:600 11px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--bad)}
+html.conn-off .brand .conn-word{display:inline}
+html.conn-off .brand .logo{color:transparent!important;-webkit-text-stroke:1px var(--muted);text-shadow:none!important;animation:none;opacity:.6}
+html[data-theme=titan]:not(.conn-off) .brand .logo{color:var(--signal);text-shadow:0 0 6px rgb(var(--acc-rgb)/calc(var(--glow)*.9))}
+html.shell[data-theme=titan] .brand .logo{text-shadow:none}
 /* UI-Top-10 Platz 7: Benchmark-Urteil, Delta-Chips, Zellen je Kontextgröße, „Since last edit“ am Profil */
 .verdict{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;font-size:14px}
 .verdict>b{font-weight:600}

@@ -124,4 +124,7 @@ public static partial class Strings
     public static string BenchSince(string gen, string prompt) => $"Since last edit: {gen}, {prompt}";
     public const string BenchSinceTip = "Latest benchmark after the last change of the arguments against the latest one before";
     public const string BenchCells = "Context sizes";
+
+    // ── Platz 11: Verbindung an der Raute ──
+    public const string ConnOff = "disconnected", ConnOnTip = "Bright = connected to StykkerLLM; dimmed with \"disconnected\" = the connection is lost";
 }

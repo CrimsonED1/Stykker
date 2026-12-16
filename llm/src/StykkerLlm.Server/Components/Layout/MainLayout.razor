@@ -37,7 +37,7 @@
             <button class="icon" title="@Strings.BtnForward" aria-label="@Strings.BtnForward" @onclick="GoForward">→</button>
         </div>
     }
-    <div class="brand"><span class="logo">◆</span> STYKKER <span class="acc">LLM</span></div>
+    <div class="brand"><span class="logo" title="@Strings.ConnOnTip">◆</span> STYKKER <span class="acc">LLM</span><span class="conn-word" role="status">@Strings.ConnOff</span></div>
     @if (InMore)
     {
         <span class="here muted">@PageName()</span>

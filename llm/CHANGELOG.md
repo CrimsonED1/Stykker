@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   row (wait, prompt with reused share, generate), a Client column and a result word.
 - **Benchmark verdict:** one sentence over each result, delta chips against the previous run, cells per context
   size while running, and *Since last edit* on the profile.
+- **Titan as an instrument:** phosphor raster and hard edge on the display windows, units in amber, section plates
+  with screws, one lamp transition with afterglow; the wordmark diamond shows *disconnected* while the page reconnects.
 - **Long recordings across server restarts.** A recording of all servers keeps running when a llama-server ends and
   starts again, on the same or another port, with another model; new servers join on their own. Each stretch is a
   *segment* with model file, port, start and end. A recording of all servers may also start before any server runs.
