@@ -29,6 +29,34 @@
                 }
             </div>
             @if (Editable(_cur) && Web.CanWrite) { <button style="margin-top:8px" @onclick="NewTask">@Strings.EvalNewTest</button> }
+            <div class="muted small" style="margin-top:10px">@Strings.EvalSuiteInfo(_cur.Role, _cur.Weighting.Equals("tasks", StringComparison.OrdinalIgnoreCase), _cur.Tasks.Count, _cur.Tasks.Count(t => t.Images.Count > 0))</div>
+            @if (!EvalSuites.IsBuiltIn(_cur))
+            {
+                <h2 style="margin-top:16px">@Strings.EvalSelfCheck</h2>
+                @if (EvalSelfCheck.Available(_cur))
+                {
+                    <div class="row">
+                        @if (Web.CanWrite) { <button @onclick="SelfCheck" disabled="@_checking">@Strings.EvalSelfCheck</button> }
+                        <span class="muted small">@_checkMsg</span>
+                    </div>
+                    <p class="muted small">@Strings.EvalSelfCheckHint</p>
+                    @if (_check is { } items && items.Any(i => !i.Ok))
+                    {
+                        <table class="selfcheck small">
+                            <tr><th>@Strings.EvalTask</th><th class="num">@Strings.EvalSelfRef</th><th class="num">@Strings.EvalSelfWrong</th><th></th></tr>
+                            @foreach (var i in items.Where(i => !i.Ok))
+                            {
+                                <tr><td>@i.Id</td><td class="num">@((100 * i.Reference).ToString("0", CultureInfo.InvariantCulture))</td>
+                                    <td class="num">@(i.Wrong > 0 ? (100 * i.WrongMax).ToString("0", CultureInfo.InvariantCulture) : Strings.EvalMarkNone)</td><td class="muted">@i.Note</td></tr>
+                            }
+                        </table>
+                    }
+                }
+                else
+                {
+                    <p class="muted small">@Strings.EvalSelfCheckNone(Path.Combine(EvalSelfCheck.Folder, _cur.Name + ".pruefung.json"))</p>
+                }
+            }
         }
     </div>
 
@@ -46,7 +74,7 @@
                 <div style="flex:2"><label for="ct-title">@Strings.EvalTitle2</label><input id="ct-title" style="width:100%" @bind="_task.Title" disabled="@ro" /></div>
                 <div style="flex:1"><label for="ct-cat">@Strings.EvalCategory</label>
                     <select id="ct-cat" style="width:100%" @bind="_task.Category" disabled="@ro">
-                        @foreach (var c in new[] { "coding", "reasoning", "format", "tools", "context", "creative", "custom" }) { <option>@c</option> }
+                        @foreach (var c in Categories()) { <option>@c</option> }
                     </select></div>
                 <div><label for="ct-max">@Strings.EvalMaxTokens</label><input id="ct-max" type="number" style="width:100px" @bind="_task.MaxTokens" disabled="@ro" /></div>
             </div>
@@ -55,7 +83,7 @@
             <div class="row">
                 <div><label for="ct-check">@Strings.EvalCheck</label>
                     <select id="ct-check" @bind="_task.Check.Type" disabled="@ro">
-                        @foreach (var c in new[] { "contains", "exact", "number", "regex", "json", "pycheck", "python" }) { <option>@c</option> }
+                        @foreach (var c in CheckTypes()) { <option>@c</option> }
                     </select></div>
                 <div style="flex:1"><label for="ct-expected">@ExpectedLabel()</label><input id="ct-expected" style="width:100%" @bind="Expected" disabled="@ro" /></div>
             </div>
@@ -63,9 +91,9 @@
             {
                 <label for="ct-pattern">@Strings.EvalPattern</label><input id="ct-pattern" style="width:100%" @bind="_task.Check.Pattern" disabled="@ro" />
             }
-            @if (_task.Check.Type is "pycheck" or "python")
+            @if (_task.Check.Type is "pycheck" or "python" or "pytests" or "jstests")
             {
-                <label for="ct-tests">@(_task.Check.Type == "pycheck" ? Strings.EvalPythonChecks : Strings.EvalPythonTests)</label>
+                <label for="ct-tests">@(_task.Check.Type switch { "pycheck" => Strings.EvalPythonChecks, "pytests" or "jstests" => Strings.EvalHarnessTests, _ => Strings.EvalPythonTests })</label>
                 <textarea id="ct-tests" @bind="_task.Check.Tests" disabled="@ro"></textarea>
             }
             <div class="row" style="margin-top:12px">
@@ -104,7 +132,35 @@
     private void Reload() => _suites = EvalSuites.All(Paths.EvalSuitesDir);
     private static bool Editable(EvalSuite s) => !EvalSuites.BuiltInNames.Contains(s.Name);
     private string FileOf(EvalSuite s) => Path.Combine(Paths.EvalSuitesDir, s.Name + ".json");
-    private void Select(EvalSuite s) { _cur = s; _task = s.Tasks.FirstOrDefault(); _msg = ""; }
+    private void Select(EvalSuite s) { _cur = s; _task = s.Tasks.FirstOrDefault(); _msg = ""; _check = null; _checkMsg = ""; }
+
+    // Auswahl im Editor: die festen Werte plus alles, was die Suite schon benutzt (exportierte Suiten haben eigene
+    // Kategorien und Bewertungen wie pytests – die Auswahl darf sie nicht verlieren)
+    private static readonly string[] FixedCategories = { "coding", "reasoning", "format", "tools", "context", "creative", "custom" };
+    private static readonly string[] FixedChecks = { "contains", "exact", "number", "regex", "json", "pycheck", "python", "pytests", "jstests", "tool", "notool", "toolchain", "agent" };
+    private IEnumerable<string> Categories() => FixedCategories.Concat(_cur?.Tasks.Select(t => t.Category) ?? Enumerable.Empty<string>()).Where(c => c.Length > 0).Distinct();
+    private IEnumerable<string> CheckTypes() => FixedChecks.Concat(_task != null ? new[] { _task.Check.Type } : Array.Empty<string>()).Distinct();
+
+    // Selbsttest: Musterantworten mit dem echten Bewerter prüfen (ohne Modell)
+    private List<EvalSelfCheckItem>? _check;
+    private string _checkMsg = "";
+    private bool _checking;
+
+    private async Task SelfCheck()
+    {
+        if (_cur == null || !Web.CanWrite || _checking) return;
+        _checking = true; _check = null;
+        var suite = _cur;
+        try
+        {
+            var items = await EvalSelfCheck.RunAsync(suite, Queue.Python, Queue.Settings.Node, CancellationToken.None,
+                (done, all) => { _checkMsg = Strings.EvalSelfCheckRunning(done, all); _ = InvokeAsync(StateHasChanged); });
+            _check = items;
+            _checkMsg = Strings.EvalSelfCheckResult(items.Count(i => i.Ok), items.Count, suite.Tasks.Count - items.Count);
+        }
+        catch (Exception e) { _checkMsg = e.Message; }
+        finally { _checking = false; }
+    }
     private void Edit(EvalTask t) { _task = t; _msg = ""; }
 
     private string Expected
@@ -145,6 +201,18 @@
         _cur.Tasks.Remove(_task); _task = _cur.Tasks.FirstOrDefault(); WriteSuite(_cur); _msg = Strings.EvalDeleted;
     }
 
+    // Weicht die Suite im Editor von der Datei ab? (Version und Ordner zählen nicht)
+    private bool Changed(EvalSuite s)
+    {
+        try
+        {
+            var disk = EvalSuites.Load(FileOf(s));
+            disk.Version = s.Version;
+            return JsonSerializer.Serialize(disk, Json) != JsonSerializer.Serialize(s, Json);
+        }
+        catch { return true; }
+    }
+
     private void WriteSuite(EvalSuite s)
     {
         Directory.CreateDirectory(Paths.EvalSuitesDir);
@@ -164,7 +232,7 @@
     private void SendAll()
     {
         if (_cur == null || !Web.CanWrite) return;
-        if (Editable(_cur)) WriteSuite(_cur);
+        if (Editable(_cur) && Changed(_cur)) WriteSuite(_cur);   // unverändert: gleiche Version, Ergebnisse bleiben vergleichbar
         Queue.Enqueue(Queue.Models.Where(m => m.Enabled), new[] { _cur.Name });
         Queue.Start();
         Nav.NavigateTo("runs");

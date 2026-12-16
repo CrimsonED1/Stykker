@@ -36,7 +36,7 @@
                 {
                     <tr>
                         <td>@j.Model.Name</td>
-                        <td>@j.Suite@(j.Repeat > 1 ? $" ×{j.Repeat}" : "")</td>
+                        <td>@j.Suite@(j.Repeat > 1 ? $" ×{j.Repeat}" : "")@if (j.Request.Summary() is { Length: > 0 } o) { <div class="muted small">@o</div> }</td>
                         <td><span class="pill @StateClass(j.State)" title="@j.Note">@StateText(j)</span></td>
                         <td>
                             <div class="bar"><div style="width:@(j.Total > 0 ? 100 * j.Done / j.Total : 0)%"></div></div>
@@ -72,6 +72,20 @@
             <label for="ev-repeat" style="margin:0">@Strings.EvalRepeat</label><input id="ev-repeat" type="number" min="1" max="10" style="width:70px" @bind="_repeat" disabled="@(!CanWrite)" />
             <label style="margin:0;color:var(--ink)"><input type="checkbox" @bind="AllowCode" disabled="@(!CanWrite)" /> @Strings.EvalAllowCode</label>
         </div>
+        <details style="margin-top:10px">
+            <summary class="small">@Strings.EvalOptions@(Request().Summary() is { Length: > 0 } sum ? " · " + sum : "")</summary>
+            <div class="row" style="margin-top:6px">
+                <label for="ev-max" style="margin:0">@Strings.EvalOptMaxTokens</label><input id="ev-max" type="number" min="0" step="1024" style="width:100px" @bind="_maxTok" disabled="@(!CanWrite)" />
+                <label for="ev-think" style="margin:0">@Strings.EvalOptThinking</label>
+                <select id="ev-think" @bind="_think" disabled="@(!CanWrite)"><option value="">@Strings.EvalOptServer</option><option value="on">@Strings.EvalOptOn</option><option value="off">@Strings.EvalOptOff</option></select>
+                <label for="ev-effort" style="margin:0">@Strings.EvalOptEffort</label>
+                <select id="ev-effort" @bind="_effort" disabled="@(!CanWrite)"><option value="">@Strings.EvalOptServer</option><option>low</option><option>medium</option><option>high</option></select>
+            </div>
+            <label for="ev-extra">@Strings.EvalOptExtra</label>
+            <input id="ev-extra" style="width:100%;font-family:var(--font-mono)" placeholder="{&quot;reasoning_budget_tokens&quot;: 0}" @bind="_extra" disabled="@(!CanWrite)" />
+            @if (Request().ParseExtra().Error is { } bad) { <p class="small" style="color:var(--bad)">@bad</p> }
+            <p class="muted small">@Strings.EvalOptHint</p>
+        </details>
         @if (AllowCode && Queue.Python == null)
         {
             <p class="small" style="color:var(--warn)">@Strings.EvalNoPython</p>
@@ -79,7 +93,7 @@
         @if (CanWrite)
         {
             <div class="row" style="margin-top:12px">
-                <button @onclick="Add" disabled="@(_models.Count == 0 || _pick.Count == 0)">@Strings.EvalAddToQueue</button>
+                <button @onclick="Add" disabled="@(_models.Count == 0 || _pick.Count == 0 || Request().ParseExtra().Error != null)">@Strings.EvalAddToQueue</button>
                 <span class="muted small">@Strings.EvalModelsTimesSuites(_models.Count, _pick.Count)</span>
             </div>
             @if (_msg.Length > 0) { <p class="muted small">@_msg</p> }
@@ -111,8 +125,14 @@
 @code {
     private List<EvalSuite> _suites = new();
     private readonly HashSet<string> _models = new(), _pick = new() { "basic" };
-    private int _repeat = 1;
-    private string _msg = "";
+    private int _repeat = 1, _maxTok;
+    private string _msg = "", _think = "", _effort = "", _extra = "";
+
+    // Felder je Anfrage für die neuen Aufträge (Token-Grenze, Thinking, Effort, Zusatz-JSON)
+    private EvalRequestOptions Request() => new()
+    {
+        MaxTokens = Math.Max(0, _maxTok), Thinking = _think switch { "on" => true, "off" => false, _ => null }, Effort = _effort, Extra = _extra.Trim(),
+    };
 
     private sealed record Choice(string Id, string Name, string Extra);
 
@@ -150,7 +170,8 @@
     private void Add()
     {
         if (!CanWrite) return;
-        Queue.Enqueue(Queue.Models.Where(m => _models.Contains(m.Id)), _pick, _repeat);
+        if (Request().ParseExtra().Error != null) return;
+        Queue.Enqueue(Queue.Models.Where(m => _models.Contains(m.Id)), _pick, _repeat, Request());
     }
 
     private static IEnumerable<EvalTaskResult> Live(EvalJob j) { lock (j.Live) return j.Live.TakeLast(14).ToList(); }

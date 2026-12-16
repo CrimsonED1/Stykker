@@ -16,6 +16,8 @@ public sealed class EvalSuite
     public int Seed { get; set; } = 42;
     // Rolle der Suite für die Ranglisten (coding | engineering | vision …, frei wählbar; leer = ohne)
     public string Role { get; set; } = "";
+    // Gesamtnote: "categories" (Standard) = Mittel der Kategorien, "tasks" = jede Aufgabe zählt gleich (nach Points)
+    public string Weighting { get; set; } = "";
     public List<EvalTask> Tasks { get; set; } = new();
     // Ordner der Suite-Datei (für relative Bildpfade); eingebaute Suiten haben keinen
     [JsonIgnore] public string? BaseDir { get; set; }
@@ -126,6 +128,10 @@ public sealed class EvalRun
     public bool Cancelled { get; set; }
     public int Repeat { get; set; } = 1;              // Nummer der Wiederholung (--repeat), 1 = erster Lauf
     public Guid Group { get; set; }                   // gleiche Gruppe = Wiederholungen desselben Aufrufs
+    public string Role { get; set; } = "";            // Rolle der Suite beim Lauf (coding | engineering | vision …)
+    public string Weighting { get; set; } = "";       // wie die Gesamtnote entsteht (siehe EvalSuite.Weighting)
+    public string Engine { get; set; } = "";          // Engine, die das Modell hielt (llama.cpp, Basalt 0.7.3 …), leer = unbekannt
+    public string Options { get; set; } = "";         // Lauf-Optionen, z. B. "max 16384 · effort high" (leer = Standard)
     public List<EvalTaskResult> Tasks { get; set; } = new();
 
     // Prozent je Kategorie (nur bewertete Aufgaben, nach Punkten gewichtet)
@@ -135,9 +141,13 @@ public sealed class EvalRun
              .Select(g => (g.Key, g.Sum(t => t.Points) > 0 ? 100 * g.Sum(t => t.Score * t.Points) / g.Sum(t => t.Points) : 0, g.Count(t => t.Passed), g.Count()))
              .OrderBy(c => EvalSuites.CategoryOrder(c.Key)).ThenBy(c => c.Key).ToList();
 
-    // Gesamtnote: Mittel der Kategorien (jede Kategorie zählt gleich viel)
+    // Gesamtnote: Mittel der Kategorien (jede Kategorie zählt gleich viel) oder, mit Weighting "tasks", Mittel der
+    // Aufgaben nach Punkten. Gleiche Gewichte wie EvalStats.Weights (dort für den Standardfehler).
     [JsonIgnore]
-    public double Total => Categories.Count == 0 ? 0 : Categories.Average(c => c.Percent);
+    public double Total { get { var w = EvalStats.Weights(this); return 100 * Tasks.Select((t, i) => w[i] * t.Score).Sum(); } }
+
+    [JsonIgnore]
+    public bool ByTasks => Weighting.Equals("tasks", StringComparison.OrdinalIgnoreCase);
 
     [JsonIgnore]
     public string Title => string.IsNullOrEmpty(Model) ? Server : Model;

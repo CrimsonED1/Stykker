@@ -52,6 +52,7 @@ public static partial class Strings
     public const string EvalPattern = "Pattern (.NET regex, case-insensitive)";
     public const string EvalPythonChecks = "Python checks – the answer is in the variable answer, use assert";
     public const string EvalPythonTests = "Python tests run after the model's code, use assert";
+    public const string EvalHarnessTests = "Test script with named cases (@@ANZAHL / @@PRUEFUNG / @@ENDE) – each passed case is a partial point";
     public const string EvalChooseName = "Choose a new, unused name.", EvalOwnSuiteDescription = "My own tests", EvalNewTaskTitle = "New test";
     public const string EvalSaved = "Saved.", EvalDeleted = "Deleted.";
     public static string EvalSuiteFolder(string dir) => EvalCatalogHint + dir + ")";
@@ -62,6 +63,43 @@ public static partial class Strings
     public static string EvalSeconds1(double sec) => $"{sec.ToString("0.0", CultureInfo.InvariantCulture)} s";
 
     public static string EvalQueued(string msg) => $"{msg} model(s) with the built-in suite";
+
+    // Rangliste: Reiter je Rolle der Suite, Statistik, Diagramme
+    public const string EvalRoleAll = "All";
+    public static string EvalRoleName(string role) => role.ToLowerInvariant() switch
+    {
+        "" => "Other", "coding" => "Coding", "engineering" => "Engineering", "vision" => "Vision", "agent" => "Agent",
+        var r => char.ToUpperInvariant(r[0]) + r[1..],
+    };
+    public const string EvalColCi = "± 95 %", EvalColFull = "Full pass", EvalColMinTask = "min / task", EvalColCut = "Cut off";
+    public const string EvalColEngine = "Engine", EvalColOptions = "Options";
+    public const string EvalCiTip = "95 % range of the score from the repeats (1.96 × standard error). Empty: only one run.";
+    public const string EvalCutTip = "Answers that hit the token limit (finish_reason = length) – mostly endless thinking, 0 points";
+    public static string EvalReliable(double points) =>
+        $"Differences below {points.ToString("0.0", CultureInfo.InvariantCulture)} points are not reliable (95 %). Models that share a rank are a tie.";
+    public const string EvalOneRunOnly = "Each model ran once: repeat the runs (2–3 times) to see which differences are real.";
+    public const string EvalChartBars = "Score per model · line = 95 % range";
+    public const string EvalChartScatter = "Score against minutes per task · top left is best";
+    public const string EvalChartHint = "The numbers in the score-vs-time chart are the bars from the top. Hover a bar or point for model, rank and values.";
+    public const string EvalMarkCut = "CUT";
+
+    // Neuer Lauf: Felder je Anfrage
+    public const string EvalOptions = "Request options", EvalOptMaxTokens = "Max tokens (0 = task)", EvalOptThinking = "Thinking", EvalOptEffort = "Reasoning effort";
+    public const string EvalOptServer = "server", EvalOptOn = "on", EvalOptOff = "off";
+    public const string EvalOptExtra = "Extra request fields (JSON object, optional)";
+    public const string EvalOptHint = "Engines set their own thinking budgets (e.g. effort low or a budget from max tokens). Set them here so runs on different engines are comparable; the options are saved with each run and get their own row.";
+
+    // Katalog: Angaben der Suite und Selbsttest
+    public static string EvalSuiteInfo(string role, bool byTasks, int tasks, int images) =>
+        $"{tasks} tasks" + (images > 0 ? $" · {images} with images" : "") + (role.Length > 0 ? $" · role {role}" : "") +
+        (byTasks ? " · every task counts the same" : " · every category counts the same");
+    public const string EvalSelfCheck = "Self-check";
+    public const string EvalSelfCheckHint = "Grades the reference answers without a model: they must get 100 %, the deliberately wrong ones less. Run it after adding or changing a task.";
+    public static string EvalSelfCheckNone(string file) => $"No self-check for this suite. Put the reference answers in {file} (\"<task id>\": {{\"referenz\": …, \"fehl\": […]}}).";
+    public static string EvalSelfCheckRunning(int done, int all) => $"checking {done} of {all} …";
+    public static string EvalSelfCheckResult(int ok, int all, int missing) =>
+        $"{ok} of {all} tasks correct" + (missing > 0 ? $" · {missing} tasks have no reference answer" : "");
+    public const string EvalSelfRef = "Reference", EvalSelfWrong = "Best wrong";
 
 
 }

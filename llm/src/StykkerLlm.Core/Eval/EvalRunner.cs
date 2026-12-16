@@ -18,6 +18,51 @@ public sealed class EvalOptions
     public Action<EvalTask, EvalTaskResult?>? Progress { get; set; }   // vor (Ergebnis null) und nach jeder Aufgabe
     public bool? TargetVision { get; set; }                       // liest das Ziel Bilder? false = Bildaufgaben überspringen, null = unbekannt
     public string? Node { get; set; }                             // Node für jstests (null = "node" aus PATH)
+    public EvalRequestOptions Request { get; set; } = new();      // Token-Grenze, Thinking, Effort, Zusatzfelder je Anfrage
+}
+
+// Was ein Lauf an jeder Anfrage ändert. Engines setzen teils eigene Denkbudgets (Strata: Effort low, Basalt: Budget
+// je max_tokens) – ohne diese Felder sind Läufe verschiedener Engines nicht vergleichbar.
+public sealed class EvalRequestOptions
+{
+    public int MaxTokens { get; set; }               // 0 = Grenze der Aufgabe
+    public bool? Thinking { get; set; }              // null = wie der Server; sonst chat_template_kwargs.enable_thinking
+    public string Effort { get; set; } = "";         // reasoning_effort (low | medium | high), leer = wie der Server
+    public string Extra { get; set; } = "";          // JSON-Objekt, dessen Felder in jede Anfrage kommen (überschreibt)
+
+    // Zusatzfelder als Objekt; null = leer, Fehlertext bei ungültigem JSON
+    public (JsonObject? Obj, string? Error) ParseExtra()
+    {
+        if (string.IsNullOrWhiteSpace(Extra)) return (null, null);
+        try { return JsonNode.Parse(Extra) is JsonObject o ? (o, null) : (null, "extra fields must be a JSON object"); }
+        catch (JsonException e) { return (null, "extra fields: " + EvalGrader.Short(e.Message, 80)); }
+    }
+
+    // Kurzform für Lauf und Rangliste ("" = alles Standard), z. B. "max 16384 · thinking off · effort high · {…}"
+    public string Summary()
+    {
+        var parts = new List<string>();
+        if (MaxTokens > 0) parts.Add("max " + MaxTokens.ToString(CultureInfo.InvariantCulture));
+        if (Thinking is bool th) parts.Add(th ? "thinking on" : "thinking off");
+        if (Effort.Length > 0) parts.Add("effort " + Effort.Trim().ToLowerInvariant());
+        if (ParseExtra().Obj is { Count: > 0 } o) parts.Add(o.ToJsonString());
+        return string.Join(" · ", parts);
+    }
+
+    // Felder in den Anfrage-Körper schreiben (nach den Feldern der Aufgabe, also mit Vorrang)
+    public void Apply(JsonObject body)
+    {
+        if (MaxTokens > 0) body["max_tokens"] = MaxTokens;
+        if (Thinking is bool th)
+        {
+            var kw = body["chat_template_kwargs"] as JsonObject ?? new JsonObject();
+            kw["enable_thinking"] = th;
+            body["chat_template_kwargs"] = kw;
+        }
+        if (Effort.Length > 0) body["reasoning_effort"] = Effort.Trim().ToLowerInvariant();
+        if (ParseExtra().Obj is { } extra)
+            foreach (var (k, v) in extra) body[k] = v?.DeepClone();
+    }
 }
 
 // Führt eine Suite gegen einen OpenAI-kompatiblen Server aus (/v1/chat/completions, ohne Stream) und bewertet jede Antwort.
@@ -31,6 +76,7 @@ public static class EvalRunner
         {
             Started = DateTime.Now, Url = baseUrl, Suite = suite.Name, SuiteVersion = suite.Version, Temperature = suite.Temperature,
             Model = opt.Model ?? "", Seed = suite.Seed, Machine = EvalTarget.MachineOf(baseUrl),
+            Role = suite.Role, Weighting = suite.Weighting, Options = opt.Request.Summary(),
         };
         var sw = Stopwatch.StartNew();
         foreach (var task in suite.Tasks)
@@ -79,7 +125,7 @@ public static class EvalRunner
             var session = new PromptSession();
             session.Options.System = task.System ?? AgentSystem;
             session.Options.Temperature = suite.Temperature;
-            session.Options.MaxTokens = task.MaxTokens;
+            session.Options.MaxTokens = opt.Request.MaxTokens > 0 ? opt.Request.MaxTokens : task.MaxTokens;
             session.Options.Model = opt.Model ?? "";
             session.Options.ApiKey = opt.ApiKey?.Reveal();
             session.Options.Tools = new PromptTools(ws);
@@ -198,6 +244,7 @@ public static class EvalRunner
                 ["temperature"] = suite.Temperature, ["seed"] = suite.Seed,
             };
             if (task.Tools is { ValueKind: JsonValueKind.Array } tools) body["tools"] = JsonNode.Parse(tools.GetRawText());
+            opt.Request.Apply(body);
 
             using var req = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + "/v1/chat/completions")
             { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
@@ -239,9 +286,10 @@ public static class EvalRunner
         var visible = EvalGrader.StripThinking(content);
         r.Answer = visible.Length > 4000 ? visible[..4000] + "…" : visible;
         if (toolCalls.Count > 0) r.Answer = (r.Answer.Length > 0 ? r.Answer + "\n" : "") + string.Join("\n", toolCalls.Select(c => $"→ {c.Name}({c.Arguments})"));
-        if (visible.Length == 0 && toolCalls.Count == 0 && (finish == "length" || (lastGen > 0 && lastGen >= task.MaxTokens)))
+        int maxTok = opt.Request.MaxTokens > 0 ? opt.Request.MaxTokens : task.MaxTokens;
+        if (visible.Length == 0 && toolCalls.Count == 0 && (finish == "length" || (lastGen > 0 && lastGen >= maxTok)))
         {
-            r.Note = $"no answer: hit max_tokens ({task.MaxTokens}) while thinking";
+            r.Note = $"no answer: hit max_tokens ({maxTok}) while thinking";
             return r;
         }
         (r.Score, r.Note) = await EvalGrader.GradeAsync(task, content, toolCalls, opt.Python, ct, opt.PythonChecks ?? opt.Python, opt.Node).ConfigureAwait(false);
@@ -403,25 +451,76 @@ public static class EvalSuites
 
 // Übersicht „alle Modelle": Läufe derselben Suite (Name + Version) je Modell **und Rechner** zusammengefasst
 public sealed record EvalModelSummary(string Model, string Machine, string ModelFile, int Runs, double Total, double TotalSd,
-    IReadOnlyDictionary<string, double> Categories, double GenTps, double PromptTps, double Seconds, DateTime Last, string Gpu);
+    IReadOnlyDictionary<string, double> Categories, double GenTps, double PromptTps, double Seconds, DateTime Last, string Gpu)
+{
+    public string Suite { get; init; } = "";
+    public string Role { get; init; } = "";
+    public string Engine { get; init; } = "";
+    public string Options { get; init; } = "";
+    public double Se { get; init; }               // Standardfehler der Note aus den Wiederholungen (0 = nur ein Lauf)
+    public double MinutesPerTask { get; init; }   // mittlere Dauer einer bewerteten Antwort in Minuten
+    public int Answers { get; init; }             // bewertete Antworten über alle Wiederholungen
+    public int Cut { get; init; }                 // davon an der Token-Grenze abgeschnitten
+    public int FullPass { get; init; }            // davon voll bestanden
+}
 
 // Eine Zeile der Rangliste (über eine Suite oder als Mittel über alle Suiten)
 public sealed record EvalRankRow(string Model, string Machine, string ModelFile, double Total, double Spread, int Runs, IReadOnlyDictionary<string, double> Categories,
-    double GenTps, double Seconds);
+    double GenTps, double Seconds)
+{
+    public string Engine { get; init; } = "";
+    public string Options { get; init; } = "";
+    public double Se { get; init; }
+    public double MinutesPerTask { get; init; }
+    public int Answers { get; init; }
+    public int Cut { get; init; }
+    public int FullPass { get; init; }
+    public int Suites { get; init; } = 1;
+    // Note je Suite (für die Spalten, wenn die Rangliste mehrere Suiten mittelt)
+    public IReadOnlyDictionary<string, double> PerSuite { get; init; } = new Dictionary<string, double>();
+    // Anteil voll bestandener Antworten in Prozent
+    public double FullPassPercent => Answers > 0 ? 100.0 * FullPass / Answers : 0;
+}
 
 public static class EvalOverview
 {
-    // Rangliste für alle Oberflächen: suite = null → Mittel der Suiten-Noten je Modell (jeweils neueste Suite-Version)
-    public static List<EvalRankRow> Rank(IReadOnlyList<EvalRun> runs, string? suite)
+    // Rangliste für alle Oberflächen: suite = null → Mittel der Suiten-Noten je Modell (jeweils neueste Suite-Version);
+    // role ≠ null → nur Suiten dieser Rolle ("" = Suiten ohne Rolle)
+    public static List<EvalRankRow> Rank(IReadOnlyList<EvalRun> runs, string? suite, string? role = null)
     {
-        var names = runs.Select(r => r.Suite).Distinct().Where(s => suite == null || s == suite).ToList();
+        var names = runs.Where(r => role == null || r.Role.Equals(role, StringComparison.OrdinalIgnoreCase))
+            .Select(r => r.Suite).Distinct().Where(s => suite == null || s == suite).ToList();
         var per = names.SelectMany(s => Summarize(runs, s, runs.Where(r => r.Suite == s).Max(r => r.SuiteVersion))).ToList();
-        return per.GroupBy(x => (x.ModelFile.Length > 0 ? x.ModelFile : x.Model).ToLowerInvariant() + "|" + x.Machine.ToLowerInvariant()).Select(g =>
+        return per.GroupBy(x => RowKey(x.Model, x.ModelFile, x.Machine, x.Engine, x.Options)).Select(g =>
         {
             var cats = g.SelectMany(x => x.Categories).GroupBy(c => c.Key).ToDictionary(c => c.Key, c => c.Average(v => v.Value));
-            return new EvalRankRow(g.First().Model, g.First().Machine, g.First().ModelFile, g.Average(x => x.Total), suite != null ? g.First().TotalSd : 0,
-                g.Sum(x => x.Runs), cats, g.Average(x => x.GenTps), g.Sum(x => x.Seconds));
+            var f = g.First();
+            int answers = g.Sum(x => x.Answers);
+            return new EvalRankRow(f.Model, f.Machine, f.ModelFile, g.Average(x => x.Total), suite != null ? f.TotalSd : 0,
+                g.Sum(x => x.Runs), cats, g.Average(x => x.GenTps), g.Sum(x => x.Seconds))
+            {
+                Engine = f.Engine, Options = f.Options, Se = EvalStats.CombinedSe(g.Select(x => x.Se).ToList()),
+                MinutesPerTask = answers > 0 ? g.Sum(x => x.MinutesPerTask * x.Answers) / answers : 0,
+                Answers = answers, Cut = g.Sum(x => x.Cut), FullPass = g.Sum(x => x.FullPass), Suites = g.Count(),
+                PerSuite = g.GroupBy(x => x.Suite).ToDictionary(s => s.Key, s => s.Average(x => x.Total)),
+            };
         }).OrderByDescending(r => r.Total).ToList();
+    }
+
+    private static string RowKey(string model, string file, string machine, string engine, string options) =>
+        (file.Length > 0 ? file : model).ToLowerInvariant() + "|" + machine.ToLowerInvariant() + "|" + engine.ToLowerInvariant() + "|" + options.ToLowerInvariant();
+
+    // Rollen, die in den Läufen vorkommen (für die Reiter der Rangliste), in fester Reihenfolge der bekannten
+    public static List<string> Roles(IEnumerable<EvalRun> runs) =>
+        runs.Select(r => r.Role.ToLowerInvariant()).Where(r => r.Length > 0).Distinct()
+            .OrderBy(r => r switch { "coding" => 0, "engineering" => 1, "vision" => 2, "agent" => 3, _ => 9 }).ThenBy(r => r).ToList();
+
+    // Ältere Läufe (vor der Rolle im Lauf) bekommen die Rolle der Suite, wenn die Suite noch da ist
+    public static void FillRoles(IEnumerable<EvalRun> runs, IEnumerable<EvalSuite> suites)
+    {
+        var map = suites.GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Role, StringComparer.OrdinalIgnoreCase);
+        foreach (var r in runs)
+            if (r.Role.Length == 0 && map.TryGetValue(r.Suite, out var role)) r.Role = role;
     }
 
     // Neuester Lauf je Modell einer Suite (für die Aufgaben-Matrix)
@@ -435,9 +534,12 @@ public static class EvalOverview
 
     // Schlüssel: Rechner + Modelldatei (stabil über Neustarts), sonst Modellname. Der Rechner gehört dazu,
 // damit dasselbe Modell auf zwei Rechnern zwei Zeilen ergibt statt zu einer zu verschmelzen.
+    // Engine und Lauf-Optionen gehören dazu (dieselbe GGUF unter llama.cpp und Strata, mit und ohne Token-Grenze sind
+    // verschiedene Ergebnisse); ältere Läufe ohne beides behalten ihren Schlüssel.
     public static string Key(EvalRun r) =>
         (string.IsNullOrEmpty(r.Machine) ? "" : r.Machine.ToLowerInvariant() + "|") +
-        (r.ModelFile.Length > 0 ? r.ModelFile.ToLowerInvariant() : r.Title.ToLowerInvariant());
+        (r.ModelFile.Length > 0 ? r.ModelFile.ToLowerInvariant() : r.Title.ToLowerInvariant()) +
+        (r.Engine.Length > 0 ? "|" + r.Engine.ToLowerInvariant() : "") + (r.Options.Length > 0 ? "|" + r.Options.ToLowerInvariant() : "");
 
     public static List<EvalModelSummary> Summarize(IEnumerable<EvalRun> runs, string suite, int version)
     {
@@ -452,8 +554,14 @@ public static class EvalOverview
             var done = rs.SelectMany(r => r.Tasks).Where(t => !t.Skipped && !t.Error && t.GenTokens > 0).ToList();
             double Median(IEnumerable<double> xs) { var a = xs.Where(x => x > 0).OrderBy(x => x).ToList(); return a.Count == 0 ? 0 : a[a.Count / 2]; }
             var last = rs[^1];
+            var rated = rs.SelectMany(r => r.Tasks).Where(t => !t.Skipped && !t.Error).ToList();
             list.Add(new EvalModelSummary(last.Title, last.Machine, last.ModelFile, rs.Count, mean, sd, cats, Median(done.Select(t => t.GenTps)),
-                Median(done.Select(t => t.PromptTps)), rs.Average(r => r.DurationSec), last.Started, last.Gpu));
+                Median(done.Select(t => t.PromptTps)), rs.Average(r => r.DurationSec), last.Started, last.Gpu)
+            {
+                Suite = suite, Role = last.Role, Engine = last.Engine, Options = last.Options, Se = EvalStats.StandardError(rs),
+                MinutesPerTask = rated.Count > 0 ? rated.Average(t => t.Seconds) / 60 : 0,
+                Answers = rated.Count, Cut = rated.Count(t => t.Cut), FullPass = rated.Count(t => t.Passed),
+            });
         }
         return list.OrderByDescending(s => s.Total).ThenByDescending(s => s.GenTps).ToList();
     }
