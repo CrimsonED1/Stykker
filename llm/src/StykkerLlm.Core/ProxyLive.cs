@@ -17,6 +17,10 @@ public sealed record ProxyLiveState(ProxyLivePhase Phase, DateTime Since, string
     // die Phasen davor (höchstens MaxPast, älteste fallen weg)
     public IReadOnlyList<LiveSegment> Past { get; init; } = Array.Empty<LiveSegment>();
     public const int MaxPast = 40;
+
+    // Gleich = dieselbe aktuelle Phase (seit, Werkzeug); die früheren Phasen sind Verlauf und zählen nicht mit
+    public bool Equals(ProxyLiveState? o) => o is not null && Phase == o.Phase && Since == o.Since && Tool == o.Tool;
+    public override int GetHashCode() => HashCode.Combine(Phase, Since, Tool);
     public static ProxyLiveState Initial(DateTime now) => new(ProxyLivePhase.Waiting, now, null);
 }
 
