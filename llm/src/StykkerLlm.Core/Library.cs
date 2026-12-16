@@ -35,6 +35,9 @@ public sealed class Profile
     public string? Variant { get; set; }
     public Guid? VariantOf { get; set; }
     public bool Favorite { get; set; }
+    // Letzte Änderung der Argumente und der Schlüssel davor (Benchmark „Since last edit“, Platz 7)
+    public DateTime? ArgsChangedAt { get; set; }
+    public string? PreviousKey { get; set; }
 
     [JsonIgnore] public string Key => Library.MakeKey(Program, Args);
 }
@@ -520,6 +523,7 @@ public sealed class Library
         return Edit(id, p =>
         {
             var (red, had) = CmdLine.Redact(args);
+            if (!red.SequenceEqual(p.Args)) { p.ArgsChangedAt = DateTime.Now; p.PreviousKey = p.Key; }
             p.Args = red;
             p.HasSecrets = had || red.Contains(CmdLine.Redacted);
             var parsed = LlamaServerArgs.Parse(red);

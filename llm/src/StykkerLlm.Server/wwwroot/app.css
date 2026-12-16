@@ -452,6 +452,22 @@ html.shell .hchip .mini i{transition:none;box-shadow:none}
 .mc.na,.mc.na .ic{color:color-mix(in srgb,var(--muted) 70%,transparent)}.mc.na b{font-weight:400}
 .mc.warn,.mc.warn .ic{color:var(--warn)}
 .hd5 .mc.port{color:var(--muted)}.hd5 .mc.port b{font-weight:400}
+/* UI-Top-10 Platz 7: Benchmark-Urteil, Delta-Chips, Zellen je Kontextgröße, „Since last edit“ am Profil */
+.verdict{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;font-size:14px}
+.verdict>b{font-weight:600}
+.dchips{display:inline-flex;gap:6px}
+.dchip{padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:12px var(--font-mono)}
+.dchip.delta-up{border-color:rgb(var(--good-rgb)/.55);color:var(--good)}
+.dchip.delta-down{border-color:rgb(var(--bad-rgb)/.55);color:var(--bad)}
+.bcells{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.bcell{display:flex;flex-direction:column;align-items:center;min-width:54px;padding:4px 6px;border:1px solid var(--line);border-radius:var(--radius-xs);font:12px var(--font-mono);color:var(--muted)}
+.bcell small{font-size:10px}
+.bcell.done{border-color:rgb(var(--acc-rgb)/.6);color:var(--ink);background:rgb(var(--acc-rgb)/.1);box-shadow:0 0 8px rgb(var(--acc-rgb)/calc(var(--glow)*.35))}
+.bcell.fail{border-color:rgb(var(--bad-rgb)/.6);color:var(--bad)}
+.pf-since{display:flex;gap:5px;align-items:center;margin-top:6px;color:var(--muted);font-family:var(--font-mono)}
+html.shell .bcell.done{box-shadow:none}
+html[data-theme=titan] .dchip,html[data-theme=titan] .bcell{border-radius:0}
+html[data-theme=titan] .bcell.done{background:var(--disp);color:var(--phos)}
 /* UI-Top-10 Platz 6: laufende Anfragen als Phasenband, Wasserfall je Zeile, Client und Ergebniswort */
 .live{display:flex;flex-direction:column;gap:4px;margin:8px 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-sm)}
 .live-h{display:inline-flex;gap:5px;align-items:center;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}

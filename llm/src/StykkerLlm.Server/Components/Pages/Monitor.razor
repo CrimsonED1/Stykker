@@ -175,6 +175,10 @@
                     <span class="mc @(draft ? "" : "na off")" title="@(draft ? Strings.PfDraftOn : Strings.PfDraftOff)"><Icon Name="draft" Title="@Strings.CardDraft" /><b>@(draft ? Strings.PfOn : "–")</b></span>
                     <span class="mc @(p.RestartOnCrash ? "" : "na off")" title="@(p.RestartOnCrash ? Strings.PfRestartOn : Strings.PfRestartOff)"><Icon Name="restart" Title="@Strings.PfRestart" /><b>@(p.RestartOnCrash ? Strings.PfOn : "–")</b></span>
                 </div>
+                @if (BenchVerdict.SinceEdit(p, e.Library.Benchmarks) is { } since)
+                {
+                    <div class="pf-since small" title="@Strings.BenchSinceTip"><Icon Name="avg" Class="sm" />@since.Text</div>
+                }
                 @if (!string.IsNullOrWhiteSpace(p.Note))
                 {
                     @* Notiz: zwei Zeilen, Klick/Tippen zeigt sie ganz (auf dem Handy gibt es keinen Tooltip) *@

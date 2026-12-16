@@ -86,6 +86,19 @@
     <h3 class="sec">@Strings.BenchLive</h3>
     <div class="card">
         <div class="row"><b>@live.Title</b><span class="muted small">@live.Model</span></div>
+        @* Platz 7: je Kontextgröße eine Zelle, die sich füllt, sobald der Test durch ist *@
+        @if (_sizes.Count > 0)
+        {
+            <div class="bcells" aria-label="@Strings.BenchCells">
+                @foreach (var sz in _sizes)
+                {
+                    var done = live.Steps.FirstOrDefault(s => s.Kind == "context" && s.TargetPromptTokens == sz);
+                    <span class="bcell @(done == null ? "" : done.Ok ? "done" : "fail")" title="@(done == null ? "" : done.GenTps.ToString("0.0", CultureInfo.InvariantCulture) + " t/s")">
+                        <small>@BenchView.SizeLabel(sz)</small><b>@(done is { Ok: true } ? done.GenTps.ToString("0", CultureInfo.InvariantCulture) : done != null ? "✗" : "…")</b>
+                    </span>
+                }
+            </div>
+        }
         @StepTable(live, null)
     </div>
 }
@@ -161,6 +174,21 @@ else
             </span>
         </div>
         <div class="muted small">@Meta(b)</div>
+        @* Platz 7: Urteil in einem Satz und Änderung gegen den vorigen Lauf als Chips *@
+        @if (BenchVerdict.Sentence(b) is { } verdict)
+        {
+            var delta = BenchVerdict.Delta(previous, b);
+            <div class="verdict" title="@Strings.VerdictTip">
+                <b>@verdict</b>
+                @if (delta != null)
+                {
+                    <span class="dchips" title="@Strings.BenchDeltaTip">
+                        <span class="dchip @DeltaClass(BenchCompare.Trend(delta.GenPct))">@BenchDelta.Chip(Strings.BenchGen, delta.GenPct)</span>
+                        <span class="dchip @DeltaClass(BenchCompare.Trend(delta.PromptPct))">@BenchDelta.Chip(Strings.BenchPrompt, delta.PromptPct)</span>
+                    </span>
+                }
+            </div>
+        }
         @if (b.Regression is { } rg)
         {
             <div class="pill half" style="margin-top:8px;white-space:normal">@Strings.BenchRegressionAlert(rg.DropPct, rg.Previous, rg.Current)</div>

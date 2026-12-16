@@ -113,4 +113,15 @@ public static partial class Strings
     public static string FallPrompt(string s, int tokens) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"prompt {s} ({tokens:N0} tokens)");
     public static string FallGen(string s, int tokens) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"generate {s} ({tokens:N0} tokens)");
     public static string FallReused(int reused, int read) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{reused:N0} of {read:N0} prompt tokens reused");
+
+    // ── Platz 7: Benchmark-Urteil ──
+    public const string VerdictFast = "Fast enough for chat.", VerdictUsable = "Usable for chat, slow for long answers.", VerdictSlow = "Too slow for chat.";
+    public static string VerdictPrompt(string tps) => $"prompt {tps} t/s";
+    public static string VerdictLimitCtx(string from, string to) => $"limit: long context ({from} → {to} t/s)";
+    public const string VerdictLimitPrompt = "limit: reading the prompt";
+    public const string VerdictTip = "Median of the single-request tests; the limit is named only when the results show it";
+    public const string BenchGen = "gen", BenchPrompt = "prompt", BenchDeltaTip = "Average change against the previous run of the same setup (gen = writing, prompt = reading)";
+    public static string BenchSince(string gen, string prompt) => $"Since last edit: {gen}, {prompt}";
+    public const string BenchSinceTip = "Latest benchmark after the last change of the arguments against the latest one before";
+    public const string BenchCells = "Context sizes";
 }
