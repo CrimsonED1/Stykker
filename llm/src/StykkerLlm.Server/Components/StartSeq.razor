@@ -1,0 +1,17 @@
+@* Startsequenz (UI-Top-10, Platz 4): Phasen als Wort und Symbol, Fortschritt nach dem letzten Start, Schätzung als Text *@
+<div class="seq @(View.Phase == StartPhase.Ready ? "done" : "")" role="status" title="@Strings.SeqTip">
+    <div class="seq-steps">
+        @foreach (var p in StartView.Steps)
+        {
+            var state = p < View.Phase || View.Phase == StartPhase.Ready ? "done" : p == View.Phase ? "now" : "";
+            <span class="seq-step @state"><Icon Name="@(state == "done" ? "r-ok" : state == "now" ? "s-load" : "dot")" Class="@(state == "now" ? "sm spin" : "sm")" />@StartView.Name(p)</span>
+        }
+    </div>
+    <div class="seq-track"><i style="width:@(View.Pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
+    <span class="seq-eta">@(View.Phase == StartPhase.Ready && Took is double t ? Strings.SeqTook((int)Math.Round(t)) : View.Eta) · @((int)View.Elapsed) s</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public StartView View { get; set; } = null!;
+    [Parameter] public double? Took { get; set; }
+}

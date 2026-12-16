@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   now stays on its profile tile with cause and buttons.
 - **Restart, Restart with… and Swap model… on the server card:** same port, so the proxy keeps its target, with a
   status band *Stopping → Loading → Ready*.
+- **Start sequence:** phases *Process → Weights → Context → Warm-up → Ready* from the server log with an estimate from
+  the last start; the card lights up once when ready and the t/s display flashes at the first token.
 - **Long recordings across server restarts.** A recording of all servers keeps running when a llama-server ends and
   starts again, on the same or another port, with another model; new servers join on their own. Each stretch is a
   *segment* with model file, port, start and end. A recording of all servers may also start before any server runs.

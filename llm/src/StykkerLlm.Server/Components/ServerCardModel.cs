@@ -46,6 +46,11 @@ public sealed class ServerCardModel
     public string? HostName { get; init; }
     public bool Online { get; init; }
     public bool Loading { get; init; }
+    // Platz 4: Startsequenz während des Ladens (und kurz danach), einmaliges Aufleuchten bei „bereit“ und beim ersten Token
+    public StartView? Start { get; init; }
+    public bool JustReady { get; init; }
+    public bool FirstToken { get; init; }
+    public double? ReadySeconds { get; init; }
     public bool Manual { get; init; }             // von Hand eingetragen: nicht von StykkerLLM gestartet
     public double Current { get; init; }
     public double Peak { get; init; }
@@ -117,6 +122,13 @@ public sealed class ServerCardModel
             Engine = ServerSubtitle.EngineOf(s.Info.Program, s.Kind, s.Props?.BuildInfo), EngineBuild = s.Props?.BuildInfo,
             Kind = s.Kind, Port = s.Info.Port, Url = s.Url,
             Online = s.Online, Loading = s.Loading, Manual = s.Info.Manual,
+            Start = s.Kind == BackendKind.LlamaCpp && (s.Loading || s.ReadyAt is DateTime ra && DateTime.Now - ra < TimeSpan.FromSeconds(6))
+                ? StartSequence.Read(s.Log ?? s.PlanLog, !s.Loading && s.Online,
+                    s.Info.StartTicks > 0 ? DateTime.FromFileTime(s.Info.StartTicks) : s.LoadingSince ?? DateTime.Now, usual?.ReadySeconds)
+                : null,
+            JustReady = s.ReadyAt is DateTime r1 && DateTime.Now - r1 < TimeSpan.FromSeconds(4),
+            FirstToken = s.FirstTokenAt is DateTime f1 && DateTime.Now - f1 < TimeSpan.FromSeconds(3),
+            ReadySeconds = s.ReadySeconds,
             Current = s.Current, Peak = s.Peak, Avg = s.AverageActive(), GeneratedTotal = s.GeneratedTotal,
             VramGb = s.VramGb, RamGb = s.RamGb, CpuPercent = s.CpuPercent, ModelFileGb = s.ModelFileGb,
             CtxPerSlot = s.Slots.Count > 0 ? s.Slots.Max(v => v.CtxMax) : s.Props?.NCtx,

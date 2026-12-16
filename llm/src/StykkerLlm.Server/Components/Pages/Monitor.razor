@@ -138,8 +138,16 @@
                 @if (starting != null)
                 {
                     <div class="pf-launch @(starting.State == LaunchState.Failed ? "failed" : "")">
-                        <Icon Name="@(starting.State == LaunchState.Failed ? "e-crash" : "s-load")" Class="@(starting.State == LaunchState.Failed ? null : "spin")" />
-                        <span class="small">@(starting.State == LaunchState.Failed ? (starting.FailureReason ?? CrashFix.Sentence(starting.LogTail, CrashAnalysis.Guess(starting.LogTail)) ?? Strings.PfStartFailed) : Strings.PfStartingFor((int)(DateTime.Now - starting.Started).TotalSeconds))</span>
+                        @if (starting.State == LaunchState.Failed)
+                        {
+                            <Icon Name="e-crash" />
+                            <span class="small">@(starting.FailureReason ?? CrashFix.Sentence(starting.LogTail, CrashAnalysis.Guess(starting.LogTail)) ?? Strings.PfStartFailed)</span>
+                        }
+                        else
+                        {
+                            @* Platz 4: Phasen aus dem Log des Starts, Schätzung aus dem letzten Start dieses Profils *@
+                            <StartSeq View="StartSequence.Read(starting.LogFile, false, starting.Started, e.Library.HistoryOf(pr)?.ReadySeconds)" />
+                        }
                         @if (starting.LogFile.Length > 0) { <a class="btn ib" href="@($"log?path={Uri.EscapeDataString(starting.LogFile)}")" title="@Strings.BtnOpenLog" aria-label="@Strings.BtnOpenLog"><Icon Name="file" /></a> }
                         @if (CanWrite && !ro)
                         {

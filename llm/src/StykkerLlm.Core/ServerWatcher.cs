@@ -54,6 +54,22 @@ public sealed class ServerWatcher : IDisposable
     public bool Online { get; private set; }
     // Server antwortet mit HTTP 503: Modell wird noch geladen (nicht offline)
     public bool Loading { get; private set; }
+    // Startsequenz (Platz 4): seit wann der Server lädt, wann er bereit wurde, wann das erste Token kam; ReadySeconds = Dauer
+    // vom Prozessstart bis bereit (nur, wenn das Laden beobachtet wurde)
+    public DateTime? LoadingSince { get; private set; }
+    public DateTime? ReadyAt { get; private set; }
+    public DateTime? FirstTokenAt { get; private set; }
+    public double? ReadySeconds { get; private set; }
+    internal bool ReadyRecorded;
+
+    private void NoteReady(DateTime now)
+    {
+        if (LoadingSince == null || ReadyAt != null) return;
+        ReadyAt = now;
+        var start = Info.StartTicks > 0 ? DateTime.FromFileTime(Info.StartTicks) : LoadingSince.Value;
+        if (start > now || now - start > TimeSpan.FromHours(1)) start = LoadingSince.Value;
+        ReadySeconds = (now - start).TotalSeconds;
+    }
     // Server schläft (--sleep-idle-seconds): Modell entladen, /slots wird dann nicht abgefragt (würde ihn aufwecken)
     public bool Sleeping { get; private set; }
     public LlamaProps? Props { get; private set; }
@@ -374,6 +390,7 @@ public sealed class ServerWatcher : IDisposable
         if (loading)
         {
             _fails = 0;
+            LoadingSince ??= now;
             GoOffline(true);
             return;
         }
@@ -398,6 +415,7 @@ public sealed class ServerWatcher : IDisposable
         }
         _fails = 0;
         Loading = false;
+        NoteReady(now);
 
         bool wasOnline = Online;
         Online = true;
@@ -492,6 +510,7 @@ public sealed class ServerWatcher : IDisposable
         NoteTasks();
         _generatedRunning = running;
         Current = sum;
+        if (ReadyAt != null && FirstTokenAt == null && sum > 0) FirstTokenAt = DateTime.Now;
         AddHistory(sum, list.Any(v => v.ReadingPrompt));
     }
 
@@ -610,6 +629,7 @@ public sealed class ServerWatcher : IDisposable
         NoteTasks();
         _generatedRunning = slot.Generated;
         Current = slot.Tps;
+        if (ReadyAt != null && FirstTokenAt == null && slot.Tps > 0) FirstTokenAt = DateTime.Now;
         AddHistory(slot.Tps, slot.ReadingPrompt);
         return true;
     }

@@ -67,6 +67,8 @@ public sealed class HistoryEntry
     [JsonIgnore] public string EngineText => !string.IsNullOrWhiteSpace(Engine) ? Engine! : ServerSubtitle.EngineOf(Program, BackendKind.LlamaCpp, null);
     public string LastEnd { get; set; } = "";
     public DateTime? LastEndAt { get; set; }
+    // Sekunden vom Prozessstart bis „bereit“ beim letzten beobachteten Start (Schätzung der Startsequenz, UI-Top-10 Platz 4)
+    public double? ReadySeconds { get; set; }
     // Letzter gezählter Serverprozess (PID + Startzeit): ein Neustart des Monitors zählt nicht als neuer Lauf
     public int LastRunPid { get; set; }
     public long LastRunTicks { get; set; }
@@ -365,6 +367,20 @@ public sealed class Library
             if (h == null) return;
             h.LastEnd = reason;
             h.LastEndAt = now;
+            _dirty = true;
+        }
+    }
+
+    // Ein Start wurde bereit: Dauer für die Schätzung beim nächsten Start merken
+    public void RecordReady(ServerInfo info, double seconds)
+    {
+        if (string.IsNullOrEmpty(info.Program) || seconds <= 0) return;
+        var key = MakeKey(info.Program, info.Args);
+        lock (_lock)
+        {
+            var h = _data.History.FirstOrDefault(e => e.Key == key);
+            if (h == null) return;
+            h.ReadySeconds = Math.Round(seconds, 1);
             _dirty = true;
         }
     }

@@ -7,7 +7,7 @@
     var st = m.State;
     string F1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
 }
-<article class="card srv @(st == "gen" || st == "read" ? "busy" : "") @(st == "off" ? "off" : "") @(m.SlowerPct != null || m.SpillGb != null ? "warnstripe" : "")" style="--b:var(@m.BackendVar)">
+<article class="card srv @(st == "gen" || st == "read" ? "busy" : "") @(st == "off" ? "off" : "") @(m.SlowerPct != null || m.SpillGb != null ? "warnstripe" : "") @(m.JustReady ? "just-ready" : "")" style="--b:var(@m.BackendVar)">
     <div class="hd5">
         <span class="bk" title="@m.Backend"><Icon Name="@m.BackendIcon" Title="@m.Backend" /></span>
         <span class="ttl" title="@(m.ProfileName is { } pn ? Strings.CardProfileTip(pn, m.Name, m.Model) : m.Model)">
@@ -97,7 +97,7 @@
                 <button class="ib danger" title="@Strings.CardStop" aria-label="@Strings.CardStop" @onclick="OnStop"><Icon Name="stop" /></button>
             }
         </span>
-        <span class="tps" title="@Strings.ColTps"><b class="@(m.Online ? "" : "na")">@F1(m.Current)</b><span>t/s</span></span>
+        <span class="tps @(m.FirstToken ? "first-tok" : "")" title="@Strings.ColTps"><b class="@(m.Online ? "" : "na")">@F1(m.Current)</b><span>t/s</span></span>
     </div>
 
     @if (_menuOpen && CanWrite && OnRestart.HasDelegate)
@@ -130,7 +130,11 @@
                         </div>
                             </div>
     }
-    @if (RestartState is { } rs)
+    @if (m.Start is { } seq)
+    {
+        <StartSeq View="seq" Took="m.ReadySeconds" />
+    }
+    @if (RestartState is { } rs && m.Start == null)
     {
         <RestartBand Status="rs" />
     }

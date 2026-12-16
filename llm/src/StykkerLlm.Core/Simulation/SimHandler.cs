@@ -92,6 +92,7 @@ public sealed class SimHandler : HttpMessageHandler
             case "/v1/models":
                 return Json("{\"data\":[{\"id\":" + Q(file) + ",\"meta\":{\"size\":" + (long)(spec.ModelGb * 1073741824) + "}}]}");
             case "/slots":
+                if (s.IsLoading(DateTime.Now)) return new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"error\":{\"code\":503,\"message\":\"Loading model\"}}") };
                 lock (_w.Gate) return Json(SlotsJson(s));
             case "/health":
                 return Json("{\"status\":\"ok\"}");

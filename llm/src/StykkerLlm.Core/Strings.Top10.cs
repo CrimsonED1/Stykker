@@ -70,4 +70,11 @@ public static partial class Strings
     public static string CardRestartFailed(string? why) => "Restart failed" + (string.IsNullOrEmpty(why) ? "" : ": " + why);
     public const string RestartStopFailed = "could not stop the process", RestartStartFailed = "the new start did not come up", RestartTimeout = "not ready after 10 minutes";
     public const string RestartCtx = "Context", RestartSlots = "Slots", RestartGo = "Restart", SwapTo = "Profile", SwapGo = "Swap", SwapNone = "No other saved llama.cpp profile";
+
+    // ── Platz 4: Startsequenz ──
+    public const string SeqProcess = "Process", SeqWeights = "Weights", SeqContext = "Context", SeqWarmup = "Warm-up", SeqReady = "Ready";
+    public const string SeqNoEta = "first start: no estimate yet", SeqTip = "Start phases read from the server log; the estimate comes from the last start of this profile";
+    public static string SeqLeft(int s, int last) => $"about {s} s left · last start {last} s";
+    public static string SeqLonger(int last) => $"taking longer than last time ({last} s)";
+    public static string SeqTook(int s) => $"ready in {s} s";
 }
