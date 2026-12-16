@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   instead of the slot tiles.
 - **Card chart as an instrument:** full width (the time axis spans the data there is), scale, *avg* line, peak mark
   and a request lane under the curve.
+- **Fit calculator** (*Start with…* on a profile): sliders for context, GPU layers, experts on CPU and KV cache type,
+  a stacked VRAM bar against the free VRAM, *Max context that fits*, the pre-check as a checklist with repair buttons
+  and the live command line. Hovering a profile shows whether it fits right now.
 - **Long recordings across server restarts.** A recording of all servers keeps running when a llama-server ends and
   starts again, on the same or another port, with another model; new servers join on their own. Each stretch is a
   *segment* with model file, port, start and end. A recording of all servers may also start before any server runs.

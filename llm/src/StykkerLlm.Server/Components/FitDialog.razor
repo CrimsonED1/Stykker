@@ -1,0 +1,189 @@
+@inject EngineHost Host
+@inject WebActions Web
+@inject WebPrompt Prompt
+
+@* Passt-Rechner (UI-Top-10, Platz 1): Regler für Kontext, GPU-Schichten, Experten auf der CPU und KV-Typ; ein gestapelter
+   Balken Gewichte/KV/Puffer gegen den freien VRAM mit Marke „fits up to …“, die Vorabprüfung als Checkliste mit
+   Reparaturknöpfen und die Kommandozeile, die gestartet wird. Rechnung in Core (FitCalc, Preflight). *@
+@{
+    var r = _g != null ? FitCalc.Of(_g, _in, FreeVramGb, FreeRamGb, _expertShare) : null;
+    int? maxCtx = r?.MaxCtx;
+    var rows = Preflight.Rows(_issues, r, _nextPort, maxCtx);
+    var args = CurrentArgs();
+    var cmd = Profile.Program + " " + CmdLine.Join(args);
+    int layers = _g?.BlockCount ?? 0;
+}
+<div class="modal-back" @onclick="Close">
+    <div class="modal fitd" role="dialog" aria-modal="true" aria-labelledby="fitd-title" tabindex="-1"
+         @onclick:stopPropagation="true" @onkeydown='k => { if (k.Key == "Escape") Close(); }'>
+        <div class="cdlg-hd">
+            <h2 id="fitd-title">@Strings.FitTitle <span class="muted">@Profile.Name</span></h2>
+            <button class="ib quiet" title="@Strings.Close" aria-label="@Strings.Close" @onclick="Close"><Icon Name="x" /></button>
+        </div>
+        @if (_g == null)
+        {
+            <div class="muted small">@(_loading ? "…" : Strings.FitNoGguf)</div>
+        }
+        else
+        {
+            <div class="fit-grid">
+                <div class="fit-ctl">
+                    <label for="fit-ctx">@Strings.FitCtx <b>@FitCalc.CtxText(_in.Ctx)</b></label>
+                    <div class="fit-range">
+                        <input id="fit-ctx" type="range" min="1024" max="@CtxMax" step="1024" value="@_in.Ctx" @oninput="e => Set(_in with { Ctx = Int(e.Value) })" />
+                        @if (maxCtx is int mc && mc >= ContextFit.Step && CtxMax > 0)
+                        {
+                            <span class="fit-mark" style="left:@P(Math.Min(100, (double)mc / CtxMax * 100))%" title="@Strings.FitMaxCtxMark(FitCalc.CtxText(mc))"><em>@Strings.FitMaxCtxMark(FitCalc.CtxText(mc))</em></span>
+                        }
+                    </div>
+                    <button class="ghost small" disabled="@(maxCtx is not >= ContextFit.Step)" @onclick="() => Set(_in with { Ctx = maxCtx ?? _in.Ctx })">@Strings.FitMaxCtxBtn</button>
+
+                    <label for="fit-ngl">@Strings.FitNgl <b>@_in.Ngl</b><small class="muted"> / @(layers + 1)</small></label>
+                    <input id="fit-ngl" type="range" min="0" max="@(layers + 1)" step="1" value="@_in.Ngl" @oninput="e => Set(_in with { Ngl = Int(e.Value) })" />
+
+                    @if (_expertShare > 0)
+                    {
+                        <label for="fit-moe">@Strings.FitCpuMoe <b>@_in.NCpuMoe</b><small class="muted"> / @layers</small></label>
+                        <input id="fit-moe" type="range" min="0" max="@layers" step="1" value="@_in.NCpuMoe" @oninput="e => Set(_in with { NCpuMoe = Int(e.Value) })" />
+                    }
+
+                    <span class="fit-lbl" id="fit-kv">@Strings.FitKv</span>
+                    <div class="seg" role="group" aria-labelledby="fit-kv">
+                        @foreach (var t in FitCalc.KvTypes)
+                        {
+                            var kt = t;
+                            <button class="@(_in.KvType.Equals(kt, StringComparison.OrdinalIgnoreCase) ? "on" : "")" aria-pressed="@(_in.KvType.Equals(kt, StringComparison.OrdinalIgnoreCase) ? "true" : "false")" @onclick="() => Set(_in with { KvType = kt })">@kt</button>
+                        }
+                    </div>
+                </div>
+                <div class="fit-out">
+                    <div class="fit-verdict @(r!.Fits == false ? "over" : r.Fits == true ? "ok" : "")">
+                        <Icon Name="@(r.Fits == false ? "r-full" : r.Fits == true ? "r-ok" : "vram")" />
+                        <b>@r.Verdict</b>
+                    </div>
+                    <div class="fit-bar" role="img" aria-label="@Strings.MemBudgetText(r.WeightsGb, r.KvGb, r.BufGb)">
+                        <i class="w" style="width:@P(r.Pct(r.WeightsGb))%"></i><i class="k" style="width:@P(r.Pct(r.KvGb))%"></i><i class="b" style="width:@P(r.Pct(r.BufGb))%"></i>
+                        @if (r.FreeVramGb is double fv)
+                        {
+                            <span class="fit-free" style="left:@P(r.Pct(fv))%"><em>@Strings.FitFreeNow(fv)</em></span>
+                        }
+                    </div>
+                    <div class="fit-legend small">
+                        <span><i class="w"></i>@Strings.MemWeights @Strings.N1(r.WeightsGb)</span>
+                        <span><i class="k"></i>@Strings.MemKv @Strings.N1(r.KvGb)</span>
+                        <span><i class="b"></i>@Strings.MemBuf @Strings.N1(r.BufGb)</span>
+                        <span class="muted">@Strings.FitRam(r.CpuRamGb)</span>
+                    </div>
+                    <div class="muted small">@Strings.FitEstimate</div>
+                </div>
+            </div>
+        }
+        <div class="grp pfd-grp">@Strings.FitChecks</div>
+        <ul class="pfc">
+            @foreach (var row in rows)
+            {
+                var rw = row;
+                <li class="pfc-@row.State.ToString().ToLowerInvariant()">
+                    <Icon Name="@row.Icon" Title="@row.Word" /><b>@row.Name</b><span class="pfc-w">@row.Word</span><span class="pfc-t">@row.Text</span>
+                    @if (row.Fix != null && row.FixLabel != null)
+                    {
+                        <button class="ghost small" @onclick="() => Fix(rw.Fix!, maxCtx)">@row.FixLabel</button>
+                    }
+                </li>
+            }
+        </ul>
+        <div class="grp pfd-grp">@Strings.FitCmd</div>
+        <div class="pfd-cmd"><code>@cmd</code></div>
+        <div class="row end">
+            <button class="ghost" @onclick="Close">@Strings.Cancel</button>
+            <button disabled="@(!CanWrite)" @onclick="() => StartAsync(true)">@Strings.FitSaveStart</button>
+            <button class="primary" disabled="@(!CanWrite || rows.Any(x => x.State == CheckState.Fail && x.Fix == null))" @onclick="() => StartAsync(false)"><Icon Name="play" />@Strings.FitStart</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Profile Profile { get; set; } = null!;
+    [Parameter] public double? FreeVramGb { get; set; }
+    [Parameter] public double? FreeRamGb { get; set; }
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private GgufInfo? _g;
+    private bool _loading = true;
+    private double _expertShare;
+    private FitInput _in = new(4096, 99, 0, "f16");
+    private int? _port;
+    private int? _nextPort;
+    private List<LaunchIssue> _issues = new();
+    private int _checkGen;
+
+    private int CtxMax => (int)Math.Max(_in.Ctx, Math.Min(_g?.ContextLength ?? 131072, 1_048_576));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var a = LlamaServerArgs.Parse(Profile.Args, Profile.Env);
+        _port = a.Port;
+        var path = ServerLauncher.ResolveModel(a.Model ?? Profile.ModelPath, Profile.WorkingDir);
+        _g = await Task.Run(() =>
+        {
+            try { return Gguf.TryRead(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
+        });
+        _loading = false;
+        if (_g != null)
+        {
+            _in = FitCalc.From(a, _g);
+            var anat = ModelAnatomyBuilder.Build(_g, a);
+            _expertShare = anat.IsMoe && anat.Parameters > 0 ? (double)anat.ExpertParameters / anat.Parameters : 0;
+        }
+        await CheckAsync();
+    }
+
+    private List<string> CurrentArgs()
+    {
+        var args = _g != null ? FitCalc.Args(Profile.Args, _in) : Profile.Args.ToList();
+        if (_port is int p) args = LlamaServerArgs.WithValue(args, "port", p.ToString(CultureInfo.InvariantCulture), "--port");
+        return args;
+    }
+
+    private async Task Set(FitInput i) { _in = i; await CheckAsync(); }
+
+    // Die Prüfungen von ServerLauncher (Datei, Port, VRAM, RAM) für die eingestellten Argumente, nicht auf dem UI-Thread
+    private async Task CheckAsync()
+    {
+        int gen = ++_checkGen;
+        var e = Host.Engine;
+        var spec = new LaunchSpec(Profile.Name, Profile.Program, CurrentArgs(), Profile.WorkingDir, Profile.Id, null, Profile.Env, null);
+        var issues = (await ServerLauncher.CheckAsync(spec, e.Platform, e.Gpu, e.Servers.Select(s => s.Info).ToList())).Where(i => i.Code != "secret").ToList();
+        int? next = null;
+        if (issues.Any(i => i.Code == "port"))
+        {
+            int start = (LlamaServerArgs.Parse(spec.Args).Port ?? ServerLauncher.DefaultPort) + 1;
+            next = Preflight.NextFreePort(start, e.Platform.ReadListeners().Select(l => l.Port));
+        }
+        if (gen != _checkGen) return;
+        _issues = issues; _nextPort = next;
+        StateHasChanged();
+    }
+
+    private async Task Fix(string what, int? maxCtx)
+    {
+        if (what == "port" && _nextPort is int np) { _port = np; await CheckAsync(); }
+        else if (what == "ctx" && maxCtx is int mc) await Set(_in with { Ctx = mc });
+    }
+
+    private async Task StartAsync(bool save)
+    {
+        var req = new ActionRequest { Action = "start.with", Arg = Profile.Id.ToString("N"), Flag = save };
+        req.Values["args"] = CmdLine.Join(CurrentArgs());
+        var result = await Web.RunAsync(req);
+        if (!result.Ok) { await Prompt.InformAsync(Strings.ActionFailed, result.Message, warning: true); return; }
+        await OnClose.InvokeAsync();
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private static int Int(object? v) => int.TryParse(v?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
+    private static string P(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+}

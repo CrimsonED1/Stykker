@@ -28,6 +28,11 @@ public sealed class LaunchCoordinator
             hist is { MaxRamGb: > 0 } ? hist.MaxRamGb : null));
     }
 
+    // Ein Profil mit geänderten Argumenten starten (Passt-Rechner, Neustart mit anderen Werten): dieselben Prüfungen und
+    // Rückfragen wie beim normalen Start; die gemessenen Werte des Profils gelten dann nicht, die Schätzung schon
+    public Task<bool> StartProfileWithAsync(Profile p, IReadOnlyList<string> args) =>
+        StartSpecAsync(new LaunchSpec(p.Name, p.Program, args, p.WorkingDir, p.Id, null, p.Env, null));
+
     public Task<bool> StartHistoryAsync(HistoryEntry h)
     {
         var name = h.Name.Length > 0 ? h.Name : h.ModelPath != null ? ServerInfo.ModelName(h.ModelPath) : "server";

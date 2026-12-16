@@ -156,6 +156,11 @@
                         <span class="fc-bar"><i class="free" style="width:@Pct(freeGb, Math.Max(needGb, freeGb))"></i><i class="need" style="width:@Pct(needGb, Math.Max(needGb, freeGb))"></i></span>
                         <span class="fc-txt">@Strings.PfNeedsFree(needGb, freeGb)</span>
                     </div>
+                    @* Geisterblock beim Hover: passt das Profil mit dem VRAM, der jetzt frei ist? (FitCalc, wie im Passt-Rechner) *@
+                    @if (Ghost(p, freeGb) is { } ghost)
+                    {
+                        <div class="pf-ghost @(ghost.Fits == false ? "over" : "")" aria-hidden="true">@Strings.FitGhost(ghost.Verdict)</div>
+                    }
                     @if (CtxFit(p, freeGb) is int fit)
                     {
                         <div class="mx-ctx @(fit < ContextFit.Step ? "warn" : "")" title="@Strings.MxCtxFitTip">@(fit < ContextFit.Step ? Strings.MxNoContext : Strings.MxCtxFit(fit))</div>
@@ -180,12 +185,23 @@
                     {
                         <button class="ib txt primary" disabled="@(ro || !CanWrite)" title="@(CanWrite ? StartTip(p) : Strings.ViewerOnly)" @onclick="() => Start(pr)"><Icon Name="play" />@Strings.BtnStart</button>
                     }
+                    @if (starting == null)
+                    {
+                        @* Passt-Rechner (UI-Top-10, Platz 1); läuft das Profil schon, zeigt die Prüfung den belegten Port mit „Use port …“ *@
+                        <button class="ib" disabled="@(ro || !CanWrite)" title="@Strings.FitTip" aria-label="@Strings.FitBtn" aria-haspopup="dialog" @onclick="() => _fit = pr"><Icon Name="wrench" /></button>
+                    }
                     @* Kommandozeile, Bearbeiten und Optionen in einem Fenster statt aufgeklappt (auf dem Handy schob das die Kacheln weg) *@
                     <button class="ib" style="margin-left:auto" title="@Strings.BtnMore" aria-label="@Strings.BtnMore" aria-haspopup="dialog" @onclick="() => Edit(pr)"><Icon Name="more" /></button>
                 </div>
             </div>
         }
     </div>
+    @if (_fit != null && e.Library.Profiles.FirstOrDefault(x => x.Id == _fit.Id) is { } fp)
+    {
+        <FitDialog Profile="fp" FreeVramGb="@(e.Gpu is { } fgg && fgg.MemTotalGb > 0 ? Math.Max(0, fgg.MemTotalGb - fgg.MemUsedGb) : null)"
+                   FreeRamGb="@(e.Sys is { } fsys ? Math.Max(0, fsys.RamTotalGb - fsys.RamUsedGb) : null)"
+                   CanWrite="CanWrite && !ro" OnClose="() => _fit = null" />
+    }
     @if (_edit != null && e.Library.Profiles.FirstOrDefault(x => x.Id == _edit.Id) is { } dp)
     {
         bool dw = CanWrite && !ro;
@@ -524,6 +540,7 @@
     private readonly Dictionary<string, GgufInfo?> _gguf = new();
     private readonly HashSet<string> _ggufBusy = new();
     private Profile? _edit;
+    private Profile? _fit;   // Passt-Rechner offen für dieses Profil
     private string _editName = "", _editNote = "", _editArgs = "";
 
     // Startknopf-Tooltip wie im Fenster: die Vorprüfung (Port, Modelldatei, VRAM, RAM) läuft im Hintergrund,
@@ -763,6 +780,14 @@
     {
         "live" => "s-gen", "clean" => "r-ok", "crashed" => "e-crash", "lost" => "e-crash", "outside" => "e-kill", _ => "s-idle",
     };
+
+    // Geisterblock (Platz 1): die Rechnung des Passt-Rechners mit den Werten des Profils; null, solange der GGUF-Kopf fehlt
+    private FitResult? Ghost(Profile p, double freeGb)
+    {
+        if (!_gguf.TryGetValue(p.Key, out var g) || g == null) return null;
+        var a = LlamaServerArgs.Parse(p.Args, p.Env);
+        return FitCalc.Of(g, FitCalc.From(a, g), freeGb, null);
+    }
 
     // Kontext, der zum freien VRAM passt (Profil ohne Lauf): null, solange der GGUF-Kopf nicht gelesen ist oder fehlt
     private int? CtxFit(Profile p, double freeGb)

@@ -121,6 +121,17 @@ public static class ActionApi
                     // Argument die ID, und die half beim Suchen nicht weiter ("… could not be started: 3f2a…").
                     return ok ? Ok(profile.Name, profile.Id.ToString("N")) : ActionResult.Fail(Strings.StartFailed(profile.Program));
                 }
+                // Profil mit geänderten Argumenten starten (Passt-Rechner): Arg = Profil, „args“ = ganze Kommandozeile ohne Programm;
+                // Flag = die Argumente vorher im Profil speichern
+                case "start.with":
+                {
+                    var profile = FindProfile(e.Library, req.Arg);
+                    if (profile == null) return ActionResult.Fail($"profile '{req.Arg}' not found");
+                    var args = req.Get("args") is { } line ? CmdLine.Split(line) : profile.Args.ToList();
+                    if (req.Flag) { e.Library.UpdateArgs(profile.Id, args); e.Library.Save(); }
+                    bool ok = await ctx.Launcher.StartProfileWithAsync(profile, args);
+                    return ok ? Ok(profile.Name, profile.Id.ToString("N")) : ActionResult.Fail(Strings.StartFailed(profile.Program));
+                }
                 case "start-history":
                 {
                     var h = e.Library.History.FirstOrDefault(x => x.Key == req.Arg || x.Name == req.Arg);

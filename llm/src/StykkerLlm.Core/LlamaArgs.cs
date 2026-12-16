@@ -181,6 +181,29 @@ public sealed class LlamaServerArgs
     // Die ursprünglichen Argumente in der ursprünglichen Reihenfolge
     public List<string> ToArgs() => Entries.SelectMany(e => e.Tokens()).ToList();
 
+    // Einen Parameter setzen (UI-Top-10: Passt-Rechner, Neustart mit anderen Werten): der erste Eintrag behält seine
+    // Schreibweise und Stelle, weitere Einträge desselben Parameters entfallen; fehlt er, kommt „flag wert“ ans Ende.
+    // value null = den Parameter entfernen.
+    public static List<string> WithValue(IReadOnlyList<string> args, string canonical, string? value, string flag)
+    {
+        var c = Canon(canonical);
+        var outList = new List<ArgEntry>();
+        bool done = false;
+        foreach (var e in Parse(args).Entries)
+        {
+            if (e.Name.Length == 0 || Canon(e.Name) != c) { outList.Add(e); continue; }
+            if (done || value == null) continue;
+            outList.Add(e with { Value = value });
+            done = true;
+        }
+        if (!done && value != null) outList.Add(new ArgEntry(flag, value, false));
+        return outList.SelectMany(e => e.Tokens()).ToList();
+    }
+
+    // Einen Schalter oder Parameter ganz entfernen
+    public static List<string> Without(IReadOnlyList<string> args, string canonical) =>
+        Parse(args).Entries.Where(e => e.Name.Length == 0 || Canon(e.Name) != Canon(canonical)).SelectMany(e => e.Tokens()).ToList();
+
     private static string Canon(string name) => Known.TryGetValue(name, out var k) ? k.Canon : name;
 
     // Letzter Wert zu einem kanonischen Namen (oder einer Schreibweise wie "--port"); null = nicht gesetzt.
