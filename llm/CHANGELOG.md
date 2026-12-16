@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Fit calculator** (*Start with…* on a profile): sliders for context, GPU layers, experts on CPU and KV cache type,
   a stacked VRAM bar against the free VRAM, *Max context that fits*, the pre-check as a checklist with repair buttons
   and the live command line. Hovering a profile shows whether it fits right now.
+- **Fix buttons after a failed start or crash:** *Retry with 16k context*, *Retry with experts on CPU*, *Retry with
+  fewer GPU layers*, *Retry on port …*; the cause in one sentence; several losses stay as a stack. A failed start
+  now stays on its profile tile with cause and buttons.
 - **Long recordings across server restarts.** A recording of all servers keeps running when a llama-server ends and
   starts again, on the same or another port, with another model; new servers join on their own. Each stretch is a
   *segment* with model file, port, start and end. A recording of all servers may also start before any server runs.

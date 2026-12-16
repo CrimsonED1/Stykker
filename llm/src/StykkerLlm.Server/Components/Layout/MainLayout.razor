@@ -144,29 +144,71 @@ else if (Viewer.Known && Viewer.IsViewer)
 {
     <div class="notice-bar"><Icon Name="lock" /><span>@Strings.ViewerOnly</span></div>
 }
-@* Server verloren (U10): Banner oben statt Dialog über der Seite – Ursache, Log, Neustart über Profil/History *@
-@if (Host.LastLost is { } lost)
+@* Server verloren (U10, UI-Top-10 Platz 3): Banner oben statt Dialog – Ursache in einem Satz, Lösungsknöpfe mit geänderten
+   Argumenten (CrashFix), Log; mehrere Verluste als Stapel, der neueste vorn *@
+@{ var losses = Host.Losses; }
+@if (losses.Count > 0)
 {
+    var lost = losses[0];
+    var lp = Host.Engine.Library.Profiles.FirstOrDefault(p => lost.Key.Length > 0 && p.Key == lost.Key);
+    bool lw = Web.CanWrite && !Host.ReadOnly;
+    <div class="lost-stack @(losses.Count > 1 ? "more" : "")">
     <div class="lost-bar" role="alert">
         <Icon Name="e-crash" Class="lg" />
         <div class="lost-txt">
             <b>@Strings.LostTitle: @lost.Name</b>
             <span class="muted small">@lost.Url @(lost.Pid is int pid ? $"· PID {pid}" : "") · @lost.When.ToString("g")</span>
-            @if (!string.IsNullOrEmpty(lost.Cause)) { <span>@lost.Cause</span> }
+            @if (CrashFix.Sentence(lost.LogTail, lost.Cause) is { } why) { <span>@why</span> }
             @if (lost.LogTail.Count > 0)
             {
                 <details><summary class="small">@Strings.LostLogTail</summary><div class="log">@foreach (var line in lost.LogTail) { <div>@line</div> }</div></details>
+            }
+            @if (lw && lp != null && FixesFor(lost, lp) is { Count: > 0 } fixes)
+            {
+                <div class="lost-fix">
+                    @foreach (var f in fixes)
+                    {
+                        var fx = f;
+                        <button class="ib txt" title="@Strings.CrashRetryTip" @onclick="() => RetryLost(lost, lp, fx)"><Icon Name="@f.Icon" />@f.Label</button>
+                    }
+                </div>
             }
         </div>
         @if (lost.LogFile is { Length: > 0 } log)
         {
             <a class="btn ib txt" href="@($"log?path={Uri.EscapeDataString(log)}")"><Icon Name="file" />@Strings.BtnOpenLog</a>
         }
-        @if (Web.CanWrite && !Host.ReadOnly && Host.Engine.Library.Profiles.FirstOrDefault(p => lost.Key.Length > 0 && p.Key == lost.Key) is { } lp)
+        @if (lw && lp != null)
         {
-            <button class="ib txt primary" @onclick="() => StartLost(lp)"><Icon Name="play" />@Strings.BtnStartAgain</button>
+            <button class="ib txt primary" @onclick="() => StartLost(lost, lp)"><Icon Name="play" />@Strings.BtnStartAgain</button>
         }
-        <button class="ib" title="@Strings.BtnDismiss" aria-label="@Strings.BtnDismiss" @onclick="DismissLost"><Icon Name="x" /></button>
+        <button class="ib" title="@Strings.BtnDismiss" aria-label="@Strings.BtnDismiss" @onclick="() => Host.DismissLost(lost)"><Icon Name="x" /></button>
+    </div>
+    @if (losses.Count > 1)
+    {
+        <details class="lost-older">
+            <summary class="small"><Icon Name="e-crash" Class="sm" />@Strings.LostMore(losses.Count - 1)</summary>
+            @foreach (var o in losses.Skip(1))
+            {
+                var ol = o;
+                <div class="lost-row">
+                    <b>@o.Name</b><span class="muted small">@o.When.ToString("t")</span><span class="small lr-cause">@(CrashFix.Sentence(o.LogTail, o.Cause) ?? "")</span>
+                    @if (lw && Host.Engine.Library.Profiles.FirstOrDefault(p => o.Key.Length > 0 && p.Key == o.Key) is { } olp && FixesFor(o, olp) is { Count: > 0 } ofixes)
+                    {
+                        <span class="lost-fix">
+                            @foreach (var f in ofixes)
+                            {
+                                var fx = f;
+                                <button class="ib txt" title="@Strings.CrashRetryTip" @onclick="() => RetryLost(ol, olp, fx)"><Icon Name="@f.Icon" />@f.Label</button>
+                            }
+                        </span>
+                    }
+                    @if (o.LogFile is { Length: > 0 } olog) { <a class="btn ib" href="@($"log?path={Uri.EscapeDataString(olog)}")" title="@Strings.BtnOpenLog" aria-label="@Strings.BtnOpenLog"><Icon Name="file" /></a> }
+                    <button class="ib quiet" title="@Strings.BtnDismiss" aria-label="@Strings.BtnDismiss" @onclick="() => Host.DismissLost(ol)"><Icon Name="x" /></button>
+                </div>
+            }
+        </details>
+    }
     </div>
 }
 @* Hardware: schmal (≤ 1100 px) oben die Minibar, breit rechts neben dem Inhalt die Leiste (HwRail). Auf jeder Seite,
@@ -340,7 +382,22 @@ else if (Viewer.Known && Viewer.IsViewer)
         if (!Host.Engine.Proxies.Toggle(out var error) && error != null) Toast.Show(error, warn: true);
     }
 
-    private void DismissLost() => Host.ClearLost();
+    // Lösungsknöpfe je Verlust einmal rechnen (GGUF-Kopf, Ports), nicht bei jedem Bild
+    private readonly Dictionary<ServerLost, IReadOnlyList<CrashFixOption>> _fixes = new();
+    private IReadOnlyList<CrashFixOption> FixesFor(ServerLost lost, Profile p)
+    {
+        if (!_fixes.TryGetValue(lost, out var f)) _fixes[lost] = f = CrashFix.ForProfile(p, lost.LogTail, Host.Engine);
+        return f;
+    }
+
+    private async Task RetryLost(ServerLost lost, Profile p, CrashFixOption fix)
+    {
+        Host.DismissLost(lost);
+        var req = new ActionRequest { Action = "start.with", Arg = p.Id.ToString("N") };
+        req.Values["args"] = CmdLine.Join(fix.Args);
+        var result = await Web.RunAsync(req);
+        if (!result.Ok) await Prompt.InformAsync(Strings.ActionFailed, result.Message, warning: true);
+    }
     public void Dispose()
     {
         _t?.Dispose();
@@ -356,9 +413,9 @@ else if (Viewer.Known && Viewer.IsViewer)
 
     // „Start again“ im Banner: das Profil des verlorenen Servers neu starten und das Banner schließen
     [Inject] private LaunchCoordinator Launcher { get; set; } = null!;
-    private async Task StartLost(Profile p)
+    private async Task StartLost(ServerLost lost, Profile p)
     {
-        DismissLost();
+        Host.DismissLost(lost);
         await Launcher.StartProfileAsync(p);
     }
 }

@@ -220,6 +220,18 @@ public sealed class SimWorld
         return removed;
     }
 
+    // Absturz für Bildschirmfotos (Schalter --sim-crash, nur Debug): Zeilen ins Log des Servers am Port, dann verschwindet er
+    // wie ein abgestürzter Prozess (die Engine meldet ihn als verloren, mit Ursache aus diesen Zeilen)
+    public bool Crash(int port, params string[] logLines)
+    {
+        Server? s;
+        lock (Gate) s = _servers.FirstOrDefault(x => x.Port == port);
+        if (s == null) return false;
+        if (s.LogPath is { Length: > 0 } log)
+            try { File.AppendAllLines(log, logLines); } catch (IOException) { }
+        return Remove(s.Spec.Id);
+    }
+
     // Beenden über die Plattform ("Stop" auf der Karte): nur der Serverprozess selbst, nicht die Engine von LM Studio
     internal StopOutcome Terminate(int pid, long expectedStartTicks)
     {

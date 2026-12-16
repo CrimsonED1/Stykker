@@ -452,6 +452,18 @@ html.shell .hchip .mini i{transition:none;box-shadow:none}
 .mc.na,.mc.na .ic{color:color-mix(in srgb,var(--muted) 70%,transparent)}.mc.na b{font-weight:400}
 .mc.warn,.mc.warn .ic{color:var(--warn)}
 .hd5 .mc.port{color:var(--muted)}.hd5 .mc.port b{font-weight:400}
+/* UI-Top-10 Platz 3: Lösungsknöpfe und Stapel der Verluste */
+.lost-fix{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.lost-stack.more .lost-bar{box-shadow:4px 4px 0 -1px rgb(var(--bad-rgb)/.25),8px 8px 0 -2px rgb(var(--bad-rgb)/.15)}
+.lost-older{margin:8px 28px 0;font-size:12px}
+.lost-older summary{cursor:pointer;color:var(--bad);display:flex;gap:6px;align-items:center}
+.lost-row{display:flex;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--line)}
+.lost-row .lr-cause{flex:1;min-width:0}
+.lost-row .lost-fix{margin-top:0}
+.pf-launch.failed{flex-wrap:wrap}
+html[data-theme=titan] .lost-bar{position:relative;border-radius:0;padding-left:20px}
+html[data-theme=titan] .lost-bar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:repeating-linear-gradient(135deg,var(--bad) 0 6px,var(--ink) 6px 12px)}
+html.shell .lost-stack.more .lost-bar{box-shadow:none}
 /* UI-Top-10 Platz 1: Passt-Rechner und Geisterblock an der Profilkachel */
 .pf-ghost{position:absolute;left:10px;right:10px;bottom:calc(100% - 6px);z-index:3;padding:5px 9px;border-radius:var(--radius-xs);font:12px var(--font-mono);
   color:var(--good);background:var(--card);border:1px dashed rgb(var(--good-rgb)/.6);box-shadow:0 0 12px rgb(var(--good-rgb)/calc(var(--glow)*.25));

@@ -46,4 +46,14 @@ public static partial class Strings
     public static string PfcUsePort(int port) => $"Use port {port}";
     public static string PfcRamOk(double need, double free) => $"needs about {N1(need)} GB, {N1(free)} GB free";
     public static string PfcRamTight(double need, double free) => $"needs about {N1(need)} GB on the CPU side, only {N1(free)} GB free";
+
+    // ── Platz 3: Fehlstart und Absturz mit Lösungsknöpfen ──
+    public static string CrashAllocFailed(double gb, string cause) => $"Could not get another {N1(gb)} GB. {cause}";
+    public static string CrashRetryCtx(string k) => $"Retry with {k} context";
+    public static string CrashRetryMoe(int n) => $"Retry with experts on CPU ({n} layers)";
+    public static string CrashRetryNgl(int n) => $"Retry with fewer GPU layers ({n})";
+    public static string CrashRetryPort(int port) => $"Retry on port {port}";
+    public const string CrashRetryTip = "Starts the profile once with this change; the saved profile stays as it is";
+    public static string LostMore(int n) => $"+{n} more";
+    public const string LostCouldNotStart = "Could not start";
 }

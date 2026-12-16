@@ -93,7 +93,9 @@
         {
             var pr = p;
             var a = LlamaServerArgs.Parse(p.Args);
-            var running = Launcher.RunningFor(p); var starting = Launcher.StartingFor(p);
+            var running = Launcher.RunningFor(p);
+            // Fehlstart (UI-Top-10 Platz 3): ein fehlgeschlagener Start bleibt mit Ursache und Lösungsknöpfen auf der Kachel stehen
+            var starting = Launcher.StartingFor(p) ?? (running == null ? e.Registry.Launches.LastOrDefault(l => l.ProfileId == p.Id && l.State == LaunchState.Failed) : null);
             var hist = e.Library.HistoryOf(p);
             var need = VramNeed(p, hist);
             double? free = e.Gpu is { } fg && fg.MemTotalGb > 0 ? Math.Max(0, fg.MemTotalGb - fg.MemUsedGb) : null;
@@ -131,13 +133,19 @@
                 {
                     <div class="pf-launch @(starting.State == LaunchState.Failed ? "failed" : "")">
                         <Icon Name="@(starting.State == LaunchState.Failed ? "e-crash" : "s-load")" Class="@(starting.State == LaunchState.Failed ? null : "spin")" />
-                        <span class="small">@(starting.State == LaunchState.Failed ? (starting.FailureReason ?? Strings.PfStartFailed) : Strings.PfStartingFor((int)(DateTime.Now - starting.Started).TotalSeconds))</span>
+                        <span class="small">@(starting.State == LaunchState.Failed ? (starting.FailureReason ?? CrashFix.Sentence(starting.LogTail, CrashAnalysis.Guess(starting.LogTail)) ?? Strings.PfStartFailed) : Strings.PfStartingFor((int)(DateTime.Now - starting.Started).TotalSeconds))</span>
                         @if (starting.LogFile.Length > 0) { <a class="btn ib" href="@($"log?path={Uri.EscapeDataString(starting.LogFile)}")" title="@Strings.BtnOpenLog" aria-label="@Strings.BtnOpenLog"><Icon Name="file" /></a> }
                         @if (CanWrite && !ro)
                         {
                             var lid = starting.Id.ToString();
                             @if (starting.State == LaunchState.Failed)
                             {
+                                var failed = starting;
+                                @foreach (var f in LaunchFixes(pr, failed))
+                                {
+                                    var fx = f;
+                                    <button class="ib txt" title="@Strings.CrashRetryTip" @onclick="() => RetryLaunch(pr, failed, fx)"><Icon Name="@f.Icon" />@f.Label</button>
+                                }
                                 <button class="ib" title="@Strings.BtnDismiss" aria-label="@Strings.BtnDismiss" @onclick='() => Act("launch.dismiss", lid)'><Icon Name="x" /></button>
                             }
                             else
@@ -780,6 +788,20 @@
     {
         "live" => "s-gen", "clean" => "r-ok", "crashed" => "e-crash", "lost" => "e-crash", "outside" => "e-kill", _ => "s-idle",
     };
+
+    // Lösungsknöpfe eines Fehlstarts (Platz 3): einmal je Start gerechnet
+    private readonly Dictionary<Guid, IReadOnlyList<CrashFixOption>> _launchFixes = new();
+    private IReadOnlyList<CrashFixOption> LaunchFixes(Profile p, LaunchedServer l)
+    {
+        if (!_launchFixes.TryGetValue(l.Id, out var f)) _launchFixes[l.Id] = f = CrashFix.ForProfile(p, l.LogTail, Host.Engine);
+        return f;
+    }
+
+    private async Task RetryLaunch(Profile p, LaunchedServer l, CrashFixOption fix)
+    {
+        await ActWith("launch.dismiss", l.Id.ToString());
+        await ActWith("start.with", p.Id.ToString("N"), ("args", CmdLine.Join(fix.Args)));
+    }
 
     // Geisterblock (Platz 1): die Rechnung des Passt-Rechners mit den Werten des Profils; null, solange der GGUF-Kopf fehlt
     private FitResult? Ghost(Profile p, double freeGb)
