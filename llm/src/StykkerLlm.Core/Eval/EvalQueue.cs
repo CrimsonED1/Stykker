@@ -52,6 +52,7 @@ public sealed class EvalJob
     public required string Suite { get; init; }
     public EvalSuite? Inline { get; init; }            // 
     public int Repeat { get; init; } = 1;
+    public EvalRequestOptions Request { get; init; } = new();   // Token-Grenze, Thinking, Effort, Zusatzfelder
     public EvalJobState State { get; internal set; } = EvalJobState.Queued;
     public string Note { get; internal set; } = "";
     public int Done { get; internal set; }
@@ -162,12 +163,12 @@ public sealed class EvalQueue : IDisposable
 
     internal static double Size(string f) { try { return new FileInfo(f).Length / 1073741824.0; } catch { return 0; } }
 
-    public void Enqueue(IEnumerable<EvalModelDef> models, IEnumerable<string> suites, int repeat = 1)
+    public void Enqueue(IEnumerable<EvalModelDef> models, IEnumerable<string> suites, int repeat = 1, EvalRequestOptions? request = null)
     {
         lock (_gate)
             foreach (var m in models)
                 foreach (var s in suites)
-                    _jobs.Add(new EvalJob { Model = m, Suite = s, Repeat = Math.Clamp(repeat, 1, 10) });
+                    _jobs.Add(new EvalJob { Model = m, Suite = s, Repeat = Math.Clamp(repeat, 1, 10), Request = request ?? new() });
         Changed?.Invoke();
     }
 
@@ -231,15 +232,19 @@ public sealed class EvalQueue : IDisposable
         var group = Guid.NewGuid();
         int baseSeed = suite.Seed;
         // Liest der Server Bilder? (llama.cpp: /props → modalities.vision); unbekannt bleibt null
-        bool? vision = null;
-        try { vision = LlamaProps.Parse(await http.GetStringAsync($"http://127.0.0.1:{job.Model.Port}/props", ct).ConfigureAwait(false))?.Vision; }
+        bool? vision = null; string? build = null;
+        try
+        {
+            var props = LlamaProps.Parse(await http.GetStringAsync($"http://127.0.0.1:{job.Model.Port}/props", ct).ConfigureAwait(false));
+            vision = props?.Vision; build = props?.BuildInfo;
+        }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { }
         for (int rep = 1; rep <= job.Repeat && !ct.IsCancellationRequested; rep++)
         {
             suite.Seed = baseSeed + (rep - 1) * 1000;
             var run = await EvalRunner.RunAsync(http, $"http://127.0.0.1:{job.Model.Port}", suite, new EvalOptions
             {
-                Python = AllowCode ? Python : null, PythonChecks = Python, ContextLimit = ctxLimit, TargetVision = vision, Node = Settings.Node,
+                Python = AllowCode ? Python : null, PythonChecks = Python, ContextLimit = ctxLimit, TargetVision = vision, Node = Settings.Node, Request = job.Request,
                 Progress = (t, r) =>
                 {
                     if (r == null) { job.Current = $"{t.Category} · {t.Title}"; job.CurrentSince = DateTime.Now; }
@@ -250,6 +255,7 @@ public sealed class EvalQueue : IDisposable
             run.Server = job.Model.Name; run.Model = job.Model.Name; run.ModelFile = Path.GetFileName(job.Model.ModelFile);
             run.Settings = job.Model.Args.Length > 120 ? job.Model.Args[..120] : job.Model.Args;
             run.Repeat = rep; run.Group = group;
+            run.Engine = ServerSubtitle.EngineOf(job.Model.Exe, BackendKind.LlamaCpp, build);
             if (run.Tasks.Count > 0 && job.Inline == null) EvalSuites.Save(_paths.EvalResultsDir, run);   // Probeläufe nicht in die Rangliste
             job.Runs.Add(run);
             if (run.Cancelled) break;

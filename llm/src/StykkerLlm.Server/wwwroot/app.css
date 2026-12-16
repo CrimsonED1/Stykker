@@ -1210,3 +1210,17 @@ html[data-theme=titan] .rec-chart .band{fill:rgb(var(--ink-rgb)/.03)}html[data-t
   .rec-segs td[data-l]::before{content:attr(data-l);display:block;font:11px var(--font-sans);color:var(--muted)}
   .rec-segs td.rs-n{display:none}.rec-segs td.rs-m,.rec-segs td.rs-v{grid-column:1/-1}.rec-segs td.rs-m{font-weight:600}
 }
+
+/* Modelltests: Rangliste, Fehlerbalken und Streudiagramm (Results.razor, Werte aus Core/Eval/EvalView.cs) */
+.tone-good{color:var(--good)}.tone-warn{color:var(--warn)}.tone-bad{color:var(--bad)}
+td.heat-good{background:rgb(var(--good-rgb)/.13)}td.heat-warn{background:rgb(var(--warn-rgb)/.13)}td.heat-bad{background:rgb(var(--bad-rgb)/.13)}
+.eval-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px 24px;margin:14px 0 6px}
+.eval-chart .barfill{fill:currentColor;fill-opacity:.55}
+.eval-chart .ci{stroke:var(--ink);stroke-width:1.5;stroke-linecap:round}
+.eval-chart .lbl{fill:var(--ink);font:11px var(--font-sans)}
+.eval-chart .val{fill:var(--muted);font:10px var(--font-mono)}
+.eval-chart .pt{fill:currentColor;fill-opacity:.85;stroke:var(--card);stroke-width:2}
+.eval-chart .pt-lbl{fill:var(--card);font:600 9px var(--font-mono);pointer-events:none}
+.eval-chart g:hover .barfill{fill-opacity:.8}.eval-chart g:hover .pt{fill-opacity:1}
+.cut{font:10px var(--font-mono);color:var(--bad);margin-left:4px;letter-spacing:.04em}
+.selfcheck td{padding:2px 8px}
