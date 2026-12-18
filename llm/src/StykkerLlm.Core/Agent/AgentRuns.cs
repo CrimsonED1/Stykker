@@ -144,6 +144,8 @@ public static class AgentRunStore
         {
             var name = Path.GetFileName(d);
             if (skip != null && skip(name, true, top)) continue;
+            // Verknüpfte Ordner (Junction, Symlink) nicht verfolgen: sie können aus dem Lauf hinaus oder im Kreis führen
+            if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0) continue;
             CopyTree(d, Path.Combine(dst, name), skip, top: false);
         }
     }
