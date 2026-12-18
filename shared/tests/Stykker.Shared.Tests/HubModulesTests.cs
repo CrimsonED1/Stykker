@@ -76,7 +76,10 @@ public class HubModulesTests
             Assert.Same(HubModules.Defaults, HubModules.Load(file));
 
             File.WriteAllText(file, """{ "modules": [ { "id": "llm", "port": 9000 } ] } // comment""");
-            Assert.Equal(9000, Assert.Single(HubModules.Load(file)).Port);
+            // Die Datei ergänzt: der Monitor (die Zentrale selbst) steht immer vorn, dann die Einträge der Datei
+            var loaded = HubModules.Load(file);
+            Assert.Equal(HubModules.MonitorId, loaded[0].Id);
+            Assert.Equal(9000, Assert.Single(loaded, m => m.Id != HubModules.MonitorId).Port);
         }
         finally { Directory.Delete(dir, recursive: true); }
     }

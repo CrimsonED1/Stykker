@@ -65,7 +65,7 @@ public sealed class PairRequest
 }
 
 // Zugang zu StykkerLLM: der Schalter "Home/VPN", der Zugangscode für Browser und die Geräte. Die Daten liegen in der
-// gemeinsamen Ablage pairing.dat (Stykker.Pairing), die HUD und SYS mitbenutzen. Diese Klasse übersetzt nur: Ein Gerät
+// gemeinsamen Ablage pairing.dat (Stykker.Pairing), die Hub und SYS mitbenutzen. Diese Klasse übersetzt nur: Ein Gerät
 // hat je Modul eine Rolle, hier zählt die Rolle für "llm".
 //
 // Zwei Wege zur Anmeldung, beide mit sechs Ziffern und QR-Code:

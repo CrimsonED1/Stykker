@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1430">
+<title>Stykker Hub – modules mockup</title>
+<!--
+  Mockup zu docs/plan-hub-module.md: alle Stykker-Werkzeuge per Katalog, Kacheln mit Werten und Aktionen, weitere
+  Dienste (link, frame, forward). Statische Seite, keine Daten vom Server: alle Zahlen und Namen sind erfunden.
+  Ansichten über die Leiste oder #hub, #modules, #display; Thema über den Knopf rechts.
+  Farben sind die Token aus shared/design-system/tokens.css, hier eingebettet, damit die Datei allein öffnet.
+-->
+<style>
+:root,[data-theme="dark"]{--bg:#060916;--bg-top:#0e1430;--card:#111a33;--card-2:#0e0f26;--border:#4fe3ff40;--line:#24325a;--track:#ffffff1c;--ink:#e8eeff;--muted:#8292b8;--na:#7a87ab;--acc:#4fe3ff;--on-acc:#060916;--good:#6cffb0;--warn:#ffc857;--bad:#ff5c7a;--m-llm:#4fe3ff;--m-sys:#a77bff;--m-hud:#6cffb0;--m-cmd:#ffb35c;--m-mesh:#5cc8ff;--m-start:#ff8fd0;--m-disp:#f5e663;--m-ext:#9aa7c7;--shadow-menu:0 8px 20px rgba(0,0,0,.45);--glow:1}
+[data-theme="titan"]{--bg:#d9dcdb;--bg-top:#d9dcdb;--card:#cbd0cf;--card-2:#bfc5c4;--border:#7e8789;--line:#a9b0b1;--track:#7e878940;--ink:#1a1e20;--muted:#484f52;--na:#4f5659;--acc:#bd5017;--on-acc:#ffffff;--good:#256030;--warn:#734f08;--bad:#962817;--m-llm:#c2531a;--m-sys:#4a5a6a;--m-hud:#256030;--m-cmd:#a67c1e;--m-mesh:#1f6e73;--m-start:#8a3d6b;--m-disp:#7a6a12;--m-ext:#5b6366;--shadow-menu:none;--glow:0}
+:root{--gap:12px;--radius:12px;--radius-md:8px;--radius-sm:6px;--radius-xs:4px;--font-sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--font-mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+[data-theme="titan"]{--radius:2px;--radius-md:2px;--radius-sm:2px;--radius-xs:1px}
+
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;font:13px/1.45 var(--font-sans);color:var(--ink);background:linear-gradient(var(--bg-top),var(--bg) 900px) no-repeat var(--bg);min-height:100vh}
+button,select,input{font:inherit;color:inherit}
+.mono,.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+h1,h2,h3{margin:0;font-weight:600}
+h2{font-size:14px;letter-spacing:.06em}
+.label{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+
+/* ── Leiste ── */
+header{position:sticky;top:0;z-index:5;background:var(--bg-top);border-bottom:1px solid var(--line)}
+.bar{max-width:1360px;margin:0 auto;padding:0 16px;display:flex;align-items:center;gap:18px;min-height:48px}
+.brand{font-family:var(--font-mono);font-weight:700;letter-spacing:.14em;white-space:nowrap}
+.brand b{color:var(--acc);text-shadow:0 0 calc(10px*var(--glow)) var(--acc)}
+nav{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+nav button{background:none;border:0;padding:14px 10px 12px;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+nav button:hover{color:var(--ink)}
+nav button[aria-current="page"]{color:var(--ink);border-bottom-color:var(--acc)}
+nav .sep{flex:none;width:1px;background:var(--line);margin:12px 6px}
+nav .mod::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:var(--m,var(--muted));vertical-align:1px}
+nav .mod.off::before{background:none;border:1px solid var(--na)}
+.tools{display:flex;align-items:center;gap:8px;white-space:nowrap}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 11px;background:var(--card-2);border:1px solid var(--line);border-radius:var(--radius-sm);cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{border-color:var(--border)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
+.btn.quiet{background:none}
+.btn.sm{padding:3px 8px;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border:1px solid var(--line);border-radius:var(--radius-xs);font-size:12px;color:var(--muted);white-space:nowrap}
+.chip.ok{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent)}
+.chip.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.chip.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.lamp{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 calc(6px*var(--glow)) currentColor}
+.chip.idle .lamp{background:none;border:1px solid var(--na);box-shadow:none}
+
+main{max-width:1360px;margin:0 auto;padding:16px}
+.view{display:none}
+.view.show{display:block}
+.head{display:flex;align-items:baseline;gap:12px;margin:2px 0 14px;flex-wrap:wrap}
+.head h1{font-size:20px}
+.group{margin:18px 0 8px;display:flex;align-items:center;gap:10px}
+.group::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* ── Kacheln ── */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--gap)}
+.tile{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 14px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--m,var(--muted))}
+.tile.idle{opacity:.78}
+.tile-top{display:flex;align-items:center;gap:8px;min-width:0}
+.tile-top h2{white-space:nowrap}
+.tile-top .what{color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.headline{font-size:15px;font-weight:600}
+.lines{color:var(--muted);margin-top:-6px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.metric{background:var(--card-2);border:1px solid var(--line);border-radius:var(--radius-md);padding:6px 8px;min-width:0}
+.metric .v{font-family:var(--font-mono);font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metric .k{font-size:11px;color:var(--muted)}
+.bar-track{height:4px;background:var(--track);border-radius:2px;margin-top:5px;overflow:hidden}
+.bar-track i{display:block;height:100%;background:var(--m,var(--acc))}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.toggle{display:inline-flex;align-items:center;gap:8px;padding:5px 10px 5px 6px;background:var(--card-2);border:1px solid var(--line);border-radius:999px;cursor:pointer}
+[data-theme="titan"] .toggle{border-radius:var(--radius-sm)}
+.toggle .sw{width:28px;height:16px;border-radius:999px;background:var(--track);position:relative;transition:background .15s}
+.toggle .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--muted);transition:left .15s,background .15s}
+.toggle[aria-pressed="true"] .sw{background:color-mix(in srgb,var(--good) 40%,transparent)}
+.toggle[aria-pressed="true"] .sw::after{left:14px;background:var(--good)}
+.toggle:disabled{opacity:.5;cursor:not-allowed}
+.tile-foot{display:flex;gap:6px;align-items:center;margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
+.tile-foot .src{margin-left:auto;font-size:11px;color:var(--muted)}
+.hint{font-size:12px;color:var(--muted)}
+
+/* ── Modules ── */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.table{width:100%;border-collapse:collapse}
+.table th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+.table td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.table tr:last-child td{border-bottom:0}
+.table .name{display:flex;align-items:center;gap:8px;font-weight:600}
+.table .name::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--m,var(--muted));flex:none}
+.table .name.off::before{background:none;border:1px solid var(--na)}
+.order{display:inline-flex;gap:2px}
+.kind{font-family:var(--font-mono);font-size:12px;padding:1px 6px;border-radius:var(--radius-xs);background:var(--card-2);border:1px solid var(--line)}
+.scroll{overflow-x:auto}
+
+/* ── Dialog ── */
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius);padding:0;width:min(560px,calc(100vw - 32px));box-shadow:var(--shadow-menu)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.dlg{padding:16px;display:grid;gap:12px}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kinds label{border:1px solid var(--line);border-radius:var(--radius-md);padding:10px;cursor:pointer;background:var(--card-2);display:grid;gap:4px}
+.kinds input{position:absolute;opacity:0}
+.kinds label:has(input:checked){border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.kinds b{font-family:var(--font-mono)}
+.field{display:grid;gap:4px}
+.field input{background:var(--card-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:7px 9px;width:100%}
+.dlg-foot{display:flex;gap:8px;justify-content:flex-end}
+.found{border:1px dashed var(--line);border-radius:var(--radius-md);padding:8px 10px;font-size:12px}
+
+/* ── Werkzeug im Frame (Beispiel: Display) ── */
+.frame{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;min-height:420px}
+.screens{display:flex;gap:14px;align-items:flex-end;justify-content:center;margin:20px 0 26px;flex-wrap:wrap}
+.screen{border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;font-family:var(--font-mono);font-size:12px;color:var(--muted);background:var(--card-2)}
+.screen.on{border-color:var(--m-disp);color:var(--ink);box-shadow:0 0 calc(14px*var(--glow)) color-mix(in srgb,var(--m-disp) 35%,transparent)}
+.screen.primary::after{content:"primary";position:absolute}
+.disp-list{display:grid;gap:8px;max-width:640px;margin:0 auto}
+.disp{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--card-2);border:1px solid var(--line);border-radius:var(--radius-md)}
+.disp .n{font-weight:600}
+.disp .d{color:var(--muted);font-size:12px}
+.disp .grow{flex:1;min-width:0}
+.note{margin-top:18px;font-size:12px;color:var(--muted)}
+
+@media (max-width:640px){
+  .bar{gap:10px;padding:0 10px}
+  .brand span{display:none}
+  .tiles{grid-template-columns:1fr}
+  .toggle{padding:8px 12px 8px 8px}
+  .kinds{grid-template-columns:1fr}
+  .table .hide-s{display:none}
+  main{padding:12px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="brand"><b>◆</b><span> STYKKER <b>HUB</b></span></div>
+    <nav id="nav" aria-label="Views">
+      <button data-view="hub" aria-current="page">Hub</button>
+      <span class="sep"></span>
+      <button class="mod" style="--m:var(--m-llm)" data-view="hub">LLM</button>
+      <button class="mod" style="--m:var(--m-sys)" data-view="hub">SYS</button>
+      <button class="mod" style="--m:var(--m-mesh)" data-view="hub">MeshShare</button>
+      <button class="mod" style="--m:var(--m-disp)" data-view="display">Display</button>
+      <span class="sep"></span>
+      <button class="mod" style="--m:var(--m-start)" data-view="hub">Starter</button>
+      <button class="mod" style="--m:var(--m-ext)" data-view="hub">StykkerHome</button>
+      <button class="mod off" style="--m:var(--m-ext)" data-view="hub">Qwen Code</button>
+      <span class="sep"></span>
+      <button data-view="modules">Modules</button>
+      <button data-view="hub">Devices</button>
+    </nav>
+    <div class="tools"><button class="btn sm" id="theme">Titan</button></div>
+  </div>
+</header>
+
+<main>
+
+<!-- ════════ Übersicht ════════ -->
+<section class="view show" id="hub">
+  <div class="head"><h1>Hub</h1><span class="muted">4 modules · 4 services · 1 service not answering · updated <span class="num">2 s</span> ago</span></div>
+
+  <div class="group"><span class="label">Stykker tools</span></div>
+  <div class="tiles">
+
+    <article class="tile" style="--m:var(--m-disp)">
+      <div class="tile-top"><h2>DISPLAY</h2><span class="what">Displays on this PC</span></div>
+      <div class="headline" id="disp-head">TV off</div>
+      <div class="lines" id="disp-line">2 of 3 displays on</div>
+      <div class="actions" id="disp-actions">
+        <button class="toggle" aria-pressed="true" data-disp="g5"><span class="sw"></span>Odyssey G5</button>
+        <button class="toggle" aria-pressed="true" data-disp="c27"><span class="sw"></span>C27q-35</button>
+        <button class="toggle" aria-pressed="false" data-disp="tv"><span class="sw"></span>SAMSUNG</button>
+      </div>
+      <div class="tile-foot"><button class="btn sm" data-go="display">Open</button><button class="btn sm quiet" data-go="display">Settings</button><button class="btn sm quiet">New tab</button><span class="src">module</span></div>
+    </article>
+
+    <article class="tile" style="--m:var(--m-llm)">
+      <div class="tile-top"><h2>LLM</h2><span class="what">Local model servers</span></div>
+      <div class="headline">qwen3-coder-30b · llama.cpp</div>
+      <div class="lines">Proxy on 17500 · 2 clients</div>
+      <div class="metrics">
+        <div class="metric"><div class="v">48.2</div><div class="k">tok/s</div></div>
+        <div class="metric"><div class="v">19.6 GB</div><div class="k">VRAM</div><div class="bar-track"><i style="width:82%"></i></div></div>
+        <div class="metric"><div class="v">312</div><div class="k">requests today</div></div>
+      </div>
+      <div class="actions"><button class="btn sm">Unload model</button></div>
+      <div class="tile-foot"><button class="btn sm">Open</button><button class="btn sm quiet">Settings</button><button class="btn sm quiet">New tab</button><span class="src">module</span></div>
+    </article>
+
+    <article class="tile" style="--m:var(--m-mesh)">
+      <div class="tile-top"><h2>MESHSHARE</h2><span class="what">Shared folder</span></div>
+      <div class="headline">Sending 3 files to 1 PC</div>
+      <div class="lines">2 PCs in the mesh · 1 outdated</div>
+      <div class="metrics">
+        <div class="metric"><div class="v">64 %</div><div class="k">progress</div><div class="bar-track"><i style="width:64%"></i></div></div>
+        <div class="metric"><div class="v">2/2</div><div class="k">PCs online</div></div>
+        <div class="metric"><div class="v">41 GB</div><div class="k">folder</div></div>
+      </div>
+      <div class="actions"><button class="toggle" aria-pressed="true"><span class="sw"></span>Sync</button></div>
+      <div class="tile-foot"><button class="btn sm">Open</button><button class="btn sm quiet">Settings</button><button class="btn sm quiet">New tab</button><span class="src">module</span></div>
+    </article>
+
+    <article class="tile" style="--m:var(--m-sys)">
+      <div class="tile-top"><h2>SYS</h2><span class="what">This machine and its processes</span></div>
+      <div class="headline">All normal</div>
+      <div class="lines">212 processes · 0 not responding · most CPU: llama-server</div>
+      <div class="metrics">
+        <div class="metric"><div class="v">14 %</div><div class="k">CPU</div><div class="bar-track"><i style="width:14%"></i></div></div>
+        <div class="metric"><div class="v">61 %</div><div class="k">GPU</div><div class="bar-track"><i style="width:61%"></i></div></div>
+        <div class="metric"><div class="v">38 %</div><div class="k">Memory</div><div class="bar-track"><i style="width:38%"></i></div></div>
+      </div>
+      <div class="tile-foot"><button class="btn sm">Open</button><button class="btn sm quiet">Settings</button><button class="btn sm quiet">New tab</button><span class="src">module</span></div>
+    </article>
+
+
+  </div>
+
+  <div class="group"><span class="label">Services</span><button class="btn sm quiet" data-add>+ Add a service</button></div>
+  <div class="tiles">
+    <article class="tile" style="--m:var(--m-start)">
+      <div class="tile-top"><h2>STARTER</h2><span class="what">Programs and updates · frame</span><span class="chip ok"><span class="lamp"></span>Reachable</span></div>
+      <div class="headline">5 of 6 programs running</div>
+      <div class="lines">1 update ready: StykkerHome 2.3.1</div>
+      <div class="actions"><button class="btn sm">Update StykkerHome</button><button class="btn sm">Start all</button></div>
+      <div class="tile-foot"><button class="btn sm">Open</button><button class="btn sm quiet">New tab</button><span class="src">built-in service · 17405</span></div>
+    </article>
+
+    <article class="tile" style="--m:var(--m-ext)">
+      <div class="tile-top"><h2>STYKKERHOME</h2><span class="what">Home server · frame</span><span class="chip ok"><span class="lamp"></span>Reachable</span></div>
+      <div class="headline">Speaks the contract</div>
+      <div class="lines">4 cameras · heating 21.5 °C</div>
+      <div class="actions"><button class="toggle" aria-pressed="false"><span class="sw"></span>Away mode</button></div>
+      <div class="tile-foot"><button class="btn sm">Open</button><button class="btn sm quiet">New tab</button><span class="src">stykker.json · frame</span></div>
+    </article>
+
+    <article class="tile" style="--m:var(--m-ext)">
+      <div class="tile-top"><h2>QWEN CODE</h2><span class="what">Coding agent · forward</span><span class="chip bad"><span class="lamp"></span>No answer</span></div>
+      <div class="hint">The target does not answer. Turn on Local Control in the app; the hub keeps its device token.</div>
+      <div class="tile-foot"><button class="btn sm">Open</button><span class="src">stykker.json · forward · 17450</span></div>
+    </article>
+
+    <article class="tile" style="--m:var(--m-ext)">
+      <div class="tile-top"><h2>ROUTER</h2><span class="what">Network · link</span><span class="chip ok"><span class="lamp"></span>Reachable</span></div>
+      <div class="hint">Opens in a new tab; the router forbids frames.</div>
+      <div class="tile-foot"><button class="btn sm">New tab</button><span class="src">stykker.json · link</span></div>
+    </article>
+  </div>
+</section>
+
+<!-- ════════ Modules ════════ -->
+<section class="view" id="modules">
+  <div class="head"><h1>Modules</h1><span class="muted">Stykker tools are modules inside the hub and always run. Turn one off to stop loading it (takes effect at the next start). Services come from stykker.json.</span></div>
+
+  <div class="panel scroll">
+    <span class="label">Stykker tools</span>
+    <table class="table">
+      <thead><tr><th>Module</th><th class="hide-s">Path</th><th class="hide-s">Own ports</th><th class="hide-s">Version</th><th>Load</th><th></th><th class="hide-s">Order</th></tr></thead>
+      <tbody>
+        <tr><td><span class="name" style="--m:var(--m-llm)">LLM</span></td><td class="mono hide-s">/llm/</td><td class="mono hide-s">17500, UDP 17501</td><td class="mono hide-s">0.9.3</td><td><button class="toggle" aria-pressed="true"><span class="sw"></span></button></td><td><button class="btn sm quiet">Settings</button></td><td class="hide-s"><span class="order"><button class="btn sm quiet">↑</button><button class="btn sm quiet">↓</button></span></td></tr>
+        <tr><td><span class="name" style="--m:var(--m-sys)">SYS</span></td><td class="mono hide-s">/sys/</td><td class="mono hide-s">–</td><td class="mono hide-s">0.5.0</td><td><button class="toggle" aria-pressed="true"><span class="sw"></span></button></td><td><button class="btn sm quiet">Settings</button></td><td class="hide-s"><span class="order"><button class="btn sm quiet">↑</button><button class="btn sm quiet">↓</button></span></td></tr>
+        <tr><td><span class="name" style="--m:var(--m-mesh)">MeshShare</span></td><td class="mono hide-s">/mesh/</td><td class="mono hide-s">17404, 17444</td><td class="mono hide-s">0.3.2</td><td><button class="toggle" aria-pressed="true"><span class="sw"></span></button></td><td><button class="btn sm quiet">Settings</button></td><td class="hide-s"><span class="order"><button class="btn sm quiet">↑</button><button class="btn sm quiet">↓</button></span></td></tr>
+        <tr><td><span class="name" style="--m:var(--m-disp)">Display</span></td><td class="mono hide-s">/display/</td><td class="mono hide-s">–</td><td class="mono hide-s">0.1.0</td><td><button class="toggle" aria-pressed="true"><span class="sw"></span></button></td><td><button class="btn sm quiet">Settings</button></td><td class="hide-s"><span class="order"><button class="btn sm quiet">↑</button><button class="btn sm quiet">↓</button></span></td></tr>
+      </tbody>
+    </table>
+    <p class="hint">A new Stykker tool is a project with <span class="mono">IStykkerModule</span> and one line in the host. No own program, no own port for the page.</p>
+  </div>
+
+  <div class="panel scroll" style="margin-top:var(--gap)">
+    <div class="head" style="margin:0 0 6px"><span class="label">Services</span><button class="btn sm primary" data-add>Add a service</button></div>
+    <table class="table">
+      <thead><tr><th>Service</th><th>Kind</th><th>State</th><th class="hide-s">Address</th><th class="hide-s">Who sees it</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><span class="name" style="--m:var(--m-start)">Starter</span></td><td><span class="kind">frame</span></td><td><span class="chip ok"><span class="lamp"></span>Reachable</span></td><td class="mono hide-s">http://127.0.0.1:17405/</td><td class="hide-s">built in · admins of “starter”</td><td><button class="btn sm quiet">Edit</button></td></tr>
+        <tr><td><span class="name" style="--m:var(--m-ext)">StykkerHome</span></td><td><span class="kind">frame</span></td><td><span class="chip ok"><span class="lamp"></span>Reachable</span></td><td class="mono hide-s">http://192.0.2.10:17000/</td><td class="hide-s">admins of “home”</td><td><button class="btn sm quiet">Edit</button></td></tr>
+        <tr><td><span class="name off" style="--m:var(--m-ext)">Qwen Code</span></td><td><span class="kind">forward</span></td><td><span class="chip bad"><span class="lamp"></span>No answer</span></td><td class="mono hide-s">:17450 → 192.0.2.10:16001</td><td class="hide-s">admins of “qwen”</td><td><button class="btn sm quiet">Edit</button></td></tr>
+        <tr><td><span class="name" style="--m:var(--m-ext)">Router</span></td><td><span class="kind">link</span></td><td><span class="chip ok"><span class="lamp"></span>Reachable</span></td><td class="mono hide-s">http://192.0.2.1/</td><td class="hide-s">admins of “router”</td><td><button class="btn sm quiet">Edit</button></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ════════ Display im Frame ════════ -->
+<section class="view" id="display">
+  <div class="head"><h1>Display</h1><span class="muted">The module's page at <span class="mono">/display/</span>, inside the hub. The same switches as the hub's tray menu “Displays”.</span></div>
+  <div class="frame">
+    <div class="screens" id="screens">
+      <div class="screen" data-s="tv" style="width:192px;height:108px">SAMSUNG · off</div>
+      <div class="screen on" data-s="g5" style="width:128px;height:72px">Odyssey G5</div>
+      <div class="screen on" data-s="c27" style="width:128px;height:72px">C27q-35</div>
+    </div>
+    <div class="disp-list">
+      <div class="disp"><div class="grow"><div class="n">SAMSUNG</div><div class="d mono">3840 × 2160 · left of Odyssey G5 · remembered</div></div><button class="toggle" aria-pressed="false" data-disp="tv"><span class="sw"></span><span class="t">Off</span></button></div>
+      <div class="disp"><div class="grow"><div class="n">Odyssey G5</div><div class="d mono">2560 × 1440 · primary</div></div><button class="toggle" aria-pressed="true" data-disp="g5"><span class="sw"></span><span class="t">On</span></button></div>
+      <div class="disp"><div class="grow"><div class="n">C27q-35</div><div class="d mono">2560 × 1440</div></div><button class="toggle" aria-pressed="true" data-disp="c27"><span class="sw"></span><span class="t">On</span></button></div>
+    </div>
+    <p class="note">The choice is remembered and set again after a restart. The last display that is on cannot be turned off. A viewer sees the switches but cannot use them.</p>
+  </div>
+</section>
+
+</main>
+
+<!-- ════════ Dialog: Dienst hinzufügen ════════ -->
+<dialog id="add">
+  <form method="dialog" class="dlg">
+    <h1 style="font-size:17px">Add a service</h1>
+    <div class="kinds">
+      <label><input type="radio" name="kind" value="link"><b>link</b><span class="muted">Opens in a new tab. Works with anything.</span></label>
+      <label><input type="radio" name="kind" value="frame" checked><b>frame</b><span class="muted">Shown under the bar. The service must allow frames.</span></label>
+      <label><input type="radio" name="kind" value="forward"><b>forward</b><span class="muted">The hub forwards on its own port and adds a token.</span></label>
+    </div>
+    <div class="field"><span class="label">Name</span><input placeholder="e.g. StykkerHome" value="StykkerHome"></div>
+    <div class="field" data-for="link frame"><span class="label">Address</span><input class="mono" placeholder="http://<address>:<port>/" value="http://192.0.2.10:17000/"></div>
+    <div class="field" data-for="forward" hidden><span class="label">Local Control URL</span><input class="mono" placeholder="http://<address>:<port>/#token=…"></div>
+    <div class="field" data-for="forward" hidden><span class="label">Port the hub opens</span><input class="mono" placeholder="17451" inputmode="numeric"></div>
+    <div class="found" data-for="link frame">Checked: <b>answers</b> · allows frames from the hub · speaks the Stykker contract <span class="mono">v1</span> – the tile will show its values and actions.</div>
+    <p class="hint">Only this PC and devices that are admin for this service see it.</p>
+    <div class="dlg-foot"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="ok">Add</button></div>
+  </form>
+</dialog>
+
+<script>
+(function () {
+  var views = document.querySelectorAll(".view");
+  function go(id) {
+    if (!document.getElementById(id)) id = "hub";
+    views.forEach(function (v) { v.classList.toggle("show", v.id === id); });
+    document.querySelectorAll("nav button").forEach(function (b) {
+      var cur = (b.dataset.view === id) && (id !== "hub" || b.textContent === "Hub");
+      if (cur) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+    scrollTo(0, 0);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-view],[data-go]");
+    if (b) go(b.dataset.view || b.dataset.go);
+    if (e.target.closest("[data-add]")) document.getElementById("add").showModal();
+  });
+  go(location.hash.slice(1) || "hub");
+  addEventListener("hashchange", function () { go(location.hash.slice(1) || "hub"); });
+
+  // Thema
+  var theme = document.getElementById("theme");
+  theme.onclick = function () {
+    var t = document.documentElement.dataset.theme === "dark" ? "titan" : "dark";
+    document.documentElement.dataset.theme = t;
+    theme.textContent = t === "dark" ? "Titan" : "Dark";
+  };
+
+  // Display-Schalter: Kachel und Seite zeigen denselben Zustand; der letzte aktive bleibt an.
+  var on = { g5: true, c27: true, tv: false };
+  var names = { g5: "Odyssey G5", c27: "C27q-35", tv: "SAMSUNG" };
+  function drawDisplays() {
+    var count = Object.keys(on).filter(function (k) { return on[k]; }).length;
+    document.querySelectorAll("[data-disp]").forEach(function (t) {
+      var k = t.dataset.disp;
+      t.setAttribute("aria-pressed", on[k] ? "true" : "false");
+      t.disabled = on[k] && count <= 1;
+      var label = t.querySelector(".t"); if (label) label.textContent = on[k] ? "On" : "Off";
+    });
+    document.querySelectorAll("[data-s]").forEach(function (s) {
+      var k = s.dataset.s;
+      s.classList.toggle("on", on[k]);
+      s.textContent = names[k] + (on[k] ? "" : " · off");
+    });
+    document.getElementById("disp-head").textContent = on.tv ? "TV on" : "TV off";
+    document.getElementById("disp-line").textContent = count + " of 3 displays on";
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-disp]");
+    if (t && !t.disabled) { on[t.dataset.disp] = !on[t.dataset.disp]; drawDisplays(); return; }
+    var g = e.target.closest(".toggle:not([data-disp])");
+    if (g && !g.disabled) g.setAttribute("aria-pressed", g.getAttribute("aria-pressed") === "true" ? "false" : "true");
+  });
+  drawDisplays();
+
+
+  // Dialog: Felder je Art
+  document.querySelectorAll('#add input[name="kind"]').forEach(function (r) {
+    r.onchange = function () {
+      document.querySelectorAll("#add [data-for]").forEach(function (f) {
+        f.hidden = f.dataset.for.split(" ").indexOf(r.value) < 0;
+      });
+    };
+  });
+})();
+</script>
+</body>
+</html>

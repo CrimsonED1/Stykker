@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StykkerZip.Core/StykkerZip.Core.csproj" />
+    <Project Path="src/StykkerZip.UI/StykkerZip.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StykkerZip.Tests/StykkerZip.Tests.csproj" />
+  </Folder>
+</Solution>

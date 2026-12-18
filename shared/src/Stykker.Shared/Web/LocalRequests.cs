@@ -15,12 +15,14 @@ public static class LocalRequests
         return site.Length == 0 || site == "same-origin";
     }
 
-    // Fremde Herkunft: 403, und die Aktion läuft nicht. Ergebnisse: 200, oder 409, wenn sie nicht geklappt hat.
+    // Fremde Herkunft: 403, und die Aktion läuft nicht. Ergebnisse: 200, oder 409, wenn sie nicht geklappt hat; 400, wenn
+    // schon die Eingabe nicht taugte (ActionResult.Invalid).
     public static IResult Guarded(HttpContext ctx, Func<ActionResult> action)
     {
         if (!SameOrigin(ctx))
             return Results.Json(new ActionResult(false, "Refused: that request did not come from this page."), statusCode: StatusCodes.Status403Forbidden);
         var result = action();
-        return Results.Json(result, statusCode: result.Ok ? StatusCodes.Status200OK : StatusCodes.Status409Conflict);
+        return Results.Json(result, statusCode: result.Ok ? StatusCodes.Status200OK
+            : result.BadInput ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
     }
 }

@@ -1,0 +1,42 @@
+@* Die Hülle der Seiten: Themenwahl am <html>, die Stile aus dem gemeinsamen Design-System (unter /ds aus
+   shared\design-system geliefert) und die eigene Ergänzung app.css.
+   "shell" ist die Klasse des Design-Systems für Fenster ohne Grafikkarte – das Fenster setzt sie über ?shell=1. *@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>StykkerSYS</title>
+    <link rel="icon" href="/ds/assets/Logos/app-icon.png" />
+    <link rel="stylesheet" href="/ds/tokens.css" />
+    <link rel="stylesheet" href="/ds/components/bundle.css" />
+    <link rel="stylesheet" href="/ds/components/hardware.css" />
+    <link rel="stylesheet" href="app.css" />
+    @* Läuft vor dem ersten Zeichnen: die gemerkte Themenwahl und "shell" (Fenster ohne Grafikkarte) am <html>. *@
+    <script>
+        try {
+            const theme = localStorage.getItem("stykkersys.theme");
+            if (theme) document.documentElement.dataset.theme = theme;
+        } catch { }
+        if (new URLSearchParams(location.search).has("shell")) document.documentElement.classList.add("shell");
+        // In der Zentrale (Frame): ohne eigene Marke, im Thema der Zentrale – das dort gewählte, nicht das hier gemerkte.
+        const query = new URLSearchParams(location.search);
+        if (query.has("embed")) document.documentElement.classList.add("embed");
+        if (query.get("theme") === "dark" || query.get("theme") === "titan") document.documentElement.dataset.theme = query.get("theme");
+    </script>
+</head>
+<body>
+    <DynamicComponent Type="Page" />
+    <script src="/ds/components/bundle.js"></script>
+    <script src="/ds/components/edges.js"></script>
+    <script src="sys.js"></script>
+    <script src="disks.js"></script>
+    <script src="overview.js"></script>
+</body>
+</html>
+
+@code {
+    // Die Seite in der Hülle (Processes, Overview, Disks). Gerendert über SysWeb.RenderAsync, ohne Router: so läuft
+    // dieselbe Seite in StykkerSYS-Server (unter /) und als Modul in der Zentrale (unter /sys/).
+    [Parameter] public Type Page { get; set; } = default!;
+}

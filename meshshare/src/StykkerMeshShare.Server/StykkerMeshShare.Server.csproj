@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- StykkerMeshShare-Server: der Abgleich des geteilten Ordners mit den anderen PCs und die Web-Oberfläche
+       (Dropzone, Sync-Status) auf Port 17404. Das Fenster (StykkerMeshShare.exe) zeigt dieselben Seiten. -->
+  <PropertyGroup>
+    <!-- net10.0 und Exe wie bei StykkerSYS: nur so bindet das SDK blazor.web.js ein. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StykkerMeshShare-Server</AssemblyName>
+    <RootNamespace>StykkerMeshShare.Server</RootNamespace>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StykkerMeshShare.Web\StykkerMeshShare.Web.csproj" />
+    <ProjectReference Include="..\StykkerMeshShare.Core\StykkerMeshShare.Core.csproj" />
+    <ProjectReference Include="..\..\..\shared\src\Stykker.Shared\Stykker.Shared.csproj" />
+  </ItemGroup>
+
+  <!-- Beim Veröffentlichen kommt das Design-System als Ordner design-system neben das Programm. Der Starter kopiert
+       den Programmordner nach %LOCALAPPDATA%; dort fände der Server die Monorepo nicht mehr (DesignSystemHost sucht
+       zuerst neben dem Programm). Beim Entwickeln gilt weiter die Fassung aus shared/design-system. -->
+  <Target Name="CopyDesignSystemOnPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <DesignSystemFile Include="..\..\..\shared\design-system\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DesignSystemFile)" DestinationFiles="@(DesignSystemFile->'$(PublishDir)design-system\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

@@ -1,0 +1,67 @@
+/* StykkerSYS — nur was das Design-System nicht hergibt: die Werkzeugzeile über der Liste, die Spaltenbreiten der
+   Prozessliste und die Zeilenmenüs. Farben, Maße, Schriften und Formen kommen ausschließlich aus tokens.css/bundle.css. */
+/* Passt das Suchfeld nicht mehr ganz neben die Sortierung (Handy), rutscht die Sortierung in die nächste Zeile,
+   statt den Platzhalter abzuschneiden. */
+.sys-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 2px}
+.sys-tools .search{flex:1 1 180px}
+.sys-note{margin:0 0 10px}
+/* Keine Antwort (sys.js, SysStale): ein schmaler Streifen über der Seite */
+.sys-stale{margin:0 0 10px;padding:8px 12px;border:1px solid var(--warn);border-radius:var(--radius);color:var(--ink);background:color-mix(in srgb,var(--warn) 12%,transparent);font-size:var(--t-sm)}
+.sys-note .more{display:none}
+
+/* Die Liste hat zehn Spalten: Zeichen, Name, PID, CPU, Speicher, GPU, VRAM und Threads, Zustand, CPU-Zeit, Aktionen.
+   Die Aktionen sind die zehnte Spalte; die Priorität steht als kleines Zeichen neben dem Namen, wenn sie nicht Normal ist. */
+#procs .req{grid-template-columns:20px minmax(0,1.3fr) 72px minmax(50px,1fr) 52px 52px 86px 22px 40px 26px}
+#procs .req .act{padding:0;height:20px;width:22px;justify-content:center;font-size:12px}
+#procs .req .menu>div{right:0;left:auto;min-width:240px}
+#procs .req .mdl .chipi{height:18px;padding:0 5px;flex:none;overflow:visible}   /* der Name kürzt sich, das Zeichen nicht ("BelowNo…" am Handy) */
+/* Die Kopfzeile hat keine Symbole, die VRAM und Threads trennen: der Abstand kommt von hier. */
+#procs .req.head .ex>span+span{margin-left:10px;white-space:nowrap}
+
+/* Gruppenzeile: Winkel zum Aufklappen, „×N" statt Prioritätszeichen, und die Mitglieder leicht eingerückt. */
+#procs .req.grp{background:color-mix(in srgb,var(--acc) 4%,transparent)}
+#procs .req .chev{padding:0;width:18px;height:18px;min-width:18px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:var(--t-xs);line-height:1}
+#procs .req .chev:hover{color:var(--ink);background:transparent}
+#procs .req .mdl .chipi.cnt{color:var(--acc-t)}   /* Textfarbe des Akzents: in Titan dunkler (vorher 2,8 : 1) */
+/* Titan: kleine Zeichen in der Zeile auf dem dunkleren Zeilengrund mit etwas Tinte, sonst knapp unter 4,5 : 1 */
+[data-theme="titan"] #procs .req .mdl .chipi.cnt{color:color-mix(in srgb,var(--acc-t) 75%,var(--ink))}
+[data-theme="titan"] #procs .req .mdl .chipi.warnc{color:color-mix(in srgb,var(--warn) 75%,var(--ink))}
+#procs .req.child .cl{margin-left:14px}
+#procs .req.child .mdl{opacity:.9}
+
+/* Die Laufwerkseite (/disks) hat das Aussehen der Hardware-Bausteine (hw-*, components/hardware.css); hier steht nichts mehr. */
+
+/* In der Zentrale (Frame, ?embed=1): die Marke und die Themenwahl stehen schon in deren Leiste. */
+.embed .top .brand,.embed .top .seg[aria-label="Theme"]{display:none}
+/* Der Reiter „Hub“ führt in die Zentrale – im Frame ist man schon dort (und am Handy zeigt 127.0.0.1 aufs Handy). */
+.embed .top nav a[title^="StykkerHub"]{display:none}
+
+/* Handy: das Raster oben hat 10 Spalten, das Design-System blendet am Handy einige Zellen aus – dann rutscht alles
+   und der Name verschwindet. Darum hier ein eigenes Raster mit dem Wichtigsten: Symbol, Name, CPU %, Speicher, Menü.
+   Zellen je Zeile: 1 Symbol, 2 Name, 3 PID, 4 CPU, 5 Speicher, 6 GPU, 7 VRAM/Threads, 8 Zustand, 9 CPU-Zeit, 10 Menü. */
+@media (max-width:640px){
+  #procs .req{grid-template-columns:18px minmax(0,1fr) 44px 58px 26px;gap:8px}
+  #procs .req>:nth-child(3),#procs .req>:nth-child(6),#procs .req>:nth-child(7),
+  #procs .req>:nth-child(8),#procs .req>:nth-child(9){display:none}
+  #procs .req>.dur,#procs .req.head>:nth-child(4){display:flex;justify-content:flex-end}
+  #procs .req .dur .bar{display:none}
+  #procs .req>:nth-child(5){display:block;text-align:right;font:var(--t-xs) var(--mono)}
+  /* Der Hinweis zu nicht gelisteten Prozessen: am Handy kleiner, damit die Liste nicht erst unter der Hälfte beginnt */
+  .sys-note{padding:8px 10px;font-size:var(--t-xs);line-height:1.4}
+  #procs .req.child .cl{margin-left:0}
+  /* Der Hinweis: nur der erste Satz, „Why?“ klappt die Begründung auf (sys.js) */
+  .sys-note .why{display:none}
+  .sys-note.open .why{display:inline}
+  .sys-note .more{display:inline;border:0;background:none;padding:0 0 0 4px;color:var(--acc-t);font:inherit;cursor:pointer;text-decoration:underline}
+}
+/* Finger: Zeilenmenü und Aufklapp-Winkel groß genug zum Treffen; die Menüspalte wird dafür breiter. */
+@media (pointer:coarse){
+  /* Umschalter, Reiter und Suche mindestens 44 px hoch */
+  .seg button{height:44px}
+  .search input{height:44px}
+  #procs .req .act{width:36px;height:36px}
+  #procs .req .chev{width:32px;height:32px;min-width:32px;font-size:var(--t-sm)}
+}
+@media (pointer:coarse) and (max-width:640px){
+  #procs .req{grid-template-columns:18px minmax(0,1fr) 44px 58px 36px}
+}

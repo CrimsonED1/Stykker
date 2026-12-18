@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Die Prüfung ohne Oberfläche: Teile finden, 7-Zip aufrufen, Inhaltsverzeichnis lesen, Teile bewerten. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>StykkerZip.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>

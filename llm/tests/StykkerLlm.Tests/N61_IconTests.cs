@@ -7,7 +7,7 @@ namespace StykkerLlm.Tests;
 public class N61_IconTests
 {
     private static string Src(params string[] parts) =>
-        Path.Combine(new[] { AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "StykkerLlm.Server" }.Concat(parts).ToArray());
+        Path.Combine(new[] { AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "StykkerLlm.Web" }.Concat(parts).ToArray());
 
     private static HashSet<string> SpriteIds()
     {

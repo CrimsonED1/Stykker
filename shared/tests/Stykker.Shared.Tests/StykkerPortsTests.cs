@@ -15,6 +15,16 @@ public class StykkerPortsTests
     }
 
     [Fact]
+    public void Over_https_every_tool_sits_40_ports_higher()
+    {
+        Assert.Equal(17440, StykkerPorts.OverHttps(StykkerPorts.Hub));
+        Assert.Equal(StykkerPorts.MeshShareHttps, StykkerPorts.OverHttps(StykkerPorts.MeshShare));
+        Assert.Equal(17441, StykkerPorts.ForScheme("https", StykkerPorts.Llm));
+        Assert.Equal(17401, StykkerPorts.ForScheme("http", StykkerPorts.Llm));
+        Assert.Equal("'self' https://pc:17440", Stykker.Shared.Web.FrameAncestors.Policy("https", "pc:17441", StykkerPorts.Hub));
+    }
+
+    [Fact]
     public void The_default_hub_list_uses_the_fixed_ports()
     {
         var defaults = HubModules.Defaults.ToDictionary(m => m.Id, m => m.Port);

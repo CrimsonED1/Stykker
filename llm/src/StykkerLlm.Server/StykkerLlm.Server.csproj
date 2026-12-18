@@ -14,9 +14,12 @@
     <ApplicationIcon>../../assets/app.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <!-- Die Seiten liegen in StykkerLlm.Web; die Blazor-Laufzeit (_framework/blazor.web.js) liefert dieser Host -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\StykkerLlm.Web\StykkerLlm.Web.csproj" />
     <ProjectReference Include="..\StykkerLlm.Core\StykkerLlm.Core.csproj" />
     <ProjectReference Include="..\StykkerLlm.Platform.Windows\StykkerLlm.Platform.Windows.csproj" />
   </ItemGroup>

@@ -8,7 +8,7 @@ namespace StykkerLlm.Tests;
 public class N111_FormLabelTests
 {
     private static string Src(params string[] parts) =>
-        Path.Combine(new[] { AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "StykkerLlm.Server" }.Concat(parts).ToArray());
+        Path.Combine(new[] { AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "StykkerLlm.Web" }.Concat(parts).ToArray());
 
     private static readonly Regex Field = new(@"<(input|select|textarea)\b(?:=>|[^>])*>", RegexOptions.Compiled);   // => einer Lambda im Attribut beendet das Tag nicht
     private static readonly Regex Id = new(@"\bid=""([^""@]+)""", RegexOptions.Compiled);

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- StykkerDisplay.exe: die App allein, mit Tray. Die Logik steht in StykkerDisplay.Core; dieselbe Logik lädt die
+       Zentrale als Modul (StykkerDisplay.Module). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StykkerDisplay</AssemblyName>
+    <RootNamespace>StykkerDisplay</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StykkerDisplay.Core\StykkerDisplay.Core.csproj" />
+  </ItemGroup>
+
+</Project>

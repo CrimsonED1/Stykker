@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- StykkerHub-Server: die Messwerte dieser Maschine als Web-Oberfläche (Blazor Server, Port 17400) mit
+       Tray-Symbol. Nur auf 127.0.0.1 erreichbar. Das Fenster (StykkerHub.exe) zeigt dieselben Seiten. -->
+  <PropertyGroup>
+    <!-- net10.0 statt net10.0-windows: nur so bindet das SDK blazor.web.js ein (Tray-Symbol folgt ohne WinForms) -->
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Exe statt WinExe: mit WinExe bindet das SDK blazor.web.js nicht ein. Das Fenster startet den Server ohne
+         Konsolenfenster. -->
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StykkerHub-Server</AssemblyName>
+    <RootNamespace>StykkerHub.Server</RootNamespace>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StykkerHub.Core\StykkerHub.Core.csproj" />
+    <ProjectReference Include="..\StykkerHub.Platform.Windows\StykkerHub.Platform.Windows.csproj" />
+    <ProjectReference Include="..\..\..\shared\src\Stykker.Shared\Stykker.Shared.csproj" />
+    <!-- Die Stykker-Werkzeuge als Module im Prozess (docs/plan-hub-module.md); die Liste steht in Program.cs -->
+    <ProjectReference Include="..\..\..\display\src\StykkerDisplay.Module\StykkerDisplay.Module.csproj" />
+    <ProjectReference Include="..\..\..\scan\src\StykkerScan.Module\StykkerScan.Module.csproj" />
+    <ProjectReference Include="..\..\..\sys\src\StykkerSys.Web\StykkerSys.Web.csproj" />
+    <ProjectReference Include="..\..\..\meshshare\src\StykkerMeshShare.Web\StykkerMeshShare.Web.csproj" />
+    <!-- StykkerLLM läuft als zweite Web-Anwendung in diesem Prozess (LlmModule); seine Seiten liegen unter _content/StykkerLlm.Web -->
+    <ProjectReference Include="..\..\..\llm\src\StykkerLlm.Web\StykkerLlm.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />
+  </ItemGroup>
+
+  <!-- Das Design-System wird nicht eingebunden: der Server liefert es zur Laufzeit unter /ds aus seiner Quelle
+       (umstellbar über den Schalter design-system). Beim Entwickeln ist das shared/design-system der Monorepo. Beim
+       Veröffentlichen kommt es als Ordner design-system neben das Programm, wie bei MeshShare: der Starter kopiert den
+       Programmordner nach %LOCALAPPDATA%, und DesignSystemHost nimmt zuerst den Ordner neben dem Programm. Ohne diese
+       Kopie blieb dort eine alte Fassung liegen, und neue Stile (etwa hw-opt in hardware.css) kamen nie an. -->
+  <Target Name="CopyDesignSystemOnPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <DesignSystemFile Include="..\..\..\shared\design-system\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DesignSystemFile)" DestinationFiles="@(DesignSystemFile->'$(PublishDir)design-system\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StykkerHub.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -2,7 +2,7 @@ using Stykker.Pairing;
 
 namespace StykkerLlm.Core;
 
-// Die Kopplung von StykkerLLM an die gemeinsame Ablage (shared/Stykker.Pairing): eine pairing.dat für HUD, SYS und LLM.
+// Die Kopplung von StykkerLLM an die gemeinsame Ablage (shared/Stykker.Pairing): eine pairing.dat für Hub, SYS und LLM.
 // Hier entsteht der Dienst für einen Datenordner: die Ablage öffnen und die alten Dateien aus dem Datenordner (access.dat,
 // hosts.dat) einmal übernehmen. Die Ablage merkt sich, was übernommen ist, so kommt nichts doppelt oder zurück.
 public static class SharedPairing

@@ -46,10 +46,18 @@ public sealed class ServerDiscovery
     private readonly Func<DateTime> _now;
     private readonly Dictionary<(int Pid, long Start), ProcEntry> _procs = new();
     private readonly Dictionary<(int Pid, long Start, int Port), ProbeState> _states = new();
+    // Wann ein Port (Prozess + Startzeit + Port) zum ersten Mal lauschend gesehen wurde. Fremde Ports werden erst nach
+    // SettleTime geprüft: kurzlebige Ports anderer Programme (z. B. vstest.console, das auf testhost wartet) verkraften
+    // keine fremde Verbindung, und ein echter Modell-Server lauscht ohnehin länger.
+    private readonly Dictionary<(int Pid, long Start, int Port), DateTime> _firstSeen = new();
+    private bool _firstRunDone;
 
     public TimeSpan ProbeTimeout { get; set; } = TimeSpan.FromMilliseconds(1500);
     public TimeSpan RetryAfter { get; set; } = TimeSpan.FromSeconds(15);
     public int MaxParallelProbes { get; set; } = 6;
+    // Wie lange ein neuer Port lauschen muss, bevor er geprüft wird. Ports, die schon beim ersten Durchlauf lauschen,
+    // gelten als stabil (sie liefen schon vorher); llama-server wird am Namen sofort erkannt.
+    public TimeSpan SettleTime { get; set; } = TimeSpan.FromSeconds(5);
     // Anzahl gesendeter Proben seit dem Start (Tests und Diagnose)
     public int ProbesSent => _probesSent;
     private int _probesSent;
@@ -100,6 +108,7 @@ public sealed class ServerDiscovery
         if (exe.StartsWith("StykkerLLM", StringComparison.OrdinalIgnoreCase) || exe.Equals("stykker", StringComparison.OrdinalIgnoreCase)) return true;
         // Die Tray-Anwendung "ollama app" hat einen eigenen Oberflächen-Port, der /api/version beantwortet, aber kein Server ist
         if (exe.StartsWith("ollama app", StringComparison.OrdinalIgnoreCase) || exe.StartsWith("ollama-app", StringComparison.OrdinalIgnoreCase)) return true;
+        if (IsTestPlatform(e)) return true;
         if (exe is "python" or "pythonw" or "python3" or "py" || exe.StartsWith("python3.", StringComparison.Ordinal))
         {
             var toks = CmdLine.Split(e.Details?.CommandLine);
@@ -149,6 +158,21 @@ public sealed class ServerDiscovery
                 && ProcPath.Stem(toks[i + 1]).Equals("basalt", StringComparison.OrdinalIgnoreCase)) return true;
         }
         return false;
+    }
+
+    // Die Testplattform von .NET (dotnet test): vstest.console lauscht kurz auf einem freien Port, bis testhost sich meldet.
+    // Eine Probe, die sich dort vorher verbindet und wieder trennt, beendet diesen Port – testhost kommt dann nie an und
+    // „dotnet test" hängt bis zum Timeout (live gefunden 2026-12-08: „Fehler beim Verhandeln des Protokolls").
+    internal static bool IsTestPlatform(ProcEntry e)
+    {
+        if (e.ExeName.Equals("testhost", StringComparison.OrdinalIgnoreCase) || e.ExeName.StartsWith("testhost.", StringComparison.OrdinalIgnoreCase)
+            || e.ExeName.Equals("vstest.console", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (!e.ExeName.Equals("dotnet", StringComparison.OrdinalIgnoreCase)) return false;
+        var line = e.Details?.CommandLine ?? "";
+        return line.Contains("vstest.console.dll", StringComparison.OrdinalIgnoreCase)
+            || line.Contains("testhost.dll", StringComparison.OrdinalIgnoreCase)
+            || line.Contains("datacollector.dll", StringComparison.OrdinalIgnoreCase);
     }
 
     // Der Wert hinter „-m": ein Modulname wie „strata.server“ (Punkt, kein Pfad) oder ein Dateipfad wie
@@ -203,9 +227,10 @@ public sealed class ServerDiscovery
     }
 
     // Programme, deren Kommandozeile schon vor der Probe nötig ist: llama-server (Name genügt), python (-m ausschließen),
-    // ollama (Runner erkennen). Alle anderen werden erst nach einer positiven Probe tiefer gelesen.
+    // ollama (Runner erkennen), dotnet (die Testplattform ausschließen, IsTestPlatform). Alle anderen werden erst nach
+    // einer positiven Probe tiefer gelesen.
     internal static bool NeedsCommandLineFirst(string exeName) =>
-        IsLlamaName(exeName) || exeName.StartsWith("ollama", StringComparison.OrdinalIgnoreCase) ||
+        IsLlamaName(exeName) || exeName.StartsWith("ollama", StringComparison.OrdinalIgnoreCase) || exeName == "dotnet" ||
         exeName is "python" or "pythonw" or "python3" or "py" || exeName.StartsWith("python3.", StringComparison.Ordinal);
 
     // API-Schlüssel aus --api-key, --api-key=, --api-key-file oder LLAMA_ARG_API_KEY. Bei mehreren Schlüsseln (Komma) der erste.
@@ -270,6 +295,12 @@ public sealed class ServerDiscovery
             if (!pidStart.ContainsKey(g.Key.Pid)) pidStart[g.Key.Pid] = _platform.ProcessStartTicks(g.Key.Pid) ?? 0;
         foreach (var k in _procs.Keys.Where(k => !pidStart.TryGetValue(k.Pid, out var s) || s != k.Start).ToList()) _procs.Remove(k);
         foreach (var k in _states.Keys.Where(k => !pidStart.TryGetValue(k.Pid, out var s) || s != k.Start).ToList()) _states.Remove(k);
+        // Ports, die nicht mehr lauschen, vergessen: lauscht derselbe Port später wieder, beginnt die Wartezeit neu
+        var listening = groups.Select(g => (g.Key.Pid, pidStart[g.Key.Pid], g.Key.Port)).ToHashSet();
+        foreach (var k in _firstSeen.Keys.Where(k => !listening.Contains(k)).ToList()) _firstSeen.Remove(k);
+        var now = _now();
+        bool firstRun = !_firstRunDone;
+        _firstRunDone = true;
 
         var found = new List<Candidate>();
         var toProbe = new List<Candidate>();
@@ -289,6 +320,8 @@ public sealed class ServerDiscovery
             var key = (pid, start, port);
             _states.TryGetValue(key, out var st);
             var cand = new Candidate(pid, start, port, host, proc, "probe", st?.Props, st?.Kind ?? BackendKind.LlamaCpp, st?.Version);
+            if (!_firstSeen.TryGetValue(key, out var seen)) _firstSeen[key] = seen = firstRun ? DateTime.MinValue : now;
+            if (st == null && now - seen < SettleTime) continue;   // noch zu neu: beim nächsten Durchlauf wieder
             if (st == null) toProbe.Add(cand);
             else if (st.Verdict == ProbeVerdict.Yes) found.Add(cand);
             else if (st.Verdict == ProbeVerdict.Retry && st.Attempts < MaxProbeAttempts && _now() - st.At >= RetryAfter) toProbe.Add(cand);

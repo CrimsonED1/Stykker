@@ -7,7 +7,7 @@ namespace StykkerLlm.Tests;
 public class N113_ShortcutTests
 {
     private static string UiJs() => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-        "src", "StykkerLlm.Server", "wwwroot", "ui.js"));
+        "src", "StykkerLlm.Web", "wwwroot", "ui.js"));
 
     [TestMethod]
     public void Browser_HasNoShellOnlyKeys()

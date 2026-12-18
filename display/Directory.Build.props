@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- Gemeinsame Metadaten. Nur Metadaten: kein Verhalten. -->
+  <PropertyGroup>
+    <Version Condition="'$(Version)' == ''">0.1.0</Version>
+    <Authors>CrimsonED1</Authors>
+    <Company>CrimsonED1</Company>
+    <Product>Stykker Display</Product>
+    <Copyright>Copyright (c) CrimsonED1</Copyright>
+    <Description>Turns single displays on and off from the tray and keeps the choice across restarts.</Description>
+    <Deterministic>true</Deterministic>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+</Project>

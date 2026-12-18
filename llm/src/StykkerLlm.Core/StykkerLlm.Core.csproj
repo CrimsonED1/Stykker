@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="StykkerLlm.Tests" />
-    <!-- Kopplung für alle Module (Geräte, Rollen, Hosts), eine pairing.dat für HUD, SYS und LLM -->
+    <!-- Kopplung für alle Module (Geräte, Rollen, Hosts), eine pairing.dat für Hub, SYS und LLM -->
     <ProjectReference Include="..\..\..\shared\src\Stykker.Pairing\Stykker.Pairing.csproj" />
     <!-- Laufwerksdaten (Disk-Records) gemeinsam mit SYS: shared/src/Stykker.Shared/Disk -->
     <ProjectReference Include="..\..\..\shared\src\Stykker.Shared\Stykker.Shared.csproj" />

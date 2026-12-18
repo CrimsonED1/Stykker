@@ -1,0 +1,27 @@
+@* Gestapelter Balken der Hardware-Leiste (ShareBar, bei LLM ModelShares): je Modell-Server ein Stück in seiner Farbe, dann der Rest des
+   PCs grau gestreift, dahinter frei. Darunter die Zahlen in denselben Farben; der Tooltip nennt die Modelle beim Namen. *@
+@{
+    var tip = Strings.HwShareTip(What, Bar.Parts.Select(m => (m.Name, Fmt(m.Value))), Fmt(Bar.Rest));
+}
+<div class="hw-bar hw-share" title="@tip">
+    @foreach (var m in Bar.Parts)
+    {
+        <i style="--w:@W(m.Value)%;background:@m.Color"></i>
+    }
+    @if (Bar.Rest > 0) { <i class="hw-rest" style="--w:@W(Bar.Rest)%"></i> }
+</div>
+<div class="hw-share-sub" title="@tip">
+    @foreach (var m in Bar.Parts)
+    {
+        <span style="color:@m.Color"><b>@Fmt(m.Value)</b></span>
+    }
+    <span class="r">@Strings.HwRest <b>@Fmt(Bar.Rest)</b></span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Stykker.Shared.Hardware.ShareBar.Bar Bar { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<double, string> Fmt { get; set; } = null!;
+    [Parameter] public string What { get; set; } = "";
+
+    private string W(double v) => Bar.Width(v).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

@@ -13,6 +13,8 @@ namespace StykkerSys.UI;
 // Mit dem Schalter --gpu zeichnet es über die Grafikkarte.
 internal static class Program
 {
+    private static bool Dispose(IDisposable d) { d.Dispose(); return true; }
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -21,10 +23,14 @@ internal static class Program
             Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-gpu --disable-gpu-compositing");
 
         var url = $"http://127.0.0.1:{opt.Port}/" + (opt.Gpu ? "" : "?shell=1");
+        // Läuft SYS als Modul in der Zentrale, startet das Fenster keinen eigenen Server und zeigt SYS in der Zentrale
+        // (docs/plan-hub-module.md, Entscheidung 1). Die Marke setzt die Zentrale (StandaloneApps.MarkInHub).
+        bool inHub = OperatingSystem.IsWindows() && EventWaitHandle.TryOpenExisting(@"Local\Stykker.InHub.sys", out var marker) && Dispose(marker);
+        if (inHub) url = $"http://127.0.0.1:{StykkerPorts.Hub}/hub#sys";
         // Startet der Server nicht, zeigt das Fenster den Grund, statt ohne Meldung zu verschwinden.
         Process? started = null;
         string? startError = null;
-        try { started = EnsureServer(opt.Port, opt.Server); }
+        try { if (!inHub) started = EnsureServer(opt.Port, opt.Server); }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { startError = ex.Message; }
 
         var window = new PhotinoWindow()
@@ -33,6 +39,13 @@ internal static class Program
             .SetSize(new System.Drawing.Size(1280, 880))
             .Center()
             .SetTemporaryFilesPath(Path.Combine(CacheDir(), "web-shell"));
+        // Die Zentrale löst die App ab (StandaloneApps.Close in Stykker.Shared): auf ihre Bitte das Fenster schließen.
+        using var quit = OperatingSystem.IsWindows() ? new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\Stykker.Quit.sys") : null;
+        RegisteredWaitHandle? quitWait = quit == null ? null : ThreadPool.RegisterWaitForSingleObject(quit, (_, _) =>
+        {
+            try { window.Invoke(window.Close); }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { }
+        }, null, Timeout.Infinite, executeOnlyOnce: true);
         try
         {
             if (startError == null) window.Load(new Uri(url));
@@ -41,6 +54,7 @@ internal static class Program
         }
         finally
         {
+            quitWait?.Unregister(null);
             if (started != null)
             {
                 try { if (!started.HasExited) started.Kill(entireProcessTree: true); }

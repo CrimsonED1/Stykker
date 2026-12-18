@@ -198,8 +198,53 @@ public class HubConfigWriterTests : IDisposable
         Assert.Equal("http://192.0.2.10:16000", qwen.Target);
         Assert.True(qwen.TokenSet);
         // Das Listenelement hat kein Feld für das Token, auch nicht im Text
-        Assert.Equal(["Id", "Name", "Port", "Target", "TokenSet"], typeof(ServiceListing).GetProperties().Select(p => p.Name));
+        Assert.Equal(["Id", "Name", "Port", "Target", "TokenSet", "Url", "Kind"], typeof(ServiceListing).GetProperties().Select(p => p.Name));
+        Assert.Equal("forward", qwen.Kind);
         Assert.DoesNotContain("placeholder-token-old", qwen.ToString());
+    }
+
+    [Theory]
+    [InlineData("link")]
+    [InlineData("frame")]
+    public void A_link_or_frame_service_is_written_and_listed_without_port_or_token(string kind)
+    {
+        File.WriteAllText(File_, Existing);
+
+        var written = HubConfigWriter.AddLink(File_, "home", "Home server", "http://192.0.2.20:17000/", kind);
+
+        Assert.True(written.Ok, written.Message);
+        var home = Assert.Single(HubConfigWriter.List(File_), s => s.Id == "home");
+        Assert.Equal(kind, home.Kind);
+        Assert.Equal("http://192.0.2.20:17000/", home.Url);
+        Assert.Null(home.Port);
+        Assert.False(home.TokenSet);
+        var module = Assert.Single(HubModules.Parse(File.ReadAllText(File_)), m => m.Id == "home");
+        Assert.Equal(kind, module.Kind);
+        Assert.True(module.External);
+    }
+
+    [Theory]
+    [InlineData("ftp://192.0.2.20/", "link", "http")]
+    [InlineData("not a url", "frame", "http")]
+    [InlineData("http://192.0.2.20/", "embed", "Kind")]
+    public void A_link_with_a_bad_address_or_kind_is_refused_and_nothing_is_written(string url, string kind, string message)
+    {
+        File.WriteAllText(File_, Existing);
+
+        var written = HubConfigWriter.AddLink(File_, "home", "Home", url, kind);
+
+        Assert.False(written.Ok);
+        Assert.Contains(message, written.Message);
+        Assert.Equal(Existing, File.ReadAllText(File_));
+    }
+
+    [Theory]
+    [InlineData("sys")]
+    [InlineData("meshshare")]
+    [InlineData("starter")]
+    public void A_link_cannot_take_the_id_of_a_stykker_tool(string id)
+    {
+        Assert.False(HubConfigWriter.AddLink(File_, id, "X", "http://192.0.2.20/", "link").Ok);
     }
 
     [Fact]

@@ -1,0 +1,213 @@
+/* Die Hülle der Zentrale (/hub): Leiste oben, das Modul im Frame darunter. Farben nur aus tokens.css.
+   Die Bausteine des Design-Systems (bundle.css) bleiben draußen: die Hülle soll die Seite im Frame nicht nachahmen,
+   und sie muss auch dann klein bleiben, wenn sie als App auf dem Handy startet. */
+*{box-sizing:border-box}
+html,body{height:100%}
+html{background:var(--bg)}
+body{margin:0;display:flex;flex-direction:column;font:13px/1.45 var(--font-sans);color:var(--ink);background:var(--bg)}
+button{font:inherit;color:inherit}
+.muted{color:var(--muted)}
+.mono{font-family:var(--font-mono)}
+
+header{flex:none;background:var(--bg-top);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:18px;padding:0 16px;min-height:48px}
+.brand{font-family:var(--font-mono);font-weight:700;letter-spacing:.14em;white-space:nowrap}
+.brand b{color:var(--acc)}
+[data-theme="dark"] .brand b{text-shadow:0 0 10px var(--acc)}
+nav{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:2px solid transparent;padding:14px 10px 12px;color:var(--muted);cursor:pointer;white-space:nowrap}
+nav button:hover{color:var(--ink)}
+nav button[aria-current="page"]{color:var(--ink);border-bottom-color:var(--acc)}
+nav .sep{width:1px;background:var(--line);margin:12px 8px;flex:none}
+nav .mod::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;border:1px solid var(--na)}
+nav .mod.up::before{background:var(--good);border-color:var(--good)}
+nav .mod.ext::before{border-radius:1px;transform:rotate(45deg)}
+.tools{display:flex;align-items:center;gap:8px}
+/* Die Zentrale antwortet nicht: der letzte Stand bleibt stehen, die Leiste sagt es */
+.offline{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid color-mix(in srgb,var(--bad) 55%,transparent);border-radius:var(--radius-xs);color:var(--bad);font-size:12px;white-space:nowrap}
+.offline::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--bad)}
+.offline[hidden]{display:none}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;background:none;border:1px solid var(--line);border-radius:var(--radius-sm);cursor:pointer;font-size:12px;white-space:nowrap}
+.btn:hover{border-color:var(--border)}
+.btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+[data-theme="titan"] .btn{border-radius:2px}
+
+iframe{flex:1;width:100%;min-height:0;border:0;background:var(--bg)}
+/* Notch und Home-Balken (viewport-fit=cover): das Modul im Frame kennt sie nicht, darum hält der Frame selbst Abstand */
+@supports (margin:env(safe-area-inset-bottom)){
+  iframe{width:auto;margin:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+}
+iframe[hidden],main[hidden],#down[hidden]{display:none}
+/* Das gewählte Modul antwortet nicht: ein Hinweis an der Stelle des Frames */
+#down{flex:1;overflow:auto;width:100%;max-width:560px;margin:0 auto;padding:48px 16px}
+#down b{display:block;font-size:16px}
+#down .btn{margin-top:14px}
+
+main{flex:1;overflow:auto;width:100%;max-width:1360px;margin:0 auto;padding:16px}
+.head{display:flex;align-items:baseline;gap:12px;margin:2px 0 14px;flex-wrap:wrap}
+h1{margin:0;font-size:20px;font-weight:600}
+h2{margin:0;font:600 15px var(--font-mono);letter-spacing:.06em}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--gap)}
+/* Spalte statt Raster: in einer hohen Reihe rückt der Inhalt nicht auseinander, der Fuß steht unten */
+.tile{position:relative;display:flex;flex-direction:column;gap:10px;padding:12px 14px 12px 18px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}
+[data-theme="titan"] .tile{border-color:var(--fuge);border-radius:2px}
+.tile::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:2px;background:var(--na)}
+.tile.up::before{background:var(--good)}
+.tile.down{border-style:dashed;border-color:var(--line)}
+.tile-top{display:flex;align-items:center;gap:10px}
+/* Ein langer Name kürzt sich, der Zustand bricht nie um ("Not running" stand sonst in zwei Zeilen) */
+.tile-top h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile-top>.muted{white-space:nowrap}
+.state{margin-left:auto;flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--line);border-radius:var(--radius-xs);font-size:12px;color:var(--muted)}
+.tile.up .state{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent)}
+.state i{width:8px;height:8px;border-radius:50%;background:var(--na)}
+.tile.up .state i{background:var(--good)}
+.tile-foot{display:flex;align-items:center;gap:8px;margin-top:auto}
+.tile-foot .mono{margin-right:auto;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{margin:16px 0 0;font-size:12px}
+.tiles .empty{grid-column:1/-1;margin:0}
+
+/* ── Kacheln der Module im Prozess (docs/plan-hub-module.md, 3.4): Farbe des Moduls, kein Laufzustand ── */
+.mod-tile::before{background:var(--m,var(--acc))}
+.mod-tile.warn::before{background:var(--warn)}
+.mod-tile.bad::before{background:var(--bad)}
+.mod-tile .what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mod-tile .state.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.mod-tile .state.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.mod-tile .state.warn i{background:var(--warn)}
+.mod-tile .state.bad i{background:var(--bad)}
+.headline{font-size:15px;font-weight:600}
+.line{margin-top:-6px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.metric{background:var(--card-2);border:1px solid var(--line);border-radius:var(--radius-md);padding:6px 8px;min-width:0}
+.metric .v{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.metric .k{font-size:11px;color:var(--muted)}
+.metric .track{height:4px;background:var(--track);border-radius:2px;margin-top:5px;overflow:hidden}
+.metric .track i{display:block;height:100%;background:var(--m,var(--acc))}
+.tiles .group{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin-top:6px;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.tiles .group::after{content:"";flex:1;height:1px;background:var(--line)}
+.tile-foot a.btn{text-decoration:none;color:inherit}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.toggle{display:inline-flex;align-items:center;gap:8px;padding:5px 10px 5px 6px;background:var(--card-2);border:1px solid var(--line);border-radius:999px;cursor:pointer}
+[data-theme="titan"] .toggle{border-radius:2px}
+.toggle .sw{width:28px;height:16px;border-radius:999px;background:var(--track);position:relative;flex:none}
+.toggle .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--muted);transition:left .15s}
+.toggle[aria-pressed="true"] .sw{background:color-mix(in srgb,var(--good) 40%,transparent)}
+.toggle[aria-pressed="true"] .sw::after{left:14px;background:var(--good)}
+.toggle:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
+.action-note:empty{display:none}
+@media (max-width:640px){.toggle{padding:8px 12px 8px 8px}}
+
+/* ── Fenster StykkerHub: die Leiste ist die Titelleiste ── */
+html.window header{user-select:none;cursor:default}
+.winbtns{display:inline-flex;gap:2px;margin-left:6px}
+.wbtn{width:34px;height:30px;padding:0;background:none;border:0;border-radius:var(--radius-sm);color:var(--muted);cursor:pointer;font:400 14px var(--font-sans)}
+.wbtn:hover{background:var(--card);color:var(--ink)}
+.wbtn.close:hover{background:var(--bad);color:var(--on-acc,#fff)}
+
+/* ── Leiste ── Sie steht immer oben, auch am Handy und als App. Am Handy: eine Zeile, die Module scrollen waagerecht,
+   die Marke wird kurz. Unten rechts die sichere Zone des Geräts frei lassen. */
+@media (max-width:640px),(display-mode:standalone){
+  header{padding-top:env(safe-area-inset-top)}
+  .bar{gap:8px;padding:0 10px;min-height:44px}
+  .brand{letter-spacing:.08em;font-size:12px}
+  nav{scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{padding:12px 8px 10px}
+}
+/* Am Handy zwei Zeilen: oben Marke und Werkzeuge, darunter alle Module über die ganze Breite. Steht seitlich noch
+   etwas, blendet der Rand aus (Klassen more-l/more-r aus /ds/components/edges.js), damit man sieht, dass die Zeile weitergeht. */
+@media (max-width:640px){
+  .bar{flex-wrap:wrap;row-gap:0}
+  .bar .tools{margin-left:auto}
+  nav{order:3;flex-basis:100%;margin:0 -10px;padding:0 6px;border-top:1px solid var(--line)}
+  nav.more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+  nav.more-l{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px);mask-image:linear-gradient(to right,transparent,#000 36px)}
+  nav.more-l.more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
+  nav button{padding:11px 10px 9px;min-height:44px}
+  nav .sep{margin:10px 4px}
+  .tools .btn{padding:4px 7px}
+  main{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+}
+
+/* ── Geräte und Netz (nur an der Maschine) ── */
+.head.sub{margin-top:26px}
+.access{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--gap);margin-bottom:var(--gap)}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+[data-theme="titan"] .panel{border-color:var(--fuge);border-radius:2px}
+.panel p{margin:8px 0 0}
+#approve-note:empty,#svc-note:empty{display:none}   /* leere Meldung: kein Leerraum unter dem Panel */
+.label{display:block;margin-bottom:8px;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row .btn{margin-left:auto}
+.digits{font:600 26px/1 var(--font-mono);letter-spacing:.12em;padding:8px 12px;background:var(--disp);border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--phos)}
+#addresses{margin-top:8px;display:grid;gap:2px;font-size:12px}
+#qr-box{margin-top:12px}
+#qr-box .row{margin-bottom:6px}
+#qr-box label{font-size:12px}
+#qr-box select{font-size:12px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:var(--radius-xs);padding:2px 6px;max-width:100%}
+.qr{display:block;width:min(220px,100%);height:auto;margin:4px 0 6px;padding:8px;background:#fff;border-radius:8px}
+#waiting{margin-bottom:var(--gap)}
+#waiting-list{display:grid;font-size:13px}
+.waiting-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.waiting-row:first-child{border-top:0}
+.waiting-info{flex:1;min-width:0}
+.waiting-code{letter-spacing:.12em;color:var(--phos)}
+#waiting .approve{margin-top:12px}
+#waiting .approve .btn{margin-left:0}   /* beide Knöpfe neben dem Feld, nicht auseinandergezogen */
+#approve-code{width:11ch;padding:8px 10px;font:600 18px/1 var(--font-mono);letter-spacing:.12em;text-align:center;color:var(--phos);background:var(--disp);border:1px solid var(--line);border-radius:var(--radius-sm)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);text-align:left;padding:4px 8px 6px;white-space:nowrap}
+td{padding:8px;border-top:1px solid var(--line);vertical-align:middle}
+td small{display:block;color:var(--muted);font-size:12px}
+td.when{white-space:nowrap}
+td:last-child,th:last-child{text-align:right}
+/* Mit einem weiteren Modul kommt eine Spalte dazu: die Tabelle scrollt waagerecht, statt die Spalten zu quetschen */
+#devices{overflow-x:auto;margin-bottom:var(--gap)}
+#devices table{min-width:640px}
+/* Beim waagerechten Scrollen bleiben Gerät und "Remove" stehen; nur die Rollen-Spalten wandern */
+@media (min-width:641px){
+  #devices tr>:first-child{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:-14px 0 0 var(--card)}
+  #devices tr>:last-child{position:sticky;right:0;z-index:1;background:var(--card);box-shadow:14px 0 0 var(--card)}
+  #devices>.label{position:sticky;left:0}
+  #devices table{border-collapse:separate;border-spacing:0}   /* sonst malt Chrome den Schatten der Zellen nicht */
+}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-xs);overflow:hidden;white-space:nowrap}
+.seg button{padding:2px 7px;border:0;background:none;cursor:pointer;font:600 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--na)}
+.seg button.on{background:var(--card-2);color:var(--ink)}
+.seg button.on[data-role="admin"]{background:color-mix(in srgb,var(--acc) 22%,transparent);color:var(--acc-t)}
+
+/* ── Fremde Dienste (nur an der Maschine) ── */
+#services table{margin-bottom:4px}
+#services .svc-edit td{padding-top:4px}
+#services .svc-edit input,.svc-form input,.svc-form select{font:inherit;font-size:12px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:var(--radius-xs);padding:6px 8px;min-width:0}
+#services .svc-edit input{width:min(520px,100%)}
+.svc-form{display:grid;grid-template-columns:minmax(120px,1fr) minmax(90px,.6fr) 90px minmax(200px,2fr) auto;gap:8px;align-items:center;margin-top:12px}
+@media (max-width:640px){
+  .svc-form{grid-template-columns:1fr}
+  #services .svc-edit input{width:100%}
+}
+@media (max-width:640px){
+  #devices table{min-width:0}
+  table,tbody,tr,td{display:block}
+  thead{display:none}
+  tr{border-top:1px solid var(--line);padding:6px 0}
+  td{border:0;padding:3px 0}
+  td:last-child{text-align:left}
+  td[data-k]::before{content:attr(data-k);display:inline-block;width:72px;color:var(--muted);font-size:12px}
+}
+
+/* ── Finger statt Maus ── Eingabefelder mit 16 px (darunter zoomt iOS hinein), Knöpfe, Felder und Schalter mindestens 44 px.
+   Quer gehaltenes Handy: Leiste und Seite weichen der Notch seitlich aus. */
+@media (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,#services .svc-edit input,#qr-box select{font-size:16px}
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select{min-height:44px}
+  .btn{min-height:44px;padding:8px 12px}
+  .tools .btn{padding:6px 10px}
+  .seg button{padding:10px 11px}
+  .toggle{min-height:44px}
+}
+@media (pointer:coarse) and (orientation:landscape){
+  .bar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+}

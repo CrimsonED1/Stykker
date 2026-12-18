@@ -1,0 +1,46 @@
+@* Die Hülle der Seiten wie bei StykkerSYS: Themenwahl am <html>, die Stile aus dem gemeinsamen Design-System (/ds),
+   dazu app.css. Das Manifest macht die Seite am Handy zur Web-App (Startbildschirm). *@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>StykkerMeshShare</title>
+    <link rel="icon" href="/ds/assets/Logos/app-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+    <link rel="manifest" href="@AssetVersion.Url("manifest.webmanifest")" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MeshShare" />
+    <meta name="theme-color" content="#060916" />
+    <link rel="stylesheet" href="@AssetVersion.Url("/ds/tokens.css")" />
+    <link rel="stylesheet" href="@AssetVersion.Url("/ds/components/bundle.css")" />
+    <link rel="stylesheet" href="@AssetVersion.Url("app.css")" />
+    <script>
+        try {
+            const theme = localStorage.getItem("stykkermeshshare.theme");
+            if (theme) document.documentElement.dataset.theme = theme;
+        } catch { }
+        const query = new URLSearchParams(location.search);
+        if (query.has("shell")) document.documentElement.classList.add("shell");
+        // Im eigenen Fenster (randlos, wie der Starter): die Kopfzeile ist die Titelleiste.
+        if (query.has("window") && window.external && window.external.sendMessage) document.documentElement.classList.add("window");
+        if (query.has("embed")) document.documentElement.classList.add("embed");
+        if (query.get("theme") === "dark" || query.get("theme") === "titan") document.documentElement.dataset.theme = query.get("theme");
+    </script>
+</head>
+<body>
+    <DynamicComponent Type="Page" />
+    <script src="@AssetVersion.Url("/ds/components/bundle.js")"></script>
+    <script src="@AssetVersion.Url("js/core.js")"></script>
+    <script src="@AssetVersion.Url("js/status.js")"></script>
+    <script src="@AssetVersion.Url("js/transfers.js")"></script>
+    <script src="@AssetVersion.Url("js/files.js")"></script>
+</body>
+</html>
+
+@code {
+    // Die Seite in der Hülle (Home). Gerendert über MeshWeb, ohne Router: dieselbe Seite unter / (Port 17404, auch im
+    // Hub) und unter /meshshare/ in der Zentrale.
+    [Parameter] public Type Page { get; set; } = default!;
+}

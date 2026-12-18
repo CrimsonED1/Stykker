@@ -8,6 +8,8 @@ public static partial class Strings
     public const string CardCtx = "Context per slot", CardSlots = "Busy slots / slots", CardModels = "Loaded models";
     public const string CardQueue = "Waiting requests (queue)", CardPeak = "Peak t/s", CardAvg = "Average t/s while active";
     public const string CardSum = "Tokens generated", CardDraft = "Draft acceptance (speculative decoding)", CardClients = "Clients";
+    public static string CardCpuSystem(int cores, double? server) =>
+        $"CPU load of the whole PC ({LogicalCores(cores)})" + (server is double p ? $" · model server {Math.Round(p):0} %" : "");
     public const string CardNone = "none";
     public const string CardLocal = "local", CardLocalTip = "Runs on this machine";
     public static string CardEngineTip(string engine, string? build) =>
@@ -35,6 +37,11 @@ public static partial class Strings
     // Hardware-Karte (U5)
     public const string SectionHardware = "Hardware", HwDetails = "details";
     public static string HwFree(double gb) => $"{N1(gb)} free";
+    // Anteil der Modelle in der Hardware-Leiste (ModelShares, Mockup llm/docs/design/mockup-model-share.html)
+    public const string HwModels = "Highlight models", HwModelsTip = "Colour the part of each value that the running model servers use; the rest of the PC is striped grey";
+    public const string HwRest = "rest", HwRestOfPc = "rest of the PC";
+    public static string HwShareTip(string what, IEnumerable<(string Name, string Value)> models, string rest) =>
+        what + ": " + string.Join(" · ", models.Select(m => $"{m.Name} {m.Value}")) + $" · {HwRestOfPc} {rest}";
     // Profil-Kacheln (U6)
     public const string PfNgl = "GPU layers (-ngl)", PfIdle = "Unload when idle", PfDraft = "Draft model", PfRestart = "Restart after a crash";
     public const string PfDraftOn = "Speculative decoding with a draft model", PfDraftOff = "No draft model";

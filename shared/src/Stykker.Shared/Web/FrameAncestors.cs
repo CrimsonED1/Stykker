@@ -15,10 +15,11 @@ public static class FrameAncestors
     {
         if (hubPort is <= 0 or > 65535 || scheme is not ("http" or "https")) return Self;
         var name = HostName(host);
-        return name == null ? Self : $"{Self} {scheme}://{name}:{hubPort}";
+        // Über HTTPS (tailscale serve) liegt die Zentrale auf ihrem verschobenen Port (StykkerPorts.OverHttps)
+        return name == null ? Self : $"{Self} {scheme}://{name}:{Stykker.Pairing.StykkerPorts.ForScheme(scheme, hubPort)}";
     }
 
-    public static void Use(WebApplication app, int hubPort) => app.Use(async (context, next) =>
+    public static void Use(IApplicationBuilder app, int hubPort) => app.Use(async (context, next) =>
     {
         context.Response.Headers.ContentSecurityPolicy =
             "frame-ancestors " + Policy(context.Request.Scheme, context.Request.Host.Value, hubPort);

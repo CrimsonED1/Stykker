@@ -55,7 +55,7 @@ writable, else in the data folder. The server also writes ASP.NET Core warnings,
 
 All user data is in `%APPDATA%\StykkerLLM` (or `--data-dir`): settings, library (profiles, history, benchmarks),
 `server.key`, eval models/settings/results, recordings, logs. The pairing (devices, access code, roles, model hosts) is
-in the file `pairing.dat` that HUD, SYS and LLM share: `%APPDATA%\Stykker\pairing.dat` for the default folder, see
+in the file `pairing.dat` that Hub, SYS and LLM share: `%APPDATA%\Stykker\pairing.dat` for the default folder, see
 [`../AGENTS.md`](../AGENTS.md). The old `access.dat` and `hosts.dat` are imported once and kept as `*.bak`. Files with
 secrets are bound to the Windows user (DPAPI) where possible.
 

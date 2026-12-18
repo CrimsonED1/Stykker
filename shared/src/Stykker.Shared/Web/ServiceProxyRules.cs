@@ -3,7 +3,7 @@ using Stykker.Pairing;
 namespace Stykker.Shared.Web;
 
 // Was die Weiterleitung eines fremden Dienstes (docs/plan-stykkernode.md, Abschnitt 4.6 bis 4.8) entscheidet und ändert –
-// alles ohne HTTP, damit es sich prüfen lässt. Der HUD-Server (hud/src/StykkerHud.Server) wendet es auf die Anfragen an.
+// alles ohne HTTP, damit es sich prüfen lässt. Der Hub-Server (hub/src/StykkerHub.Server) wendet es auf die Anfragen an.
 public enum ServiceAccess
 {
     Allow,           // weiter zum Dienst

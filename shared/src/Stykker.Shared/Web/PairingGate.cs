@@ -19,18 +19,22 @@ public enum GateAction
 }
 
 // ExtraHostNames: die Zusatznamen aus stykker.json ("hostNames"), die der Host-Kopf außer den Namen dieser Maschine haben darf.
-public sealed record PairingGateOptions(string Module, string Product, string Home = "/", IReadOnlyCollection<string>? ExtraHostNames = null);
+// ModuleForPath: in der Zentrale mit Modulen im Prozess gehört ein Pfad einem Modul (/display/…); die Rolle wird dann
+// für dieses Modul gelesen. null oder ein null-Ergebnis = Module.
+public sealed record PairingGateOptions(string Module, string Product, string Home = "/", IReadOnlyCollection<string>? ExtraHostNames = null,
+    Func<string, string?>? ModuleForPath = null);
 
 // Der Zugang zu einem Modul, für alle Module gleich (docs/plan-stykkernode.md, "gate: pairing-v1"):
-//   - Diese Maschine (Loopback) kommt ohne Anmeldung herein und ist Admin – so war es bei HUD und SYS immer.
+//   - Diese Maschine (Loopback) kommt ohne Anmeldung herein und ist Admin – so war es bei Hub und SYS immer.
 //   - Von außen nur mit eingeschaltetem Netzschalter und einem gekoppelten Gerät (Cookie). Die Geräte stehen in der
 //     gemeinsamen Ablage (Stykker.Pairing): ein Gerät, das sich an einem Modul angemeldet hat, kennt auch dieses.
 //   - Ohne alles von außen erreichbar: /api/ping, die Anmeldung unter /pair und das, was der Browser zum Installieren
 //     als App ohne Cookie holt (Manifest, Symbole).
 //   - Vor allem anderen: der Host-Kopf muss ein Name dieser Maschine sein (ServiceProxyRules.HostAllowed). Sonst
 //     DNS-Rebinding: eine fremde Seite zeigt ihren Namen auf 127.0.0.1, und die Anfrage sähe wie Loopback aus.
-// Hinter einer Weiterleitung auf derselben Maschine sähe jede Anfrage wie Loopback aus. Das Modul darf dann nur mit
-// einem Schlüssel des Knotens der weitergereichten Herkunft trauen (Plan, Abschnitt 4.6) – das gibt es noch nicht.
+// Hinter einer Weiterleitung auf derselben Maschine sähe jede Anfrage wie Loopback aus: X-Forwarded-For macht sie zu
+// einer von außen (TrustLocalProxy). Einer weitergereichten Herkunft als Admin trauen darf das Modul erst mit einem
+// Schlüssel des Knotens (Plan, Abschnitt 4.6) – das gibt es noch nicht.
 public static class PairingGate
 {
     // Name und Laufzeit wie bei StykkerLLM: ein dort angemeldetes Gerät bringt genau dieses Cookie mit.
@@ -73,6 +77,7 @@ public static class PairingGate
         string? domainName = IPGlobalProperties.GetIPGlobalProperties().DomainName;
         app.Use(async (context, next) =>
         {
+            TrustLocalProxy(context);
             var request = context.Request;
             var remote = context.Connection.RemoteIpAddress;
             bool loopback = IsLoopback(remote);
@@ -80,7 +85,7 @@ public static class PairingGate
             string path = request.Path.Value ?? "/";
             string? role = loopback
                 ? PairingRoles.Admin
-                : remoteEnabled ? pairing.RoleOf(request.Cookies[CookieName], options.Module, AddressText(remote)) : null;
+                : remoteEnabled ? pairing.RemoteRole(request.Cookies[CookieName], options.ModuleForPath?.Invoke(path) ?? options.Module, AddressText(remote)) : null;
             bool wantsPage = HttpMethods.IsGet(request.Method) && !path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
             string? hostHeader = request.Headers.Host.ToString();
 
@@ -88,6 +93,7 @@ public static class PairingGate
             {
                 case GateAction.WrongHost:
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    context.Response.ContentType = "text/plain; charset=utf-8";   // ohne Typ bietet ein Handy die Antwort als Datei an
                     await context.Response.WriteAsync("Wrong host name. Open this page by the PC's address.");
                     return;
                 case GateAction.Allow:
@@ -101,6 +107,7 @@ public static class PairingGate
                     return;
                 case GateAction.Forbidden:
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    context.Response.ContentType = "text/plain; charset=utf-8";
                     await context.Response.WriteAsync($"{options.Product} only answers this PC. Turn on network access in the Stykker hub on the PC.");
                     return;
                 case GateAction.Unauthorized:
@@ -124,6 +131,21 @@ public static class PairingGate
 
     public static bool IsLocal(HttpContext context) => IsLoopback(context.Connection.RemoteIpAddress);
 
+    // Eine Weiterleitung auf dieser Maschine (tailscale serve für HTTPS übers Handy) reicht jede Anfrage von 127.0.0.1
+    // weiter, mit der echten Herkunft in X-Forwarded-For. Ohne diesen Schritt wäre jedes Gerät im Tailnet "diese Maschine"
+    // und Admin ohne Kopplung. Darum: Loopback mit X-Forwarded-For zählt als von außen, mit der dort genannten Adresse.
+    // Steht dort nichts Brauchbares oder wieder Loopback, bleibt es von außen (IPAddress.None) – nie lokal.
+    // X-Forwarded-Proto https setzt das Schema, damit das Gerät-Cookie Secure wird. Geglaubt wird das nur von 127.0.0.1.
+    public static void TrustLocalProxy(HttpContext context)
+    {
+        if (!IsLoopback(context.Connection.RemoteIpAddress) || !context.Request.Headers.TryGetValue("X-Forwarded-For", out var forwarded))
+            return;
+        string first = forwarded.ToString().Split(',')[0].Trim();
+        context.Connection.RemoteIpAddress = IPAddress.TryParse(first, out var real) && !IsLoopback(real) ? real : IPAddress.None;
+        if (string.Equals(context.Request.Headers["X-Forwarded-Proto"].ToString(), "https", StringComparison.OrdinalIgnoreCase))
+            context.Request.Scheme = "https";
+    }
+
     public static bool IsLoopback(IPAddress? address) =>
         address != null && (IPAddress.IsLoopback(address) || (address.IsIPv4MappedToIPv6 && IPAddress.IsLoopback(address.MapToIPv4())));
 
@@ -141,6 +163,12 @@ public static class PairingGate
         response.Headers.CacheControl = "no-store";
         response.ContentType = "text/html; charset=utf-8";
         string code = context.Request.Query["code"].ToString();
+        // Ohne Kopplung (stykker.json) gibt es nichts anzumelden: die Seite führt zur Startseite
+        if (!pairing.PairingRequired)
+        {
+            response.Redirect(options.Home);
+            return;
+        }
         if (code.Length == 0)
         {
             await response.WriteAsync(PairPage(options, ""));
@@ -264,6 +292,10 @@ public static class PairingGate
         return system.Length > 0 ? $"{browser} on {system}" : browser;
     }
 
+    // Das Rautenzeichen des Hubs als Daten-URI: die Anmeldeseite braucht so keine Datei, auch in eigenständigen Apps
+    // ohne /hub-icon.svg.
+    internal const string PairIcon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%230e1430'/%3E%3Cpath d='M256 124 388 256 256 388 124 256z' fill='%234fe3ff'/%3E%3C/svg%3E";
+
     // Die Anmeldeseite steht für sich: ohne Design-System und ohne Skript-Dateien, denn die liegen hinter der Prüfung.
     private static string PairPage(PairingGateOptions options, string error) => $$"""
         <!doctype html>
@@ -273,6 +305,7 @@ public static class PairingGate
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0e1430">
         <title>Sign in – {{WebUtility.HtmlEncode(options.Product)}}</title>
+        <link rel="icon" href="{{PairIcon}}" type="image/svg+xml">
         <style>
           body{margin:0;min-height:100vh;display:grid;place-items:center;background:#060916;color:#e8eeff;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
           main{box-sizing:border-box;width:min(380px,calc(100vw - 32px));padding:22px;background:#111a33;border:1px solid #4fe3ff40;border-radius:12px}
