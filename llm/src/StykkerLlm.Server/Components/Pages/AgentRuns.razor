@@ -1,0 +1,335 @@
+@page "/agent-runs"
+@implements IDisposable
+@using System.Globalization
+@using System.IO
+@inject AppPaths Paths
+@inject AgentRunQueue Runs
+@inject WebActions Web
+@inject EngineHost Host
+
+@* Agent-Läufe (externe Agenten wie Pi): Liste mit Endbild und Kennzahlen, neuer Lauf, Import, Vergleich, Bewertung.
+   Rechnen tut Core (AgentRunStats, AgentRunStore, AgentRunImport); die Seite zeichnet und ruft Aktionen auf. *@
+
+<div class="card">
+    <h2>@Strings.AgentRunsTitle</h2>
+    <p class="muted small">@Strings.AgentRunsHint</p>
+    @if (Runs.Current is { } live)
+    {
+        <div class="row">
+            <span class="pill run">@Strings.AgentRunsLive</span>
+            <b>@live.Name</b>
+            <span class="muted small">@Elapsed(live) · @Strings.AgentRunsRoundsOf(live.Rounds) · @live.Phase</span>
+            @if (live.Recording.Length > 0)
+            {
+                <span class="muted small">· <a href="recording?f=@Uri.EscapeDataString(RecordingFileOf(live.Id))">@Strings.AgentRunsRecording</a></span>
+            }
+        </div>
+    }
+    @if (_msg.Length > 0) { <p class="muted small">@_msg</p> }
+</div>
+
+<div class="grid2">
+    <div class="card">
+        <h2>@Strings.AgentRunsStart</h2>
+        @if (Runs.Profiles.Count(p => p.Enabled) == 0)
+        {
+            <EmptyState Icon="layers" Title="@Strings.AgentRunsNoProfiles" Text="" />
+        }
+        else
+        {
+            <div class="row">
+                <label for="ar-profile" style="margin:0">@Strings.AgentRunsProfile</label>
+                <select id="ar-profile" @bind="_profile" disabled="@(!CanWrite)">
+                    @foreach (var p in Runs.Profiles.Where(p => p.Enabled))
+                    {
+                        <option value="@p.Id">@p.Name</option>
+                    }
+                </select>
+                <label for="ar-target" style="margin:0">@Strings.AgentRunsTarget</label>
+                <select id="ar-target" @bind="_target" disabled="@(!CanWrite)">
+                    @foreach (var s in Host.Engine.Servers)
+                    {
+                        <option value="@s.Key">@s.Name @(s.Online ? "" : "(" + Strings.AgentRunsTargetOffline + ")")</option>
+                    }
+                </select>
+                <button class="good" @onclick="Start" disabled="@(!CanWrite || Runs.Current != null || _profile.Length == 0 || _target.Length == 0)">@Strings.AgentRunsStart</button>
+            </div>
+        }
+    </div>
+
+    <div class="card">
+        <h2>@Strings.AgentRunsImport</h2>
+        <p class="muted small">@Strings.AgentRunsImportHint</p>
+        <div class="row">
+            <label for="ar-folder" style="margin:0">@Strings.AgentRunsImportFolder</label>
+            <input id="ar-folder" style="min-width:360px;flex:1" @bind="_folder" disabled="@(!CanWrite)" />
+            <button @onclick="Import" disabled="@(!CanWrite || _folder.Trim().Length == 0)">@Strings.AgentRunsImport</button>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="row" style="margin-bottom:10px">
+        <label for="ar-fm" style="margin:0">@Strings.AgentRunsFilterModel</label>
+        <select id="ar-fm" @bind="_fModel">
+            <option value="">@Strings.AgentRunsAll</option>
+            @foreach (var m in _runs.Select(r => r.Model).Where(x => x.Length > 0).Distinct().OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+            {
+                <option value="@m">@m</option>
+            }
+        </select>
+        <label for="ar-fe" style="margin:0">@Strings.AgentRunsFilterEngine</label>
+        <select id="ar-fe" @bind="_fEngine">
+            <option value="">@Strings.AgentRunsAll</option>
+            @foreach (var en in _runs.Select(r => r.Engine).Where(x => x.Length > 0).Distinct().OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+            {
+                <option value="@en">@en</option>
+            }
+        </select>
+        <label for="ar-ft" style="margin:0">@Strings.AgentRunsFilterTask</label>
+        <select id="ar-ft" @bind="_fTask">
+            <option value="">@Strings.AgentRunsAll</option>
+            @foreach (var t in _runs.Select(r => r.Task).Where(x => x.Length > 0).Distinct().OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+            {
+                <option value="@t">@t</option>
+            }
+        </select>
+        <span class="muted small" style="margin-left:auto">@Strings.AgentRunsCompareCount(_pick.Count)</span>
+    </div>
+
+    @if (Filtered().Count == 0)
+    {
+        <EmptyState Icon="layers" Title="@Strings.AgentRunsEmpty" Text="" />
+    }
+    else
+    {
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">
+            @foreach (var r in Filtered())
+            {
+                <div class="card" style="margin:0">
+                    <div class="row" style="justify-content:space-between">
+                        <b>@r.Name</b>
+                        <label class="small" style="margin:0"><input type="checkbox" checked="@_pick.Contains(r.Id)" disabled="@(!_pick.Contains(r.Id) && _pick.Count >= 4)" @onchange="e => Toggle(r.Id, e)" /> @Strings.AgentRunsCompare</label>
+                    </div>
+                    @if (r.Image.Length > 0)
+                    {
+                        <a href="agent-run/@r.Id/final.png" target="_blank"><img src="agent-run/@r.Id/final.png" alt="" loading="lazy" style="width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line);border-radius:6px" /></a>
+                    }
+                    else
+                    {
+                        <div class="muted small" style="aspect-ratio:16/9;display:grid;place-items:center;border:1px dashed var(--line);border-radius:6px">@Strings.AgentRunsNoImage</div>
+                    }
+                    <div class="muted small">@r.Model @(r.Engine.Length > 0 ? "· " + r.Engine : "") · @r.Task</div>
+                    <div class="small">
+                        <span class="pill @StatusClass(r.Status)">@Strings.AgentRunsStatusText(r.Status)</span>
+                        @(r.Status == "unknown" ? "–" : Strings.AgentRunsMinutesOf(r.Minutes)) ·
+                        @if (r.Output == AgentProfiles.PiJsonl)
+                        {
+                            @: @Strings.AgentRunsRoundsOf(r.Stats?.Rounds ?? 0) · @(r.Stats?.ToolCalls ?? 0) @Strings.AgentRunsTools · @(r.Stats?.ToolErrors ?? 0) @Strings.AgentRunsErrors
+                        }
+                        else
+                        {
+                            <span class="muted">@Strings.AgentRunsNoStats</span>
+                        }
+                    </div>
+                    <div class="row" style="gap:4px">
+                        @for (int i = 1; i <= 5; i++)
+                        {
+                            var star = i;
+                            <button class="ib" style="padding:0 4px;color:@(r.Stars >= star ? "var(--warn)" : "var(--muted)")" disabled="@(!CanWrite)" @onclick="() => Rate(r, star)" title="@star">★</button>
+                        }
+                        <span class="muted small">@(r.Origin == "import" ? Strings.AgentRunsOriginImport : Strings.AgentRunsOriginRun)</span>
+                    </div>
+                    <div class="row">
+                        @if (SceneReady(r))
+                        {
+                            <a class="btn" href="@AgentScene.Prefix(r.Id).TrimStart('/')" target="_blank" rel="noopener">@Strings.AgentRunsOpenScene</a>
+                        }
+                        @if (r.RecordingFile.Length > 0)
+                        {
+                            <a class="btn" href="recording?f=@Uri.EscapeDataString(r.RecordingFile)">@Strings.AgentRunsRecording</a>
+                        }
+                        <a class="btn" href="agent-run/@r.Id/events.jsonl">@Strings.AgentRunsEvents</a>
+                    </div>
+                    <details>
+                        <summary class="small">@Strings.AgentRunsFiles · @Strings.AgentRunsNote</summary>
+                        <div class="small">
+                            @foreach (var f in Files(r.Id)) { <div class="mono">@f</div> }
+                            @if (r.Stats != null)
+                            {
+                                <div>@Strings.AgentRunsExpected: @string.Join(", ", r.Stats.ExpectedPresent.Select(x => "✓ " + x).Concat(r.Stats.ExpectedMissing.Select(x => "✗ " + x)))</div>
+                                <div>@Strings.AgentRunsOutside: @(r.Stats.OutsideWrites.Count == 0 ? "–" : string.Join("; ", r.Stats.OutsideWrites))</div>
+                            }
+                            @if (r.Note.Length > 0) { <div class="muted">@r.Note</div> }
+                        </div>
+                        <div class="row" style="margin-top:6px">
+                            <input style="flex:1" placeholder="@Strings.AgentRunsNote" aria-label="@Strings.AgentRunsNote" value="@r.Review" disabled="@(!CanWrite)" @onchange="e => SaveNote(r, e)" />
+                        </div>
+                    </details>
+                    <div class="row" style="margin-top:6px">
+                        @if (_deleteId == r.Id)
+                        {
+                            <span class="small" style="color:var(--bad)">@Strings.AgentRunsDeleteConfirm</span>
+                            <button class="bad" disabled="@(!CanWrite)" @onclick="() => Delete(r)">@Strings.AgentRunsDelete</button>
+                            <button @onclick="() => _deleteId = null">@Strings.PxCancel</button>
+                        }
+                        else
+                        {
+                            <button disabled="@(!CanWrite)" @onclick="() => _deleteId = r.Id">@Strings.AgentRunsDelete</button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@if (_pick.Count >= 2)
+{
+    var picked = _runs.Where(r => _pick.Contains(r.Id)).Take(4).ToList();
+    <div class="card">
+        <h2>@Strings.AgentRunsCompare</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">
+            @foreach (var r in picked)
+            {
+                <div>
+                    <div><b>@r.Name</b></div>
+                    @if (r.Image.Length > 0)
+                    {
+                        <img src="agent-run/@r.Id/final.png" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line);border-radius:6px" />
+                    }
+                    else
+                    {
+                        <div class="muted small">@Strings.AgentRunsNoImage</div>
+                    }
+                    @if (SceneReady(r))
+                    {
+                        <a class="btn" href="@AgentScene.Prefix(r.Id).TrimStart('/')" target="_blank" rel="noopener">@Strings.AgentRunsOpenScene</a>
+                    }
+                </div>
+            }
+        </div>
+        <table style="margin-top:12px">
+            <tr><th></th>@foreach (var r in picked) { <th>@r.Name</th> }</tr>
+            <tr><td>@Strings.AgentRunsStatus</td>@foreach (var r in picked) { <td><span class="pill @StatusClass(r.Status)">@Strings.AgentRunsStatusText(r.Status)</span></td> }</tr>
+            <tr><td>@Strings.AgentRunsMinutes</td>@foreach (var r in picked) { <td class="num">@(r.Status == "unknown" ? "–" : Strings.AgentRunsMinutesOf(r.Minutes))</td> }</tr>
+            <tr><td>@Strings.AgentRunsRounds</td>@foreach (var r in picked) { <td class="num">@(r.Stats?.Rounds ?? 0)</td> }</tr>
+            <tr><td>@Strings.AgentRunsTools</td>@foreach (var r in picked) { <td class="num">@(r.Stats?.ToolCalls ?? 0)</td> }</tr>
+            <tr><td>@Strings.AgentRunsErrors</td>@foreach (var r in picked) { <td class="num">@(r.Stats?.ToolErrors ?? 0)</td> }</tr>
+            <tr><td>@Strings.AgentRunsContext</td>@foreach (var r in picked) { <td class="num">@(r.Stats?.MaxContext.ToString("N0", CultureInfo.InvariantCulture) ?? "–")</td> }</tr>
+            <tr><td>@Strings.AgentRunsOutputTokens</td>@foreach (var r in picked) { <td class="num">@(r.Stats?.OutputTokens.ToString("N0", CultureInfo.InvariantCulture) ?? "–")</td> }</tr>
+            <tr><td>@Strings.AgentRunsCompactions</td>@foreach (var r in picked) { <td class="num">@(r.Stats?.Compactions ?? 0)</td> }</tr>
+            <tr><td>@Strings.AgentRunsImages</td>@foreach (var r in picked) { <td class="num">@(r.Stats?.ImagesViewed ?? 0)</td> }</tr>
+            <tr><td>@Strings.AgentRunsExpected</td>@foreach (var r in picked) { <td class="small">@(r.Stats == null ? "–" : r.Stats.ExpectedMissing.Count == 0 ? "all" : "missing: " + string.Join(", ", r.Stats.ExpectedMissing))</td> }</tr>
+            <tr><td>@Strings.AgentRunsOutside</td>@foreach (var r in picked) { <td class="small">@(r.Stats?.OutsideWrites.Count ?? 0)</td> }</tr>
+            <tr><td>@Strings.AgentRunsFinalMessage</td>@foreach (var r in picked) { <td class="small">@(r.Stats?.FinalMessage ?? "")</td> }</tr>
+        </table>
+    </div>
+}
+
+@code {
+    private readonly HashSet<string> _pick = new();
+    private List<AgentRunRecord> _runs = new();
+    private string _profile = "", _target = "", _folder = "", _msg = "", _fModel = "", _fEngine = "", _fTask = "";
+    private string? _deleteId;
+    private Timer? _t;
+    private volatile bool _dirty;
+
+    private bool CanWrite => Web.CanWrite;
+
+    protected override void OnInitialized()
+    {
+        Reload();
+        Runs.Changed += OnChanged;
+        _t = new Timer(_ =>
+        {
+            // während ein Lauf läuft jede Sekunde (Zeit und Runden ändern sich ohne Ereignis)
+            if (_dirty || Runs.Current != null) { _dirty = false; InvokeAsync(StateHasChanged); }
+        }, null, 1000, 1000);
+        _profile = Runs.Profiles.FirstOrDefault(p => p.Enabled)?.Id ?? "";
+        _target = Host.Engine.Servers.FirstOrDefault(s => s.Online)?.Key ?? Host.Engine.Servers.FirstOrDefault()?.Key ?? "";
+    }
+
+    private void Reload() => _runs = AgentRunStore.List(Paths);
+    private void OnChanged() { Reload(); _dirty = true; }
+    public void Dispose() { Runs.Changed -= OnChanged; _t?.Dispose(); }
+
+
+
+    private List<AgentRunRecord> Filtered() => _runs.Where(r =>
+        (_fModel.Length == 0 || r.Model == _fModel) && (_fEngine.Length == 0 || r.Engine == _fEngine) && (_fTask.Length == 0 || r.Task == _fTask)).ToList();
+
+    private static string Elapsed(AgentLive l)
+    {
+        var t = DateTime.Now - l.Start;
+        return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : t.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+    }
+
+    private string RecordingFileOf(string id) => AgentRunStore.Read(Paths, id)?.RecordingFile ?? "";
+
+    private bool SceneReady(AgentRunRecord r)
+    {
+        var dir = AgentRunStore.Dir(Paths, r.Id);
+        return dir != null && File.Exists(Path.Combine(dir, "work", "index.html"));
+    }
+
+    private IEnumerable<string> Files(string id)
+    {
+        var dir = AgentRunStore.Dir(Paths, id);
+        if (dir == null || !Directory.Exists(Path.Combine(dir, "work"))) yield break;
+        var work = Path.Combine(dir, "work");
+        foreach (var f in Directory.EnumerateFiles(work, "*", SearchOption.AllDirectories).Take(40))
+            yield return Path.GetRelativePath(work, f).Replace('\\', '/');
+    }
+
+    private static string StatusClass(string s) => s switch
+    {
+        "done" => "ok", "running" => "run", "timeout" or "error" or "skipped" => "fail", _ => "wait",
+    };
+
+    private async Task Start()
+    {
+        if (!CanWrite) return;
+        var res = await Web.RunAsync(new ActionRequest { Action = "agent.start", Arg = _profile, Arg2 = _target });
+        _msg = res.Message;
+        Reload();
+    }
+
+    private async Task Import()
+    {
+        if (!CanWrite) return;
+        var res = await Web.RunAsync(new ActionRequest { Action = "agent.import", Arg = _folder.Trim() });
+        _msg = res.Message;
+        Reload();
+    }
+
+    private async Task Rate(AgentRunRecord r, int stars)
+    {
+        if (!CanWrite) return;
+        await Web.RunAsync(new ActionRequest { Action = "agent.rate", Arg = r.Id, Number = stars, Values = new() { ["note"] = r.Review } });
+        Reload();
+    }
+
+    private async Task SaveNote(AgentRunRecord r, ChangeEventArgs e)
+    {
+        if (!CanWrite) return;
+        await Web.RunAsync(new ActionRequest { Action = "agent.rate", Arg = r.Id, Number = r.Stars, Values = new() { ["note"] = e.Value?.ToString() ?? "" } });
+        Reload();
+    }
+
+    private async Task Delete(AgentRunRecord r)
+    {
+        if (!CanWrite) return;
+        _deleteId = null;
+        var res = await Web.RunAsync(new ActionRequest { Action = "agent.delete", Arg = r.Id });
+        _pick.Remove(r.Id);
+        _msg = res.Message;
+        Reload();
+    }
+
+    private void Toggle(string id, ChangeEventArgs e)
+    {
+        if (e.Value is true) { if (_pick.Count < 4) _pick.Add(id); }
+        else _pick.Remove(id);
+    }
+}
