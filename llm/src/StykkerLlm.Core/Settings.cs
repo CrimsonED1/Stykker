@@ -21,6 +21,10 @@ public sealed class AppPaths
     // Test-Suite für Modelle: eigene Aufgaben-Dateien (*.json) und gespeicherte Läufe
     public string EvalSuitesDir => Path.Combine(Root, "eval");
     public string EvalResultsDir => Path.Combine(Root, "eval-results");
+    // Agent-Läufe (externe Agenten wie Pi): je Lauf ein Ordner mit run.json, events.jsonl und dem Arbeitsordner work\ (dauerhaftes Ergebnis)
+    public string AgentRunsDir => Path.Combine(Root, "agent-runs");
+    // Agent-Profile (Programm, Argumente, Aufgabenordner, Zeitlimit) – im Datenordner, nicht in der Repo
+    public string AgentSettingsFile => Path.Combine(Root, "agent-settings.json");
     // DPAPI-geschützter Schlüssel der Startbestätigung (siehe ConfirmKey)
     public string ConfirmKeyFile => Path.Combine(Root, "confirm.key");
 

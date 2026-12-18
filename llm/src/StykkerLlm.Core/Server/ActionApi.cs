@@ -63,6 +63,8 @@ public sealed class ActionContext
     public required LaunchCoordinator Launcher { get; init; }
     public AccessControl? Access { get; init; }
     public EvalQueue? Queue { get; init; }
+    // Agent-Läufe (externe Agenten), siehe AgentRunQueue
+    public AgentRunQueue? AgentRuns { get; init; }
     public BenchmarkService? Benchmarks { get; init; }
     // Model-Hosts, die sich einwählen (docs/plan-hosts-gateway.md)
     public HostHub? Hosts { get; init; }
@@ -509,6 +511,38 @@ public static class ActionApi
                     if (req.Get("enabled") is { } en) m.Enabled = en is "1" or "true" or "yes" or "on";
                     q.SaveModels();
                     return Ok(m.Id);
+                }
+
+                // ── Agent-Läufe (externe Agenten wie Pi; Ordner unter agent-runs) ──
+                case "agent.start":
+                {
+                    var q = ctx.AgentRuns;
+                    if (q == null) return ActionResult.Fail("agent runs are not available here");
+                    var (id, message) = q.Start(req.Arg ?? "", req.Arg2 ?? "");
+                    return id == null ? ActionResult.Fail(message) : Ok(message.Length > 0 ? message : "ok", id);
+                }
+                case "agent.import":
+                {
+                    var folder = req.Arg ?? req.Get("folder") ?? "";
+                    var imp = AgentRunImport.Import(e.Paths, folder);
+                    return imp.Message.StartsWith("folder not found", StringComparison.Ordinal) ? ActionResult.Fail(imp.Message)
+                        : Ok(Strings.AgentRunsImported(imp.Imported, imp.Skipped));
+                }
+                case "agent.delete":
+                {
+                    if (ctx.AgentRuns?.Current is { } running && running.Id == req.Arg)
+                        return ActionResult.Fail(Strings.AgentRunBusy);
+                    return AgentRunStore.Delete(e.Paths, req.Arg) ? Ok() : ActionResult.Fail("run not found");
+                }
+                case "agent.rate":
+                {
+                    var rec = AgentRunStore.Read(e.Paths, req.Arg);
+                    if (rec == null) return ActionResult.Fail("run not found");
+                    rec.Stars = Math.Clamp(req.Number, 0, 5);
+                    if (req.Values.TryGetValue("note", out var note)) rec.Review = note.Trim();
+                    AgentRunStore.Write(e.Paths, rec);
+                    ctx.AgentRuns?.NotifyChanged();
+                    return Ok();
                 }
 
                 // ── Einstellungen ──

@@ -101,12 +101,16 @@ SimHost? sim = null;
 sim?.World.Start();
 builder.Services.AddSingleton<EngineHost>(sp => new EngineHost(paths, platform, sim, pairingFile));
 builder.Services.AddSingleton(sp => new EvalQueue(paths));
+// Agent-Läufe (Pi und andere): nur einer gleichzeitig, nicht während Modelltests (siehe AgentRunQueue)
+builder.Services.AddSingleton(sp => new AgentRunQueue(paths, sp.GetRequiredService<EngineHost>().Engine,
+    () => sp.GetRequiredService<EvalQueue>().Running));
 builder.Services.AddSingleton(sp => new ActionContext
 {
     Engine = sp.GetRequiredService<EngineHost>().Engine,
     Launcher = new LaunchCoordinator(sp.GetRequiredService<EngineHost>().Engine, new RemotePrompt()),
     Access = sp.GetRequiredService<EngineHost>().Access,
     Queue = sp.GetRequiredService<EvalQueue>(),
+    AgentRuns = sp.GetRequiredService<AgentRunQueue>(),
     Benchmarks = sp.GetRequiredService<EngineHost>().Benchmarks,
     Hosts = sp.GetRequiredService<EngineHost>().Hosts,
     Shutdown = () => { sp.GetRequiredService<IHostApplicationLifetime>().StopApplication(); return Task.CompletedTask; },
@@ -382,6 +386,25 @@ app.MapGet("/api/log", (string? path, AppPaths data) =>
     return text == null ? Results.NotFound() : Results.Text(text, "text/plain; charset=utf-8");
 });
 
+// Agent-Läufe: die Szene läuft abgeschottet (Sandbox-Kopf, siehe AgentScene), Bild und Downloads je Lauf nur lesend.
+// Beides liegt hinter dem Zugang oben wie die übrige Oberfläche.
+// Ohne abschließenden Schrägstrich (/agent-scene/<id>) geht es auf die Adresse mit Schrägstrich, sonst lösen sich die
+// relativen Adressen der Szene nicht auf. Beide Muster passen auf „/x/“, darum prüft der Handler den Weg selbst.
+app.MapGet("/agent-scene/{id}", async (HttpContext ctx, string id, AppPaths data) =>
+{
+    if (ctx.Request.Path.Value?.EndsWith('/') == true) await WriteScene(ctx, data, id, "");
+    else ctx.Response.Redirect($"/agent-scene/{Uri.EscapeDataString(id)}/");
+});
+app.MapGet("/agent-scene/{id}/{**rest}", (HttpContext ctx, string id, string? rest, AppPaths data) => WriteScene(ctx, data, id, rest));
+app.MapGet("/agent-run/{id}/{file}", (string id, string file, AppPaths data) =>
+{
+    var path = AgentRunStore.DownloadFile(data, id, file);
+    if (path == null) return Results.NotFound();
+    var type = file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
+        : file.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) ? "application/x-ndjson" : "text/plain; charset=utf-8";
+    return Results.File(path, type, file);
+});
+
 // Das gemeinsame Design-System unter /ds (wie in StykkerSYS): die Hardware-Bausteine und ihre Stile kommen von dort.
 DesignSystemHost.Map(app, DesignSystemHost.Resolve(args, "STYKKERLLM_DESIGN_SYSTEM"));
 
@@ -458,6 +481,17 @@ engineHost.Dispose();
 sim?.Dispose();
 
 // Der Browser startet mit dem Zugangscode, damit er ohne Umweg angemeldet ist (der Schlüssel bleibt für Fenster und TUI)
+// Antwort der Szene: Status, Art, Inhalt und die Köpfe aus AgentScene (Sandbox, CORS, kein Cache, kein Cookie)
+static async Task WriteScene(HttpContext ctx, AppPaths data, string id, string? rest)
+{
+    var reply = AgentScene.Serve(data, id, rest);
+    ctx.Response.StatusCode = reply.Status;
+    foreach (var (k, v) in reply.Headers) ctx.Response.Headers[k] = v;
+    ctx.Response.ContentType = reply.ContentType;
+    ctx.Response.ContentLength = reply.Body.Length;
+    await ctx.Response.Body.WriteAsync(reply.Body);
+}
+
 static string PairUrl(AppPaths paths, int port, IPlatform platform, string? pairingFile)
 {
     try
