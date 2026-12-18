@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -6,11 +7,41 @@ namespace StykkerLlm.Core;
 // Antwort auf eine Szenen-Anfrage: Status, Art, Inhalt und Köpfe (ohne Cookie)
 public sealed record SceneReply(int Status, string ContentType, byte[] Body, IReadOnlyDictionary<string, string> Headers);
 
-// Ausliefern der Szene eines Laufs (work\) unter /agent-scene/<id>/. Der Inhalt hat das Modell geschrieben (HTML, JS). Deshalb
-// läuft er in einer Sandbox ohne allow-same-origin: die Seite hat einen eigenen, undurchsichtigen Ursprung und kommt nicht an
-// die Aktions-API der Oberfläche. Nur lesend, kein Cookie, Pfade bleiben in work\.
+// Ausliefern der Szene eines Laufs (work\) unter /agent-scene/<id>/<sig>/. Der Inhalt hat das Modell geschrieben (HTML, JS).
+// Deshalb läuft er in einer Sandbox ohne allow-same-origin: die Seite hat einen eigenen, undurchsichtigen Ursprung und kommt
+// nicht an die Aktions-API der Oberfläche. Nur lesend, kein Cookie, Pfade bleiben in work\.
+// Zugang über die Signatur im Pfad statt über das Gerätecookie: aus dem undurchsichtigen Ursprung schickt der Browser beim
+// Nachladen (Module, Skripte, fetch, GLB) kein Cookie mit, die Zugangsprüfung würde sonst jede Datei auf /pair umleiten.
+// Die Signatur gibt nur die angemeldete Oberfläche aus; der Schlüssel gilt bis zum Neustart des Servers.
 public static class AgentScene
 {
+    public const string Root = "/agent-scene/";
+    private static readonly byte[] Secret = RandomNumberGenerator.GetBytes(32);
+
+    // Signatur einer Lauf-Kennung (HMAC-SHA256, 128 Bit, base64url)
+    public static string Sig(string id)
+    {
+        var mac = HMACSHA256.HashData(Secret, Encoding.UTF8.GetBytes(id));
+        return Convert.ToBase64String(mac, 0, 16).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+
+    public static bool SigOk(string? id, string? sig)
+    {
+        if (!AgentRunStore.ValidId(id) || string.IsNullOrEmpty(sig)) return false;
+        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Sig(id!)), Encoding.ASCII.GetBytes(sig));
+    }
+
+    // Anfang der Adresse einer Szene: /agent-scene/<id>/<sig>/
+    public static string Prefix(string id) => $"{Root}{Uri.EscapeDataString(id)}/{Sig(id)}/";
+
+    // Für die Zugangsprüfung: ein Pfad /agent-scene/<id>/<sig>[/…] mit gültiger Signatur
+    public static bool IsSignedPath(string? path)
+    {
+        if (path == null || !path.StartsWith(Root, StringComparison.OrdinalIgnoreCase)) return false;
+        var parts = path[Root.Length..].Split('/', 3);
+        return parts.Length >= 2 && SigOk(Uri.UnescapeDataString(parts[0]), parts[1]);
+    }
+
     // Sandbox ohne allow-same-origin: undurchsichtiger Ursprung
     public const string Csp = "sandbox allow-scripts allow-pointer-lock";
 
@@ -61,9 +92,9 @@ public static class AgentScene
         return new SceneReply(200, type, body, Headers());
     }
 
-    // "/main.js" → "/agent-scene/<id>/main.js", damit Szenen mit Wurzelpfaden im Lauf bleiben
+    // "/main.js" → "/agent-scene/<id>/<sig>/main.js", damit Szenen mit Wurzelpfaden im Lauf bleiben
     public static string RewriteRootPaths(string text, string id) =>
-        RootPath.Replace(text, m => $"{m.Groups[1].Value}/agent-scene/{id}/");
+        RootPath.Replace(text, m => m.Groups[1].Value + Prefix(id));
 
     private static SceneReply Plain(int status, string text) =>
         new(status, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(text), Headers());

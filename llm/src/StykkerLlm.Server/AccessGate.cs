@@ -111,6 +111,11 @@ public sealed class AccessGate(AccessControl access, string key, int port, Func<
             return true;
         }
 
+        // 4b) Szenen der Agent-Läufe (/agent-scene/<id>/<sig>/…): Die Seite läuft in einer Sandbox mit undurchsichtigem
+        //     Ursprung, der Browser schickt beim Nachladen kein Cookie mit. Zugang daher über die Signatur im Pfad, die nur
+        //     die angemeldete Oberfläche ausgibt; nur lesen (siehe AgentScene). Host-Name und Home/VPN gelten wie oben.
+        if ((HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)) && AgentScene.IsSignedPath(path))
+            return false;
         var who = Auth(access, ctx, key);
         if (who != null)
         {

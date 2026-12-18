@@ -386,16 +386,16 @@ app.MapGet("/api/log", (string? path, AppPaths data) =>
     return text == null ? Results.NotFound() : Results.Text(text, "text/plain; charset=utf-8");
 });
 
-// Agent-Läufe: die Szene läuft abgeschottet (Sandbox-Kopf, siehe AgentScene), Bild und Downloads je Lauf nur lesend.
-// Beides liegt hinter dem Zugang oben wie die übrige Oberfläche.
-// Ohne abschließenden Schrägstrich (/agent-scene/<id>) geht es auf die Adresse mit Schrägstrich, sonst lösen sich die
-// relativen Adressen der Szene nicht auf. Beide Muster passen auf „/x/“, darum prüft der Handler den Weg selbst.
-app.MapGet("/agent-scene/{id}", async (HttpContext ctx, string id, AppPaths data) =>
+// Agent-Läufe: die Szene läuft abgeschottet (Sandbox-Kopf, siehe AgentScene) unter /agent-scene/<id>/<sig>/; die Signatur
+// ersetzt dort das Cookie (die Zugangsprüfung lässt nur gültig signierte Pfade durch). Bild und Downloads je Lauf liegen
+// hinter dem Zugang wie die übrige Oberfläche. Ohne abschließenden Schrägstrich geht es auf die Adresse mit Schrägstrich,
+// sonst lösen sich die relativen Adressen der Szene nicht auf.
+app.MapGet("/agent-scene/{id}/{sig}/{**rest}", async (HttpContext ctx, string id, string sig, string? rest, AppPaths data) =>
 {
-    if (ctx.Request.Path.Value?.EndsWith('/') == true) await WriteScene(ctx, data, id, "");
-    else ctx.Response.Redirect($"/agent-scene/{Uri.EscapeDataString(id)}/");
+    if (!AgentScene.SigOk(id, sig)) { ctx.Response.StatusCode = StatusCodes.Status404NotFound; return; }
+    if (string.IsNullOrEmpty(rest) && ctx.Request.Path.Value?.EndsWith('/') != true) ctx.Response.Redirect(AgentScene.Prefix(id));
+    else await WriteScene(ctx, data, id, rest);
 });
-app.MapGet("/agent-scene/{id}/{**rest}", (HttpContext ctx, string id, string? rest, AppPaths data) => WriteScene(ctx, data, id, rest));
 app.MapGet("/agent-run/{id}/{file}", (string id, string file, AppPaths data) =>
 {
     var path = AgentRunStore.DownloadFile(data, id, file);
