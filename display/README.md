@@ -22,6 +22,8 @@ sets it again after a restart. Part of the Stykker suite. Windows only; WinForms
 - **Automatic** (a switch on the hub page, its tile and the tray menu): off means nothing happens by itself, neither the
   on/off state nor the arrangement is kept, and nothing is adopted or remembered. Switching by hand still works. Turned
   on again, it acts like a start. Kept in `settings.json` (`Automatic`), for app and module.
+- **Primary display:** in Windows the primary display is the one at the origin of the desktop (0,0). Its position is
+  part of the arrangement, so it is remembered and set again with it. The hub page marks it.
 - **Events:** the hub page has a button that shows the last 200 lines of `display.log`, newest first.
 - **A display that appears** (the TV is switched on and Windows adds it by itself) is set to its remembered state.
 - **Changed in the Windows settings:** a display that was already there and is switched there counts as the new choice.

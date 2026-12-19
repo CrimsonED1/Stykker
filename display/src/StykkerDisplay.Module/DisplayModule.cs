@@ -124,6 +124,8 @@ public sealed class DisplayModule : IStykkerModule
                     {
                         id = ShortId(m), name = m.Name, on = m.Active, canSwitch = !(m.Active && on <= 1),
                         width = mode?.Width, height = mode?.Height, x = mode?.X, y = mode?.Y,
+                        // Primär ist in Windows der aktive Monitor am Ursprung des Desktops (0,0).
+                        primary = m.Active && mode is { X: 0, Y: 0 },
                         remembered = s != null,
                     };
                 }),
