@@ -16,6 +16,13 @@ sets it again after a restart. Part of the Stykker suite. Windows only; WinForms
   keyed by the device path of the display, which stays the same across restarts (unlike `\\.\DISPLAY1`). At start the
   tray sets every remembered display to its state, and again for 30 s, because Windows sometimes restores the layout
   late after sign-in or after waking up.
+- **Arrangement remembered:** when the arrangement (position of each display) has been unchanged for about 12 s, it is
+  kept per set of active displays (with the TV it can be different than without). After start and after waking up
+  (standby, screens back on) it is set again for 30 s, because Windows sometimes swaps the displays then.
+- **Automatic** (a switch on the hub page, its tile and the tray menu): off means nothing happens by itself, neither the
+  on/off state nor the arrangement is kept, and nothing is adopted or remembered. Switching by hand still works. Turned
+  on again, it acts like a start. Kept in `settings.json` (`Automatic`), for app and module.
+- **Events:** the hub page has a button that shows the last 200 lines of `display.log`, newest first.
 - **A display that appears** (the TV is switched on and Windows adds it by itself) is set to its remembered state.
 - **Changed in the Windows settings:** a display that was already there and is switched there counts as the new choice.
 - **Start with Windows:** a menu entry; an entry under `HKCU\…\CurrentVersion\Run`, only for the user.
