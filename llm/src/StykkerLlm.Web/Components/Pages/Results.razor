@@ -1,5 +1,6 @@
 @page "/results"
 @inject AppPaths Paths
+@inject IJSRuntime JS
 
 <div class="card">
     <div class="row">
@@ -36,21 +37,22 @@
     }
     else
     {
-        <div style="overflow:auto">
-        <table style="margin-top:10px">
-            <tr><th>#</th><th>@Strings.ColModel</th>@if (AnyEngine) { <th>@Strings.EvalColEngine</th> }@if (AnyMachine) { <th>@Strings.EvalMachine</th> }
-                <th class="num">@Strings.EvalTotal</th><th class="num" title="@Strings.EvalCiTip">@Strings.EvalColCi</th><th class="num">@Strings.ColRuns</th>
-                @foreach (var c in _cats) { <th class="num">@c</th> }
-                <th class="num">@Strings.EvalColFull</th><th class="num">@Strings.EvalColMinTask</th><th class="num">@Strings.BenchSeriesGen</th>
-                <th class="num" title="@Strings.EvalCutTip">@Strings.EvalColCut</th><th class="num">@Strings.EvalTime</th></tr>
-            @for (int i = 0; i < _rank.Count; i++)
+        <div class="eval-rank-wrap">
+        <table class="eval-rank" style="margin-top:10px">
+            <tr>@Th(EvalSort.Rank, "#", false)@Th(EvalSort.Model, Strings.ColModel, false, cls: "eval-model")
+                @if (AnyEngine) { @Th(EvalSort.Engine, Strings.EvalColEngine, false) }@if (AnyMachine) { @Th(EvalSort.Machine, Strings.EvalMachine, false) }
+                @Th(EvalSort.Total, Strings.EvalTotal, true)@Th(EvalSort.Ci, Strings.EvalColCi, true, Strings.EvalCiTip)@Th(EvalSort.Runs, Strings.ColRuns, true)
+                @foreach (var c in _cats) { @Th(EvalSort.Col(c), c, true) }
+                @Th(EvalSort.Full, Strings.EvalColFull, true)@Th(EvalSort.MinTask, Strings.EvalColMinTask, true)@Th(EvalSort.Tps, Strings.BenchSeriesGen, true)
+                @Th(EvalSort.Cut, Strings.EvalColCut, true, Strings.EvalCutTip)@Th(EvalSort.Time, Strings.EvalTime, true)@Th(EvalSort.Last, Strings.EvalColLast, true)</tr>
+            @foreach (var i in _order)
             {
                 var r = _rank[i];
-                <tr>
-                    <td>@_ranks[i]</td>
-                    <td>@r.Model@if (r.Options.Length > 0) { <div class="muted small">@r.Options</div> }</td>
-                    @if (AnyEngine) { <td class="muted small">@(r.Engine.Length > 0 ? r.Engine : Strings.EvalMarkNone)</td> }
-                    @if (AnyMachine) { <td class="muted small">@(r.Machine.Length > 0 ? r.Machine : Strings.EvalMarkNone)</td> }
+                <tr @key="i">
+                    <td class="num muted">@_ranks[i]</td>
+                    <td class="eval-model">@r.Model@if (r.Options.Length > 0) { <div class="muted small">@r.Options</div> }</td>
+                    @if (AnyEngine) { <td class="muted small nowrap">@(r.Engine.Length > 0 ? r.Engine : Strings.EvalMarkNone)</td> }
+                    @if (AnyMachine) { <td class="muted small nowrap">@(r.Machine.Length > 0 ? r.Machine : Strings.EvalMarkNone)</td> }
                     <td class="num"><b class="tone-@EvalView.Tone(r.Total)">@r.Total.ToString("0.0", CultureInfo.InvariantCulture)</b></td>
                     <td class="num muted">@(r.Se > 0 ? EvalView.Ci(r).ToString("0.0", CultureInfo.InvariantCulture) : Strings.EvalMarkNone)</td>
                     <td class="num">@r.Runs</td>
@@ -59,11 +61,12 @@
                         if (ColValue(r, c) is double v) { <td class="num heat heat-@EvalView.Tone(v)">@v.ToString("0", CultureInfo.InvariantCulture)</td> }
                         else { <td class="num muted">@Strings.EvalMarkNone</td> }
                     }
-                    <td class="num">@r.FullPassPercent.ToString("0", CultureInfo.InvariantCulture) %</td>
+                    <td class="num">@(r.Answers > 0 ? r.FullPassPercent.ToString("0", CultureInfo.InvariantCulture) + " %" : Strings.EvalMarkNone)</td>
                     <td class="num">@(r.MinutesPerTask > 0 ? r.MinutesPerTask.ToString("0.00", CultureInfo.InvariantCulture) : Strings.EvalMarkNone)</td>
                     <td class="num">@(r.GenTps > 0 ? r.GenTps.ToString("0", CultureInfo.InvariantCulture) : Strings.EvalMarkNone)</td>
                     <td class="num">@(r.Cut > 0 ? r.Cut.ToString(CultureInfo.InvariantCulture) : Strings.EvalMarkNone)</td>
-                    <td class="num">@Strings.EvalSeconds(r.Seconds)</td>
+                    <td class="num">@(r.Seconds > 0 ? Strings.EvalSeconds(r.Seconds) : Strings.EvalMarkNone)</td>
+                    <td class="num muted">@(r.Last > DateTime.MinValue ? r.Last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : Strings.EvalMarkNone)</td>
                 </tr>
             }
         </table>
@@ -139,7 +142,7 @@
                 @foreach (var (id, title, cat) in _tasks)
                 {
                     <tr>
-                        <td><span class="muted small">@cat</span> @title</td>
+                        <td class="eval-task"><span class="muted small">@cat</span> @title</td>
                         @foreach (var m in _matrixModels)
                         {
                             var t = m.Tasks.FirstOrDefault(x => x.Id == id);
@@ -177,6 +180,9 @@
     private List<string> _roles = new(), _cats = new();
     private List<EvalRankRow> _rank = new();
     private int[] _ranks = Array.Empty<int>();
+    // Sortierung der Tabelle (EvalSort, je Browser gemerkt); _order = Zeilen-Indizes in _rank in Anzeigefolge
+    private EvalSort _sort = EvalSort.Default;
+    private IReadOnlyList<int> _order = Array.Empty<int>();
     private double _threshold;
     private EvalView.BarChart _bars = new(Array.Empty<EvalView.Bar>(), Array.Empty<EvalView.Tick>(), 0);
     private EvalView.Scatter _scatter = new(Array.Empty<EvalView.Dot>(), Array.Empty<EvalView.Tick>(), Array.Empty<EvalView.Tick>());
@@ -223,6 +229,7 @@
         var suites = _rank.SelectMany(r => r.PerSuite.Keys).Distinct().OrderBy(s => s).ToList();
         _bySuite = suites.Count > 1;
         _cats = _bySuite ? suites : _rank.SelectMany(r => r.Categories.Keys).Distinct().OrderBy(EvalSuites.CategoryOrder).ThenBy(c => c).ToList();
+        Resort();
         if (_suite.Length > 0)
         {
             _matrixModels = EvalOverview.LatestPerModel(_runs, _suite);
@@ -230,6 +237,34 @@
         }
         else { _matrixModels = new(); _tasks = new(); }
     }
+
+    // Spalte der gemerkten Sortierung fehlt in dieser Ansicht (andere Suite/Kategorie): Rangfolge zeigen, Wahl behalten
+    private void Resort() => _order = _sort.Order(_rank, _bySuite);
+
+    private async Task SortBy(string key)
+    {
+        _sort = _sort.Click(key);
+        Resort();
+        try { await JS.InvokeVoidAsync("stykkerUi.setEvalSort", _sort.ToString()); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or NotSupportedException) { }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        // Die zuletzt gewählte Sortierung (je Browser, ui.js); ohne Speicher bleibt es bei der Rangfolge
+        if (!first) return;
+        try { _sort = EvalSort.Parse(await JS.InvokeAsync<string?>("stykkerUi.evalSort")); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or NotSupportedException) { return; }
+        if (_sort.IsDefault) return;
+        Resort();
+        StateHasChanged();
+    }
+
+    // Sortierbarer Spaltenkopf: Knopf mit Pfeil, aria-sort für Bildschirmleser
+    private RenderFragment Th(string key, string label, bool num, string? title = null, string cls = "") =>
+        @<th class="@((num ? "num " : "") + cls)" aria-sort="@_sort.AriaSort(key)" title="@(title ?? Strings.EvalSortTip)">
+            <button type="button" class="th-sort@(_sort.Key == key ? " on" : "")" @onclick="() => SortBy(key)">@label<span class="sort-arrow" aria-hidden="true">@_sort.Arrow(key)</span></button>
+        </th>;
 
     private void Pick(EvalRun r, EvalTaskResult? t) { _selRun = r; _sel = t; }
     private static string Cls(EvalTaskResult? t) => t == null || t.Skipped ? "wait" : t.Error ? "fail" : t.Passed ? "ok" : t.Score > 0 ? "half" : "fail";

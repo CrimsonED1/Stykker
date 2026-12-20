@@ -72,6 +72,9 @@ public static partial class Strings
         var r => char.ToUpperInvariant(r[0]) + r[1..],
     };
     public const string EvalColCi = "± 95 %", EvalColFull = "Full pass", EvalColMinTask = "min / task", EvalColCut = "Cut off";
+    // Sortierbare Rangliste: Pfeil am sortierten Spaltenkopf, Tooltip, neue Spalte „letzter Lauf“
+    public const string EvalSortAsc = "▲", EvalSortDesc = "▼", EvalSortTip = "Sort by this column · click again to reverse";
+    public const string EvalColLast = "Last run";
     public const string EvalColEngine = "Engine", EvalColOptions = "Options";
     public const string EvalCiTip = "95 % range of the score from the repeats (1.96 × standard error). Empty: only one run.";
     public const string EvalCutTip = "Answers that hit the token limit (finish_reason = length) – mostly endless thinking, 0 points";

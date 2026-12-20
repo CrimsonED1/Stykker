@@ -4,6 +4,7 @@
 (function () {
     const KEY = 'stykker.density';
     const TAB_KEY = 'stykker.proxyTab';
+    const EVALSORT_KEY = 'stykker.evalSort';
     const root = document.documentElement;
     const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch (e) { return 'auto'; } };
 
@@ -281,6 +282,9 @@
         setHwRail: function (open) { try { localStorage.setItem(RAIL_KEY, open ? 'open' : 'closed'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyRail(); },
         proxyTab: function () { try { return localStorage.getItem(TAB_KEY) || ''; } catch (e) { return ''; } },
         setProxyTab: function (t) { try { localStorage.setItem(TAB_KEY, t); } catch (e) { /* egal: dann eben nur diese Sitzung */ } },
+        // zuletzt gewählte Sortierung der Rangliste (/results, EvalSort als Text „key:asc|desc“)
+        evalSort: function () { try { return localStorage.getItem(EVALSORT_KEY) || ''; } catch (e) { return ''; } },
+        setEvalSort: function (t) { try { localStorage.setItem(EVALSORT_KEY, t); } catch (e) { /* egal: dann eben nur diese Sitzung */ } },
         keys: keys,             // Fenster „Keyboard shortcuts“ (auch aus dem Befehlsfenster)
         notify: notifyState,    // Absturz-Meldung: on | off | blocked | unsupported
         setNotify: setNotify,

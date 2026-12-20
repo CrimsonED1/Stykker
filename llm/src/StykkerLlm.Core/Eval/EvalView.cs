@@ -102,7 +102,7 @@ public static class EvalView
     {
         double step = NiceCeil((hi - lo) / 5);
         var list = new List<double>();
-        for (double v = Math.Ceiling(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) list.Add(Math.Round(v, 6));
+        for (double v = Math.Ceiling(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) list.Add(Math.Round(v, 6) + 0.0);   // + 0.0: aus −0 wird 0 (Achse zeigte „-0“)
         return list;
     }
 

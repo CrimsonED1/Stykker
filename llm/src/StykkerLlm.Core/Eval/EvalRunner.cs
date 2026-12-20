@@ -478,6 +478,8 @@ public sealed record EvalRankRow(string Model, string Machine, string ModelFile,
     public int Suites { get; init; } = 1;
     // Note je Suite (für die Spalten, wenn die Rangliste mehrere Suiten mittelt)
     public IReadOnlyDictionary<string, double> PerSuite { get; init; } = new Dictionary<string, double>();
+    // Neuester Lauf dieser Zeile (MinValue = unbekannt)
+    public DateTime Last { get; init; }
     // Anteil voll bestandener Antworten in Prozent
     public double FullPassPercent => Answers > 0 ? 100.0 * FullPass / Answers : 0;
 }
@@ -503,6 +505,7 @@ public static class EvalOverview
                 MinutesPerTask = answers > 0 ? g.Sum(x => x.MinutesPerTask * x.Answers) / answers : 0,
                 Answers = answers, Cut = g.Sum(x => x.Cut), FullPass = g.Sum(x => x.FullPass), Suites = g.Count(),
                 PerSuite = g.GroupBy(x => x.Suite).ToDictionary(s => s.Key, s => s.Average(x => x.Total)),
+                Last = g.Max(x => x.Last),
             };
         }).OrderByDescending(r => r.Total).ToList();
     }
