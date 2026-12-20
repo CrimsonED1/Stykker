@@ -1242,8 +1242,11 @@ html tr td.heat.heat-good{background:rgb(var(--good-rgb)/.13)}html tr td.heat.he
    Rangliste schob die Karte unter die Leiste. Auf dieser Seite füllt main die Spalte, die Tabelle scrollt waagerecht */
 main:has(.eval-rank){width:100%}
 .eval-rank td.num,.eval-rank .nowrap{white-space:nowrap}
-.eval-rank td.eval-model{min-width:16ch;overflow-wrap:anywhere}
-.eval-rank th{vertical-align:bottom}
+/* Lange Modellnamen: eine Zeile, mit "…" gekürzt, voller Name im Tooltip (title) – sonst wird die Zeile vier Zeilen hoch */
+.eval-rank td.eval-model{min-width:16ch}
+.eval-rank td.eval-model .clip{max-width:30ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Spaltenköpfe in einer Zeile ("MIN / TASK", "± 95 %", "CODING-DE"); die Tabelle scrollt dafür waagerecht (.eval-rank-wrap) */
+.eval-rank th{vertical-align:bottom;white-space:nowrap}
 th>button.th-sort{background:none;border:0;border-radius:4px;padding:0;margin:0;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;text-align:inherit;cursor:pointer;display:inline-flex;align-items:baseline;gap:3px}
 th.num>button.th-sort{flex-direction:row-reverse}
 th>button.th-sort:hover,th>button.th-sort.on{background:none;color:var(--ink)}
