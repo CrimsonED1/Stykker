@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 ### Added
+- **Effects** (switch in ☰, off in the app window and with reduced motion): moving background, a light running around busy
+  server cards at the pace of the t/s, a sweep over the chart, gloss on live requests and hardware bars.
+- **Calmer server cards:** idle servers shrink to one row and open when work arrives; the main figures come first,
+  *All figures* shows the rest. On the phone proxy and history are folded. The header names proxy, client, *Free VRAM* and
+  *Quit* in words. In the ranking, rank and model stay in view while scrolling sideways.
 - **Memory and context balance on the server card:** a bar *weights · kv · buf* with *+12k ctx would fit* (or *no
   headroom*), and one context bar per slot (cache hit hatched, prompt, generated, free, *3.1k / 8k*, *near limit*)
   instead of the slot tiles.

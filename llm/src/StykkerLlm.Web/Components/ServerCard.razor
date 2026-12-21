@@ -6,8 +6,12 @@
     var m = Model;
     var st = m.State;
     string F1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+    bool busy = st == "gen" || st == "read";
+    // Länger still: eine Zeile statt der ganzen Karte; offen bleibt sie auf Klick, beim Neustart und mit offenem Menü
+    bool fold = m.Quiet && !_keepOpen && !_menuOpen && m.Start == null && RestartState == null;
 }
-<article id="srv-@m.Port" class="card srv @(st == "gen" || st == "read" ? "busy" : "") @(st == "off" ? "off" : "") @(m.SlowerPct != null || m.SpillGb != null || Flagged ? "warnstripe" : "") @(m.JustReady ? "just-ready" : "")" style="--b:var(@m.BackendVar)">
+<article id="srv-@m.Port" data-pace="@CardFold.Pace(m.Current)" class="card srv @(busy ? "busy" : "") @(fold ? "folded" : "") @(Woke ? "woke" : "") @(st == "off" ? "off" : "") @(m.SlowerPct != null || m.SpillGb != null || Flagged ? "warnstripe" : "") @(m.JustReady ? "just-ready" : "")" style="--b:var(@m.BackendVar)">
+    @if (busy) { <i class="fx-edge" aria-hidden="true"></i> }
     <div class="hd5">
         <span class="bk" title="@m.Backend"><Icon Name="@m.BackendIcon" Title="@m.Backend" /></span>
         @if (ShareColor is { } shc) { <i class="share-dot" style="background:@shc" title="@Strings.HwModels"></i> }
@@ -66,6 +70,10 @@
         {
             <span class="chipi idlechip @(idle.Soon ? "soon" : "")" title="@idle.Tip"><Icon Name="timer" />@idle.Text</span>
         }
+        @if (fold)
+        {
+            <span class="fold-sum" title="@m.QuietText">@m.QuietText</span>
+        }
         <span class="acts3">
             @if (m.Online && CanWrite)
             {
@@ -98,6 +106,11 @@
                 <button class="ib danger" title="@Strings.CardStop" aria-label="@Strings.CardStop" @onclick="OnStop"><Icon Name="stop" /></button>
             }
         </span>
+        @if (m.Quiet)
+        {
+            <button class="ib quiet foldb @(fold ? "" : "open")" title="@(fold ? Strings.CardUnfold : Strings.CardFoldUp)" aria-label="@(fold ? Strings.CardUnfold : Strings.CardFoldUp)"
+                    aria-expanded="@(fold ? "false" : "true")" @onclick="() => _keepOpen = !_keepOpen"><Icon Name="fold" /></button>
+        }
         <span class="tps @(m.FirstToken ? "first-tok" : "")" title="@Strings.ColTps"><b class="@(m.Online ? "" : "na")">@F1(m.Current)</b><span>t/s</span></span>
     </div>
 
@@ -131,6 +144,8 @@
                         </div>
                             </div>
     }
+    @if (!fold)
+    {
     @if (m.Start is { } seq)
     {
         <StartSeq View="seq" Took="m.ReadySeconds" />
@@ -175,6 +190,7 @@
         <div class="body2">
             @{ var ch = m.Chart; var sc = ch.Scale; }
             <div class="spark-wrap">
+                @if (busy) { <span class="fx-scan" aria-hidden="true"></span> }
                 <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none"><line class="grid" x1="0" x2="300" y1="@ch.MidY" y2="@ch.MidY" /><polygon class="area" points="@ch.Area()" />@foreach (var b in m.ReadBands()) { <rect class="readband" x="@b.X" y="0" width="@b.W" height="70"><title>@b.Tip</title></rect> }<polyline class="glow1" points="@ch.Points()" /><polyline class="glow2" points="@ch.Points()" /><polyline class="line" fill="none" points="@ch.Points()" /></svg>
                 @if (ch.AvgTopPct is double avgTop)
                 {
@@ -233,8 +249,8 @@
     <div class="mgrid">
         @Metric("vram", Strings.CardVram, m.Memory == null && m.VramGb is double vr ? F1(vr) : null, "G", label: Strings.LblVram)
         @Metric("ram", Strings.CardRam, m.RamGb is double ra ? F1(ra) : null, "G", label: Strings.LblRam)
-        @Metric("cpu", m.Cpu?.Tip ?? Strings.CardCpu, m.Cpu is { } cp ? cp.Percent.ToString("0", CultureInfo.InvariantCulture) : null, "%", label: Strings.LblCpu)
-        @Metric("file", Strings.CardFile, m.ModelFileGb is double mf ? F1(mf) : null, "G", label: Strings.LblFile)
+        @Metric("cpu", m.Cpu?.Tip ?? Strings.CardCpu, m.Cpu is { } cp ? cp.Percent.ToString("0", CultureInfo.InvariantCulture) : null, "%", label: Strings.LblCpu, more: true)
+        @Metric("file", Strings.CardFile, m.ModelFileGb is double mf ? F1(mf) : null, "G", label: Strings.LblFile, more: true)
         @Metric("ctx", Strings.CardCtx, m.CtxPerSlot is int cx && cx > 0 ? (cx / 1024).ToString(CultureInfo.InvariantCulture) : null, "k", label: Strings.LblCtx)
         @if (m.MultiModel)
         {
@@ -245,18 +261,21 @@
             @Metric("slots", Strings.CardSlots, m.Slots.Count > 0 ? $"{m.SlotsBusy}/{m.Slots.Count}" : null, "", label: Strings.LblSlots)
         }
         @Metric("queue", Strings.CardQueue, m.Queue?.ToString(CultureInfo.InvariantCulture), "", warn: m.Queue > 0, label: Strings.LblQueue)
-        @Metric("peak", Strings.CardPeak, m.Peak > 0 ? F1(m.Peak) : null, "", sep: true, label: Strings.LblPeak)
+        @Metric("peak", Strings.CardPeak,  m.Peak > 0 ? F1(m.Peak) : null, "", sep: true, label: Strings.LblPeak, more: true)
         @Metric("avg", Strings.CardAvg, m.Avg > 0 ? F1(m.Avg) : null, "", label: Strings.LblAvg)
-        @Metric("sum", Strings.CardSum, m.GeneratedTotal > 0 ? F1(m.GeneratedTotal / 1000.0) : null, "k", label: Strings.LblTokens)
+        @Metric("sum", Strings.CardSum, m.GeneratedTotal > 0 ? F1(m.GeneratedTotal / 1000.0) : null, "k", label: Strings.LblTokens, more: true)
         @if (m.Latency is { } lat)
         {
-            @Metric("s-read", Strings.CardPromptTps, lat.PromptTps is double pps ? pps.ToString("0", CultureInfo.InvariantCulture) : null, "", label: Strings.LblPromptTps)
+            @Metric("s-read", Strings.CardPromptTps, lat.PromptTps is double pps ? pps.ToString("0", CultureInfo.InvariantCulture) : null, "", label: Strings.LblPromptTps, more: true)
             @Metric("timer", lat.TtftMeasured ? Strings.CardTtft(lat.Samples) : Strings.CardTtftEstimated(lat.Samples),
-                lat.TtftSec is double tt ? (lat.TtftMeasured ? "" : "≈") + ServerLatency.Seconds(tt) : null, "s", label: Strings.LblTtft)
+                lat.TtftSec is double tt ? (lat.TtftMeasured ? "" : "≈") + ServerLatency.Seconds(tt) : null, "s", label: Strings.LblTtft, more: true)
         }
-        @Metric("draft", Strings.CardDraft, m.DraftRate is double dr ? (dr * 100).ToString("0", CultureInfo.InvariantCulture) : null, "%", label: Strings.LblSpec)
-        @Metric("users", Strings.CardClients + ": " + (m.Clients.Length == 0 ? Strings.CardNone : string.Join(", ", m.Clients)), m.Clients.Length.ToString(CultureInfo.InvariantCulture), "", label: Strings.LblClients)
+        @Metric("draft", Strings.CardDraft, m.DraftRate is double dr ? (dr * 100).ToString("0", CultureInfo.InvariantCulture) : null, "%", label: Strings.LblSpec, more: true)
+        @Metric("users", Strings.CardClients + ": " + (m.Clients.Length == 0 ? Strings.CardNone : string.Join(", ", m.Clients)), m.Clients.Length.ToString(CultureInfo.InvariantCulture), "", label: Strings.LblClients, more: true)
+        @* Ein Schalter für alle Karten, je Browser gemerkt (ui.js, html[data-card-more]); CSS zeigt den passenden Text *@
+        <button type="button" class="ib quiet mmore" title="@Strings.CardMoreTip" onclick="stykkerUi.toggleCardMore()"><span class="mm-on">@Strings.CardMore</span><span class="mm-off">@Strings.CardLess</span></button>
     </div>
+    }
 </article>
 
 @code {
@@ -280,6 +299,17 @@
     [Parameter] public bool Flagged { get; set; }
 
     private bool _menuOpen;
+    private bool _keepOpen, _wasQuiet;   // ruhende Karte von Hand aufgeklappt; war sie beim letzten Takt still?
+    private DateTime _wokeAt;
+    private bool Woke => DateTime.Now - _wokeAt < TimeSpan.FromSeconds(2);
+
+    // Kommt nach der Ruhe wieder Arbeit, klappt die Karte auf und leuchtet einmal; das nächste Mal still schrumpft sie wieder
+    protected override void OnParametersSet()
+    {
+        if (_wasQuiet && !Model.Quiet) { _keepOpen = false; if (Model.State is "gen" or "read") _wokeAt = DateTime.Now; }
+        _wasQuiet = Model.Quiet;
+    }
+
     private int? _ctx, _slots;
     private string? _swap;
 
@@ -317,10 +347,10 @@
     // Ein Feld der Kennzahlenreihe: Symbol, Wert, Einheit. Meldet der Server den Wert nicht (LM Studio, Ollama kennen
     // z. B. keine Slots oder Draft-Rate), bleibt das Feld weg – eine Reihe aus „–“ war nur Rauschen.
     // Der Kurzname (label) steht nur mit dem Schalter „Labels“ darunter (CSS: .mlbl)
-    private RenderFragment Metric(string icon, string title, string? value, string unit, bool sep = false, bool warn = false, string label = "") => __builder =>
+    private RenderFragment Metric(string icon, string title, string? value, string unit, bool sep = false, bool warn = false, string label = "", bool more = false) => __builder =>
     {
         if (value == null) return;
-        var cls = "mc k-" + icon + (sep ? " sep" : "") + (warn ? " warn" : "");
+        var cls = "mc k-" + icon + (sep ? " sep" : "") + (warn ? " warn" : "") + (more ? " x2" : "");
         <span class="@cls" title="@title"><Icon Name="@icon" Title="@title" /><b>@value</b>@if (unit.Length > 0) { <small>@unit</small> }<em class="mlbl">@label</em></span>
     };
 }

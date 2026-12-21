@@ -20,7 +20,7 @@
             @foreach (var s in SuiteChoices) { <option value="@s">@s</option> }
         </select>
         <button @onclick="Load">@Strings.EvalReload</button>
-        <span class="muted small" style="margin-left:auto">@_runs.Count @Strings.EvalRunsSaved</span>
+        <span class="muted small" style="margin-left:auto">@_runs.Count @Strings.EvalRunsSaved@(OnlyMachine is { } one ? " · " + one : "")</span>
     </div>
     @if (_rank.Count == 0 && _runs.Count == 0)
     {
@@ -39,7 +39,7 @@
     {
         <div class="eval-rank-wrap">
         <table class="eval-rank" style="margin-top:10px">
-            <tr>@Th(EvalSort.Rank, "#", false)@Th(EvalSort.Model, Strings.ColModel, false, cls: "eval-model")
+            <tr>@Th(EvalSort.Rank, "#", false, cls: "eval-pos")@Th(EvalSort.Model, Strings.ColModel, false, cls: "eval-model")
                 @if (AnyEngine) { @Th(EvalSort.Engine, Strings.EvalColEngine, false) }@if (AnyMachine) { @Th(EvalSort.Machine, Strings.EvalMachine, false) }
                 @Th(EvalSort.Total, Strings.EvalTotal, true)@Th(EvalSort.Ci, Strings.EvalColCi, true, Strings.EvalCiTip)@Th(EvalSort.Runs, Strings.ColRuns, true)
                 @foreach (var c in _cats) { @Th(EvalSort.Col(c), c, true) }
@@ -49,7 +49,7 @@
             {
                 var r = _rank[i];
                 <tr @key="i">
-                    <td class="num muted">@_ranks[i]</td>
+                    <td class="num muted eval-pos">@_ranks[i]</td>
                     <td class="eval-model"><div class="clip" title="@r.Model">@r.Model</div>@if (r.Options.Length > 0) { <div class="clip muted small" title="@r.Options">@r.Options</div> }</td>
                     @if (AnyEngine) { <td class="muted small nowrap">@(r.Engine.Length > 0 ? r.Engine : Strings.EvalMarkNone)</td> }
                     @if (AnyMachine) { <td class="muted small nowrap">@(r.Machine.Length > 0 ? r.Machine : Strings.EvalMarkNone)</td> }
@@ -191,7 +191,8 @@
     private EvalTaskResult? _sel; private EvalRun? _selRun;
 
     // Spalten nur, wenn mindestens eine Zeile sie kennt (sonst eine Spalte voller Striche)
-    private bool AnyMachine => _rank.Any(r => r.Machine.Length > 0);
+    private bool AnyMachine => OnlyMachine == null && _rank.Any(r => r.Machine.Length > 0);
+    private string? OnlyMachine => EvalView.OnlyMachine(_rank.Select(r => r.Machine));   // überall derselbe Rechner: steht oben statt in einer Spalte
     private bool AnyEngine => _rank.Any(r => r.Engine.Length > 0);
 
     private IEnumerable<string> SuiteChoices => _runs.Where(r => _role == null || r.Role.Equals(_role, StringComparison.OrdinalIgnoreCase))

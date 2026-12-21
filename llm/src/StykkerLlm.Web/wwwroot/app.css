@@ -318,7 +318,6 @@ html[data-theme=titan] .big{display:inline-block;background:var(--disp);color:va
   text-shadow:0 0 6px rgb(var(--disp-ink-rgb)/calc(.6*var(--glow))),0 0 16px rgb(var(--disp-ink-rgb)/calc(.3*var(--glow)))!important}
 html[data-theme=titan] .big+.muted{color:var(--muted)}
 html[data-theme=titan] .spark{background:var(--disp);border:1px solid var(--border);border-radius:0}
-html[data-theme=titan] .spark polyline,html[data-theme=titan] .spark polyline.glow1,html[data-theme=titan] .spark polyline.glow2,
 html[data-theme=titan] .spark .area{fill:rgb(var(--disp-ink-rgb)/.12)}
 html[data-theme=titan] .spark-tip{background:var(--disp-ink);box-shadow:0 0 8px 2px rgb(var(--disp-ink-rgb)/calc(.5*var(--glow)))}
 html[data-theme=titan] .pairbox{border-color:var(--border);border-radius:var(--radius)}
@@ -1062,6 +1061,7 @@ html:root details.menu>div,html:root .cmdk,html:root .toast{background:linear-gr
    Stufe, die Statusleiste geht dann in eine zweite Zeile. Auf dem Handy bleibt sie in einer Zeile und scrollt innerhalb der
    Leiste; die Seite selbst scrollt nie waagerecht. */
 @media(max-width:1700px){.top .hlbl{display:none}}
+@media(max-width:1560px){.top .hlbl3{display:none}}[data-view=small] .top .hlbl3{display:none}   /* „Free VRAM“ und die Namen der Clients; „Proxy“ steht immer da */
 @media(max-width:1560px){.top .hsearch .hlbl2{display:none}}
 @media(max-width:1500px){.top .hlbl2,.top .hsearch .kbd{display:none}.top .hsearch{padding:5px 10px}}
 [data-view=small] .top .hlbl,[data-view=small] .top .hlbl2,[data-view=small] .top .hsearch .kbd{display:none}
@@ -1548,3 +1548,95 @@ th>button.th-sort:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
 .hw-models .r{color:color-mix(in srgb,var(--ink) 72%,var(--muted))}
 /* Dieselbe Farbe auf der Karte des laufenden Servers, damit man Balken und Server zuordnen kann */
 .share-dot{flex:none;width:9px;height:9px;border-radius:2px;align-self:center}
+
+/* ── Aufgeräumt (Dez. 2026): ruhende Karten in einer Zeile, wichtigste Kennzahlen zuerst, Telefon kürzer ── */
+.card.srv.folded{padding-top:7px;padding-bottom:7px}
+.card.srv.folded .tps b{font-size:20px;color:var(--muted);text-shadow:none!important}
+.card.srv.folded .bk{opacity:.75}
+.fold-sum{flex:1 1 120px;min-width:0;color:var(--muted);font:12px var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.srv.folded .acts3{margin-left:0}
+.foldb .ic,.phf .ic{width:14px;height:14px;transform:rotate(90deg);transition:transform .2s}
+.foldb.open .ic,.phf.open .ic{transform:rotate(-90deg)}
+html[data-theme=titan] .card.srv.folded .tps b{color:var(--disp-ink)}
+/* Kennzahlen: erst die wichtigsten; „All figures“ zeigt den Rest auf allen Karten (html[data-card-more], ui.js) */
+html:not([data-card-more=on]) .mgrid{display:flex;flex-wrap:wrap;gap:6px 34px}
+html:not([data-card-more=on]) .mgrid .mc.x2{display:none}
+.mmore{font-size:11px;color:var(--muted);height:24px;margin-left:auto;white-space:nowrap}
+.mmore:hover{color:var(--ink)}
+.mm-off{display:none}html[data-card-more=on] .mm-off{display:inline}html[data-card-more=on] .mm-on{display:none}
+html[data-card-more=on] .mmore{grid-column:-2/-1;justify-self:end}
+html[data-srv-view=rows] .mmore{display:none}
+/* Kopfleiste: Abstand zwischen Zeichen und Wort */
+.top .status .hlbl3{margin-left:6px}.top .hchip .hlbl3{margin-left:0}
+/* Kurve: Beschriftungen mit eigenem Grund, der Durchschnitt links neben der Skala (rechts stieß er an die Spitzenmarke) */
+.spark-wrap .lbl{z-index:1;padding:0 3px;border-radius:3px;background:rgb(var(--bg-rgb)/.6)}
+.avgline em{right:auto;left:38px;z-index:1}
+html[data-theme=titan] .spark-wrap .lbl{background:var(--disp)}
+/* Leiste rechts: Abstand zum Fensterrand wie links */
+@media(min-width:1101px){.hwrow{padding-right:16px}}
+/* Anfragen schmal: die Spalte Client ist nur ein Symbol breit, ihr Kopf lief in „Model“ */
+@media(max-width:900px){.req.head>:first-child{visibility:hidden}}
+/* Telefon: Proxy und Verlauf zugeklappt, bis man sie öffnet */
+.phf{display:none}
+@media(max-width:640px){
+  .phf{display:inline-flex;margin-left:auto}
+  .sec .phf{order:3}
+  .mon-proxy.phfold>.card,.mon-hist.phfold .hist,.mon-hist.phfold .empty,.mon-hist.phfold .search,.mon-hist.phfold .fchips{display:none}
+  .fold-sum{order:10;flex-basis:100%}
+  html:not([data-card-more=on]) .mgrid{gap:6px 20px}
+}
+/* Rangliste: Platz und Modell bleiben beim waagerechten Scrollen stehen */
+.eval-rank th.eval-pos,.eval-rank td.eval-pos,.eval-rank th.eval-model,.eval-rank td.eval-model{position:sticky;z-index:1;background:linear-gradient(var(--card),var(--card)),var(--bg-bottom)}
+.eval-rank .eval-pos{left:0;width:34px;min-width:34px;max-width:34px}
+.eval-rank .eval-model{left:34px;border-right:1px solid var(--line)}
+@media(max-width:640px){.eval-rank td.eval-model{min-width:12ch}.eval-rank td.eval-model .clip{max-width:16ch}}
+
+/* ── Effekte (Schalter „Effects“ im ☰, html[data-fx]): nur im Browser, nie im Fenster (WebView ohne GPU). Bewegt werden nur
+   transform und opacity, das rechnet der Compositor; kein Filter, keine animierten Schatten. Wer im System weniger Bewegung
+   verlangt, bekommt keine (prefers-reduced-motion). Das Tempo an der Karte folgt den t/s (data-pace, CardFold.Pace). ── */
+.fx-sky,.fx-edge,.fx-scan{display:none}
+html[data-fx=on]:not(.shell):not([data-theme=titan]) .fx-sky{display:block;position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;opacity:.6;transition:opacity 3s}
+html[data-fx=on]:not(.shell) .fx-sky.busy{opacity:1}
+.fx-sky i{position:absolute;will-change:transform}
+.fx-sky i:nth-child(1){left:-20%;top:-35%;width:90%;height:110%;background:radial-gradient(closest-side,rgb(var(--acc-rgb)/.17),transparent);animation:sky-a 47s ease-in-out infinite alternate}
+.fx-sky i:nth-child(2){right:-25%;top:-10%;width:95%;height:120%;background:radial-gradient(closest-side,rgb(var(--second-rgb)/.2),transparent);animation:sky-b 61s ease-in-out infinite alternate}
+.fx-sky i:nth-child(3){inset:-200px 0 0;background-image:radial-gradient(circle,rgb(230 240 255/.8) 1px,transparent 1.6px),radial-gradient(circle,rgb(var(--acc-rgb)/.7) 1px,transparent 1.5px);background-size:200px 200px,100px 100px;background-position:37px 61px,71px 19px;opacity:.35;animation:sky-stars 80s linear infinite}
+@keyframes sky-a{to{transform:translate(38%,28%) scale(1.25)}}
+@keyframes sky-b{to{transform:translate(-34%,-16%) scale(1.15)}}
+@keyframes sky-stars{to{transform:translateY(200px)}}
+/* Lichtpunkt läuft um die arbeitende Karte: Rahmen als Maske, darunter dreht sich ein Kegelverlauf */
+html[data-fx=on]:not(.shell):not([data-theme=titan]) .fx-edge{display:block;position:absolute;inset:-1px;padding:2px;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:1;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.fx-edge::before{content:"";position:absolute;left:50%;top:50%;width:110%;aspect-ratio:1;translate:-50% -50%;
+  background:conic-gradient(transparent 0 62%,color-mix(in srgb,var(--b) 70%,transparent) 84%,white 90%,transparent 91%);animation:edge-run 7s linear infinite}
+@keyframes edge-run{to{transform:rotate(1turn)}}
+[data-pace="2"] .fx-edge::before{animation-duration:4.5s}[data-pace="3"] .fx-edge::before{animation-duration:2.8s}
+/* Lichtstreif über die Kurve, solange der Server arbeitet */
+html[data-fx=on]:not(.shell) .fx-scan{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.fx-scan::before{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent 72%,color-mix(in srgb,var(--b) 16%,transparent) 99.4%,color-mix(in srgb,var(--b) 65%,transparent) 99.8%,transparent);animation:scan-run 6s linear infinite}
+[data-pace="3"] .fx-scan::before{animation-duration:3.6s}
+html[data-theme=titan] .fx-scan::before{background:linear-gradient(90deg,transparent 70%,rgb(var(--disp-ink-rgb)/.2) 99%,transparent)}
+@keyframes scan-run{to{transform:translateX(100%)}}
+/* Endpunkt der Kurve: je Messwert ein Ring, der ausläuft (das Element entsteht mit jedem Wert neu) */
+html[data-fx=on]:not(.shell) .spark-tip::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--b,var(--acc));opacity:0;animation:tip-ring .95s ease-out 1}
+@keyframes tip-ring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(4.5)}}
+/* Glanz läuft durch die Bänder der laufenden Anfragen und die Balken der Hardware-Leiste */
+html[data-fx=on]:not(.shell) .lb-answering::after,html[data-fx=on]:not(.shell) .mb-bar>i::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgb(255 255 255/.5),transparent);animation:fx-gloss 2.6s ease-in-out infinite}
+.mb-bar>i{position:relative;overflow:hidden}
+html[data-fx=on]:not(.shell) .mb-bar>i::after{animation-duration:4.2s;background:linear-gradient(90deg,transparent,rgb(255 255 255/.3),transparent)}
+@keyframes fx-gloss{70%,100%{transform:translateX(100%)}}
+html[data-fx=on]:not(.shell) .mb-cell.lv-hot .mb-bar{animation:hot-beat 1.8s ease-in-out infinite}
+@keyframes hot-beat{50%{opacity:.6}}
+/* Lichtkegel unter der Maus (ui.js setzt --mx/--my an der Karte) */
+.card{--mx:50%;--my:0px}
+html[data-fx=on]:not(.shell):not([data-theme=titan]) .card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s;
+  background:radial-gradient(340px circle at var(--mx) var(--my),rgb(var(--acc-rgb)/.11),transparent 70%)}
+html[data-fx=on]:not(.shell):not([data-theme=titan]) .card:hover::after{opacity:1}
+/* Karte wacht auf: einmal Licht in der Farbe des Servers, der Inhalt fährt herein. Beim Laden kommen die Karten nacheinander */
+html[data-fx=on]:not(.shell) .card.srv.woke{animation:srv-wake 1.4s ease-out 1}
+@keyframes srv-wake{0%{box-shadow:0 0 0 2px var(--b),0 0 44px 8px color-mix(in srgb,var(--b) calc(var(--glow)*55%),transparent)}100%{box-shadow:0 0 0 0 transparent}}
+html[data-fx=on]:not(.shell) .card.srv.woke>:not(.hd5):not(.fx-edge){animation:rise .45s ease-out backwards}
+html[data-fx=on]:not(.shell) .mon-run>.card:nth-of-type(2){animation-delay:.06s}
+html[data-fx=on]:not(.shell) .mon-row .card{animation-delay:.16s}
+html[data-fx=on]:not(.shell) :is(.mon-rec,.mon-hist)>.card{animation-delay:.24s}
+@media (prefers-reduced-motion:reduce){html:root .fx-edge,html:root .fx-scan{display:none!important}}

@@ -47,9 +47,33 @@
     const SRVVIEW_KEY = 'stykker.srvView';
     const rowsRead = () => { try { return localStorage.getItem(SRVVIEW_KEY) === 'rows'; } catch (e) { return false; } };
     function applyRows() { root.dataset.srvView = rowsRead() ? 'rows' : 'cards'; }
+    // Weitere Kennzahlen auf den Serverkarten („All figures“, für alle Karten) und die Effekte („Effects“ im ☰): je Browser gemerkt
+    const MORE_KEY = 'stykker.cardMore', FX_KEY = 'stykker.fx';
+    const moreRead = () => { try { return localStorage.getItem(MORE_KEY) === 'on'; } catch (e) { return false; } };
+    const fxRead = () => { try { return localStorage.getItem(FX_KEY) !== 'off'; } catch (e) { return true; } };
+    function applyMore() { root.dataset.cardMore = moreRead() ? 'on' : 'off'; }
+    function applyFx() { root.dataset.fx = fxRead() ? 'on' : 'off'; }
+    applyMore();
+    applyFx();
     applyMiniBar();
     applyLabels();
     applyRows();
+
+    // Lichtkegel auf der Karte unter der Maus: ein Bild je Mausbewegung, nur mit Maus und nur mit Effekten (app.css, --mx/--my)
+    let spotAt = null;
+    document.addEventListener('pointermove', function (e) {
+        if (e.pointerType !== 'mouse' || root.dataset.fx !== 'on' || root.classList.contains('shell')) return;
+        const first = spotAt === null;
+        spotAt = e;
+        if (first) requestAnimationFrame(function () {
+            const p = spotAt; spotAt = null;
+            const card = p.target && p.target.closest && p.target.closest('.card');
+            if (!card) return;
+            const r = card.getBoundingClientRect();
+            card.style.setProperty('--mx', (p.clientX - r.left) + 'px');
+            card.style.setProperty('--my', (p.clientY - r.top) + 'px');
+        });
+    }, { passive: true });
 
     // Hardware-Leiste rechts (HwRail, Variante C): ausgeklappt oder eingeklappt, je Browser gemerkt; ausgeklappt ist der Standard.
     // html[data-hw-rail] setzt dieses Skript schon vor dem ersten Bild, damit die Leiste nicht umspringt.
@@ -294,6 +318,9 @@
         srvRows: rowsRead,
         setSrvRows: function (on) { try { localStorage.setItem(SRVVIEW_KEY, on ? 'rows' : 'cards'); } catch (e) { /* nur diese Sitzung */ } applyRows(); },
         setCardLabels: function (on) { try { localStorage.setItem(LABELS_KEY, on ? 'on' : 'off'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyLabels(); },
+        toggleCardMore: function () { try { localStorage.setItem(MORE_KEY, moreRead() ? 'off' : 'on'); } catch (e) { /* ohne Speicher bleibt es bei den wichtigsten */ } applyMore(); },
+        fx: fxRead,
+        setFx: function (on) { try { localStorage.setItem(FX_KEY, on ? 'on' : 'off'); } catch (e) { /* nur mit Speicher */ } applyFx(); },
         trackTop: trackTop,
         miniBar: miniBarRead,
         setMiniBar: function (on) { try { localStorage.setItem(MINIBAR_KEY, on ? 'on' : 'off'); } catch (e) { /* egal: dann eben nur diese Sitzung */ } applyMiniBar(); },

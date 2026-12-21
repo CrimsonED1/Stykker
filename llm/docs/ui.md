@@ -52,6 +52,21 @@ What the ten ideas of the UI round added, and where the logic lives:
 | 11 | **Titan as an instrument** (Spacepunk Titan only, CSS): display windows (t/s, profile t/s, health line, start sequence, restart band, benchmark cells, proxy address …) get a fine static phosphor raster and a hard inset edge, units in amber; section titles are punched plates with two screw dots. Status lamps share one transition (`--t-lamp`: on in 150 ms with overshoot, `--t-afterglow`: 1.5 s afterglow when going out); a lost server card falls to grey in one step. The wordmark diamond shows the connection in every theme: bright when connected, dimmed outline with *disconnected* while Blazor reconnects (`ui.js` watches Blazor's own reconnect overlay). Nothing endless; no transitions in the app window. Dark unchanged | `app.css` (Titan part), `MainLayout.razor`, `ui.js` |
 | 13 | **Start card for the empty Monitor:** with no server the Monitor shows *Nothing running yet* with three ways: *Start a model from a file* (up to five GGUF from the models folder, scanned in the background at most every 5 minutes; *Start…* saves a profile for the file and opens the fit calculator), *Connect Ollama, LM Studio or vLLM* (*Add server* → Settings) and *I already started one* (*Looking for servers … last check N s ago*). Below *Setup N of 5 ready*: GPU, llama-server (path or PATH), models folder, proxy, phone, each as word and symbol with a button; gone when all are ready or after *Dismiss* (`AppSettings.SetupDismissed`). Debug switch `--sim-empty` starts the simulator without servers | `Core/SetupCheck.cs`, `ServerRegistry.LastScan`, `Monitor.razor` |
 
+## Calmer cards and effects (Dec 2026)
+
+- **Idle servers in one row:** after two minutes without a token or prompt a card shrinks to name, loaded model, held VRAM
+  and actions; it opens by itself (and lights up once) when work arrives, or with the arrow. By the clock, not by samples,
+  because Ollama and LM Studio are polled less often; servers of a model host count samples (`Core/CardFold.cs`).
+- **Main figures first:** VRAM/RAM, context, slots or models, queue, avg t/s. *All figures* shows the rest on every card,
+  remembered per browser (`html[data-card-more]`, `ui.js`).
+- **Phone:** proxy and history are folded until opened.
+- **Ranking:** rank and model stay in view while the table scrolls sideways; when every row has the same machine its name
+  stands above the table instead of in a column (`EvalView.OnlyMachine`).
+- **Effects** (switch *Effects* in ☰, per browser, `html[data-fx]`, on by default): drifting background that gets brighter
+  while a server works (Dark), a light running around busy cards at a pace that follows the t/s, a sweep over the chart, a
+  ring at each new value, gloss on live requests and hardware bars, a light under the mouse. Moves only `transform` and
+  `opacity`. None of it in the app window (`html.shell`) or with reduced motion.
+
 ## Terminal display (`stykker`)
 
 Read-only view of the server state (`StateSnapshot`): no input line, no commands, no options in a release build.

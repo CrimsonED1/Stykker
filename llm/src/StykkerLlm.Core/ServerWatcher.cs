@@ -792,8 +792,13 @@ public sealed class ServerWatcher : IDisposable
         foreach (var k in kids) k.Dispose();
     }
 
+    // Zeit seit der letzten Arbeit (Token oder Prompt lesen), am Anfang seit dem ersten Messwert; null = noch keiner
+    private DateTime? _lastWork;
+    public TimeSpan? QuietFor => _lastWork is DateTime t ? DateTime.Now - t : null;
+
     private void AddHistory(double v, bool readingPrompt)
     {
+        if (v > 0 || readingPrompt || _lastWork == null) _lastWork = DateTime.Now;
         History[_historyHead] = v;
         _promptFlags[_historyHead] = readingPrompt;
         _histAt[_historyHead] = DateTime.Now;

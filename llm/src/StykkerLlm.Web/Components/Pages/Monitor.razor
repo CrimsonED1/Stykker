@@ -415,11 +415,12 @@
 </div>
 </div>
 <div class="mon-col">
-<div id="proxy" class="mon-proxy">
+<div id="proxy" class="mon-proxy @(_phPx ? "" : "phfold")">
 @* Proxy-Karte (nur Information): an/aus, Adresse zum Kopieren, Ziel, Port, LAN, Quellen, Prüfmodell. Eingaben und Schalter
    stehen im Proxy-Dialog – über das Zahnrad hier oder einen Klick auf den Proxy-Chip in der Kopfleiste. *@
 @{ var models = px.Choices(); var baseUrl = ProxyPanel.BaseUrl(px); var cd = e.Claude; int machines = px.RemoteStates().Count, clouds = px.ProviderStates().Count; var routes = e.RouteCounts.Snapshot(); }
-<h3 class="sec">@Strings.PxTitle</h3>
+<h3 class="sec">@Strings.PxTitle
+    <button class="ib quiet phf @(_phPx ? "open" : "")" title="@Strings.PhoneShow" aria-label="@Strings.PhoneShow" aria-expanded="@(_phPx ? "true" : "false")" @onclick="() => _phPx = !_phPx"><Icon Name="fold" /></button></h3>
 <div class="card pxp @(px.Running ? "on" : "")">
     <div class="pxp-hd">
         <span class="lamp @(px.Running ? "on" : "")"></span>
@@ -449,8 +450,15 @@
         <span class="mc @(px.BindLan ? "" : "na")" title="@Strings.PxLan: @(px.BindLan ? Strings.PxLanOn : Strings.PxLanOff)"><Icon Name="host" Title="@Strings.PxLan" /><b>@(px.BindLan ? Strings.PxLanOn : Strings.PxLanOff)</b></span>
         <span class="mc @(machines + clouds == 0 ? "na" : "")" title="@Strings.PxSources: @Strings.PxSourceCounts(machines, clouds)"><Icon Name="layers" Title="@Strings.PxSources" /><b>@Strings.PxSourceCounts(machines, clouds)</b></span>
         <span class="mc" title="@routedTip"><Icon Name="queue" Title="@Strings.PxRouted" /><b>@routedShown</b></span>
-        <span class="mc" title="@Strings.PxClassifier: @cls"><Icon Name="check" Title="@Strings.PxClassifier" /><b>@cls</b></span>
-        <span class="mc" title="@Strings.ProxyVisionLabel: @vis"><Icon Name="eye" Title="@Strings.ProxyVisionLabel" /><b>@vis</b></span>
+        @if (px.ClassifierValue().Length == 0 && px.VisionValue().Length == 0)
+        {
+            <span class="mc wide na" title="@Strings.PxChecksDefaultTip"><Icon Name="check" /><b>@Strings.PxChecksDefault</b></span>
+        }
+        else
+        {
+            <span class="mc" title="@Strings.PxClassifier: @cls"><Icon Name="check" Title="@Strings.PxClassifier" /><b>@cls</b></span>
+            <span class="mc" title="@Strings.ProxyVisionLabel: @vis"><Icon Name="eye" Title="@Strings.ProxyVisionLabel" /><b>@vis</b></span>
+        }
     </div>
     @* „Connect a client“: drei kopierbare Blöcke mit der Adresse dieses Proxys (Text aus Core, ClientSnippets), als Fenster *@
     @if (px.Running)
@@ -637,7 +645,7 @@
     }
 </div>
 </div>
-<div class="mon-area mon-hist">
+<div class="mon-area mon-hist @(_phHist ? "" : "phfold")">
 @* History (U8): nach Tagen gruppiert, je Lauf Laufzeit, Ø/Spitze t/s, Tokens des letzten Laufs und wie er endete;
    Suche (/ springt hinein), Filter, Aktionen als Symbole, Vergessen mit Rückgängig *@
 @{
@@ -654,6 +662,7 @@
 <div class="card">
     <div class="histbar">
         <h2>@Strings.SectionHistory</h2>
+        <button class="ib quiet phf @(_phHist ? "open" : "")" title="@Strings.PhoneShow" aria-label="@Strings.PhoneShow" aria-expanded="@(_phHist ? "true" : "false")" @onclick="() => _phHist = !_phHist"><Icon Name="fold" /></button>
         <label class="search"><input id="hsearch" placeholder="@Strings.HistorySearch" @bind="_q" @bind:event="oninput" aria-label="@Strings.HistorySearch" /><span class="kbd">/</span></label>
         <span class="fchips" role="group" aria-label="@Strings.HistFilter">
             @foreach (var (f, label) in new[] { ("all", Strings.HistAll), ("running", Strings.HistRunning), ("crashed", Strings.HistCrashed) })
@@ -710,6 +719,7 @@
     private string _q = "", _flash = "";
     // Monitor-Erweiterungen: Client-Blöcke (Fenster und Shell-Form), Modellfilter der Anfragen, aufgeklappte Anfragen
     private bool _clientOpen, _shellPs = true;
+    private bool _phPx, _phHist;   // Telefon: Proxy und Verlauf sind zugeklappt, bis man sie öffnet (breit immer offen, CSS)
     private string _reqModel = "";
     private bool _reqProblems;   // nur Anfragen mit Fehler, Abbruch oder vollem Kontext
     private bool _reqMore;       // lange Liste (RequestRows.TakeLong) statt der kurzen

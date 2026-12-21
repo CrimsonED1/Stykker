@@ -6,6 +6,10 @@ namespace StykkerLlm.Core.Eval;
 // „Note je Modell mit Fehlerbalken“ und „Note gegen Minuten je Aufgabe“. Die Seite rechnet nichts selbst.
 public static class EvalView
 {
+    // Steht überall derselbe Rechner, sagt eine eigene Spalte nichts: sein Name (für die Zeile über der Tabelle), sonst null
+    public static string? OnlyMachine(IEnumerable<string> machines) =>
+        machines.Distinct().Take(2).ToList() is [{ Length: > 0 } one] ? one : null;
+
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     // Farbstufe einer Note (CSS-Klassen good/warn/bad wie bisher in der Rangliste)

@@ -102,6 +102,11 @@ public sealed class ServerCardModel
         : Slots.Any(s => s.State == "read") ? "read"
         : "idle";
 
+    // Länger still: die Karte schrumpft auf eine Zeile (CardFold)
+    public bool Quiet => Online && CardFold.IsQuiet(History, State == "idle", QuietFor);
+    public TimeSpan? QuietFor { get; init; }   // Zeit seit der letzten Arbeit, null = Model-Host
+    public string QuietText => CardFold.Summary(MultiModel ? Models.Select(x => x.Name) : [], VramGb);
+
     public int SlotsBusy => Slots.Count(s => s.State != "idle");
 
     // Der Slot, der gerade den Prompt liest (der mit der längsten Restzeit, wenn es mehrere sind), für den Kartenkopf
@@ -131,7 +136,7 @@ public sealed class ServerCardModel
             JustReady = s.ReadyAt is DateTime r1 && DateTime.Now - r1 < TimeSpan.FromSeconds(4),
             FirstToken = s.FirstTokenAt is DateTime f1 && DateTime.Now - f1 < TimeSpan.FromSeconds(3),
             ReadySeconds = s.ReadySeconds,
-            Current = s.Current, Peak = s.Peak, Avg = s.AverageActive(), GeneratedTotal = s.GeneratedTotal,
+            QuietFor = s.QuietFor, Current = s.Current, Peak = s.Peak, Avg = s.AverageActive(), GeneratedTotal = s.GeneratedTotal,
             VramGb = s.VramGb, RamGb = s.RamGb, CpuPercent = s.CpuPercent, Cpu = CardCpu.Of(sys, s.CpuPercent), ModelFileGb = s.ModelFileGb,
             CtxPerSlot = s.Slots.Count > 0 ? s.Slots.Max(v => v.CtxMax) : s.Props?.NCtx,
             Queue = s.QueueCount, DraftRate = s.SpecActive ? (double)s.Spec.Accepted / Math.Max(1, s.Spec.Drafted) : null,
