@@ -116,6 +116,9 @@ public sealed class ServerRegistry : IDisposable
     }
 
     // Sofort einen Durchlauf abwarten und übernehmen (erster Takt, Tests, Snapshot)
+    // Beginn der letzten Suche nach Servern (Startkarte: „last check N s ago“)
+    public DateTime LastScan => _lastStart;
+
     public async Task<bool> RefreshNowAsync()
     {
         if (_disposed) return false;
@@ -239,6 +242,7 @@ public sealed class ServerRegistry : IDisposable
             if (w.Info.Pid == null || w.Kind != BackendKind.LlamaCpp) continue;
             _library.Observe(w.Info, new Observation(w.Current, w.VramGb, w.ModelFileGb, w.Props?.NCtx, w.GeneratedTotal, w.RamGb,
                 ServerSubtitle.EngineOf(w.Info.Program, w.Kind, w.Props?.BuildInfo)), now);
+            if (w.ReadySeconds is double rs && !w.ReadyRecorded) { w.ReadyRecorded = true; _library.RecordReady(w.Info, rs); }
         }
         _library.SaveIfDirty(TimeSpan.FromSeconds(30));
     }

@@ -29,6 +29,8 @@ public sealed class MonitorEngine : IDisposable
     public AppSettings Settings { get; }
     public Library Library { get; }
     public ServerRegistry Registry { get; }
+    // Neustarts an der Karte mit ihrem Zustandsband (UI-Top-10, Platz 5)
+    public RestartBoard Restarts { get; } = new();
     public RecordingManager Recorder { get; }
     public ProxyManager Proxies { get; }
     // Zähler der Wege des Proxys seit Serverstart (Zeile „Routed“ in der Proxy-Karte)

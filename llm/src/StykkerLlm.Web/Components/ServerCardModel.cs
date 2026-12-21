@@ -8,11 +8,17 @@ namespace StykkerLlm.Server.Components;
 // Karte zeigt dann ein gedämpftes „–“ an seinem festen Platz.
 // Reading: Fortschritt beim Lesen des Prompts, solange der Slot liest und der Server den Cache meldet (sonst null)
 public sealed record CardSlot(int Id, string State, double Frac, double Tps, long Generated, int CtxUsed, int CtxMax, bool Full = false,
-    PromptReading? Reading = null)
+    PromptReading? Reading = null, int Cached = -1)
 {
+    // Kontextbalken des Slots mit Cache-Anteil (Platz 2), Rechnung in Core (SlotBar)
+    public SlotBar Bar => SlotBar.Of(CtxUsed, CtxMax, (int)Math.Min(int.MaxValue, Generated), Cached, State != "idle");
+
     // Kontext-Balken des Slots (Stufe, Anteil, Tooltip); die Rechnung steht in Core (SlotContextFill)
     public CtxFill Ctx => SlotContextFill.Of(CtxUsed, CtxMax);
 }
+
+// Neustart aus dem Kartenmenü (Platz 5): Restart with (Kontext, Slots) oder Swap (Profil-ID); alles null = gleiche Argumente
+public sealed record RestartRequest(int? Ctx, int? Slots, string? ProfileId);
 
 // Ein Abschnitt der Lesephase in der Kurve: X und Breite (SVG-Einheiten) und der Tooltip
 public sealed record ReadBand(string X, string W, string Tip);
@@ -40,6 +46,11 @@ public sealed class ServerCardModel
     public string? HostName { get; init; }
     public bool Online { get; init; }
     public bool Loading { get; init; }
+    // Platz 4: Startsequenz während des Ladens (und kurz danach), einmaliges Aufleuchten bei „bereit“ und beim ersten Token
+    public StartView? Start { get; init; }
+    public bool JustReady { get; init; }
+    public bool FirstToken { get; init; }
+    public double? ReadySeconds { get; init; }
     public bool Manual { get; init; }             // von Hand eingetragen: nicht von StykkerLLM gestartet
     public double Current { get; init; }
     public double Peak { get; init; }
@@ -64,7 +75,9 @@ public sealed class ServerCardModel
     public double? SpillGb { get; init; }
     public int? SlowerPct { get; init; }          // „langsamer als sonst“ (U11), null = kein Hinweis
     public LatencyStats? Latency { get; init; }   // Median Prompt-t/s und Zeit bis zum ersten Token (ServerLatency), null = Host
-    public IdleInfo? Idle { get; init; }          // Leerlauf und geplantes Entladen (IdleUnload), null = arbeitet, kurz still oder Host
+    public IdleInfo? Idle { get; init; }
+    // Speicher- und Kontextbilanz (Platz 2): Gewichte, KV, Puffer und „+Nk ctx would fit“; null = Host, kein llama.cpp, unbekannt
+    public MemBudget? Memory { get; init; }          // Leerlauf und geplantes Entladen (IdleUnload), null = arbeitet, kurz still oder Host
     // Mixture of Experts aus dem GGUF-Kopf: (je Token aktiv, Experten, aktive Parameter als Text); null = dicht oder unbekannt
     public (int Used, int Count, string Active)? Moe { get; init; }
 
@@ -96,7 +109,7 @@ public sealed class ServerCardModel
         .OrderByDescending(r => r.SecondsLeft ?? 0).FirstOrDefault();
 
     public static ServerCardModel From(ServerWatcher s, RecordingSession? rec, HistoryEntry? usual = null, Profile? profile = null,
-        IEnumerable<ProxyRecord>? proxy = null, SystemSample? sys = null)
+        IEnumerable<ProxyRecord>? proxy = null, SystemSample? sys = null, double? freeGpuGb = null)
     {
         var slots = s.Slots.Select(Slot).ToList();
         var latency = ServerLatency.Of(s.Finished, proxy ?? Array.Empty<ProxyRecord>(), s.Key);
@@ -111,18 +124,29 @@ public sealed class ServerCardModel
             Engine = ServerSubtitle.EngineOf(s.Info.Program, s.Kind, s.Props?.BuildInfo), EngineBuild = s.Props?.BuildInfo,
             Kind = s.Kind, Port = s.Info.Port, Url = s.Url,
             Online = s.Online, Loading = s.Loading, Manual = s.Info.Manual,
+            Start = s.Kind == BackendKind.LlamaCpp && (s.Loading || s.ReadyAt is DateTime ra && DateTime.Now - ra < TimeSpan.FromSeconds(6))
+                ? StartSequence.Read(s.Log ?? s.PlanLog, !s.Loading && s.Online,
+                    s.Info.StartTicks > 0 ? DateTime.FromFileTime(s.Info.StartTicks) : s.LoadingSince ?? DateTime.Now, usual?.ReadySeconds)
+                : null,
+            JustReady = s.ReadyAt is DateTime r1 && DateTime.Now - r1 < TimeSpan.FromSeconds(4),
+            FirstToken = s.FirstTokenAt is DateTime f1 && DateTime.Now - f1 < TimeSpan.FromSeconds(3),
+            ReadySeconds = s.ReadySeconds,
             Current = s.Current, Peak = s.Peak, Avg = s.AverageActive(), GeneratedTotal = s.GeneratedTotal,
             VramGb = s.VramGb, RamGb = s.RamGb, CpuPercent = s.CpuPercent, Cpu = CardCpu.Of(sys, s.CpuPercent), ModelFileGb = s.ModelFileGb,
             CtxPerSlot = s.Slots.Count > 0 ? s.Slots.Max(v => v.CtxMax) : s.Props?.NCtx,
             Queue = s.QueueCount, DraftRate = s.SpecActive ? (double)s.Spec.Accepted / Math.Max(1, s.Spec.Drafted) : null,
             Clients = s.Clients, Slots = slots, Models = s.Models.ToList(), History = hist,
-            ReadPhases = s.ReadPhases(),
+            ReadPhases = s.ReadPhases(), Requests = s.RequestSpans(),
             Recording = rec != null, RecordingSince = rec?.Started,
             SpillGb = ServerWatcher.SpillGb(s.Models, s.SharedGb),
             SlowerPct = usual == null ? null : SpeedHint.SlowerPercent(s.AverageActive(), hist.Count(v => v > 0), usual.MeanTps, usual.TpsCount),
             Latency = latency,
             Idle = IdleUnload.Idle(profile, s, DateTime.Now),
             Moe = MoeOf(s.Kind == BackendKind.LlamaCpp ? modelPath : null),
+            Memory = s.Kind == BackendKind.LlamaCpp && s.Online && !s.Loading
+                ? MemoryBudget.Of(Gguf.TryRead(modelPath), s.Info.Params, s.Buffers,
+                    s.Slots.Count > 0 ? s.Slots.Sum(v => v.CtxMax) : s.Props?.NCtx ?? 0, s.VramGb, freeGpuGb)
+                : null,
         };
     }
 
@@ -161,7 +185,7 @@ public sealed class ServerCardModel
         var reading = PromptReading.Of(v);
         double frac = reading?.Frac ?? (v.Busy && v.CtxMax > 0 ? Math.Clamp((double)v.CtxUsed / v.CtxMax, 0, 1) : 0);
         return new(v.Id, SlotState(v.Busy, v.ReadingPrompt), frac, v.Tps, v.Generated, v.CtxUsed, v.CtxMax,
-            v.Busy && CtxPressure.IsNearlyFull(v), reading);
+            v.Busy && CtxPressure.IsNearlyFull(v), reading, v.PromptCached);
     }
 
     public static string SlotState(bool busy, bool reading) => !busy ? "idle" : reading ? "read" : "gen";
@@ -171,22 +195,12 @@ public sealed class ServerCardModel
         "ollama" => BackendKind.Ollama, "lmstudio" or "lm studio" => BackendKind.LmStudio, "vllm" => BackendKind.Vllm, _ => BackendKind.LlamaCpp,
     };
 
-    // ── Kurve: Punkte im 300×70-Rahmen, oben 10 % Luft (wie bisher im Monitor) ──
-    private double Scale => Math.Max(10, Math.Ceiling(Math.Max(Peak, History.DefaultIfEmpty(0).Max()) / 10) * 10);
+    // ── Kurve (Platz 9): Geometrie in Core (SparkChart), Zeitachse auf die vorhandenen Proben skaliert ──
+    private SparkChart? _chart;
+    public SparkChart Chart => _chart ??= new SparkChart(History, Avg);
 
-    public string SparkPoints()
-    {
-        int n = History.Length;
-        if (n < 2) return "";
-        var sb = new System.Text.StringBuilder();
-        for (int i = 0; i < n; i++)
-        {
-            double x = 300.0 * (ServerWatcher.HistoryLength - n + i) / (ServerWatcher.HistoryLength - 1);
-            double y = 68 - 64 * Math.Min(Scale, History[i]) / Scale;
-            sb.Append(F(x)).Append(',').Append(F(y)).Append(' ');
-        }
-        return sb.ToString();
-    }
+    // Anfragen als Spur unter der Kurve (fertig und laufend), Probenindizes wie History
+    public IReadOnlyList<RequestSpan> Requests { get; init; } = Array.Empty<RequestSpan>();
 
     // Lesephasen als farbige Bänder hinter der Kurve: Position und Breite im 300er-Rahmen, Tooltip je Band
     public IEnumerable<ReadBand> ReadBands()
@@ -196,25 +210,10 @@ public sealed class ServerCardModel
         foreach (var p in ReadPhases)
         {
             if (p.From < 0 || p.To >= n || p.From > p.To) continue;
-            double x0 = XAt(p.From, n), x1 = XAt(p.To, n);
+            double x0 = Chart.X(p.From), x1 = Chart.X(p.To);
             yield return new ReadBand(F(x0), F(Math.Max(2, x1 - x0 + 1.5)), Strings.ReadPhaseTip(p.Tokens, p.Seconds, p.Reused));
         }
     }
-
-    private static double XAt(int i, int n) => 300.0 * (ServerWatcher.HistoryLength - n + i) / (ServerWatcher.HistoryLength - 1);
-
-    public string SparkArea()
-    {
-        int n = History.Length;
-        if (n < 2) return "";
-        double x0 = 300.0 * (ServerWatcher.HistoryLength - n) / (ServerWatcher.HistoryLength - 1);
-        return $"{F(x0)},70 {SparkPoints()}300,70";
-    }
-
-    // Höhe des Leuchtpunkts am Ende in Prozent der Kurvenhöhe
-    public string? SparkTipTop() => History.Length < 2 ? null : F((68 - 64 * Math.Min(Scale, History[^1]) / Scale) / 70 * 100);
-
-    public double SparkMax => Scale;
 
     private static string F(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
 }

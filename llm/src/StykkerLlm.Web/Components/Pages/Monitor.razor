@@ -9,6 +9,7 @@
 @inject Toasts Toast
 @inject ClientDialogs Dialogs
 @inject ProxyDialogs ProxyDlg
+@inject EvalQueue Queue
 
 @* Monitor wie im Fenster (docs/ui.md, Bereiche 2–8): Proxy, Saved, Running, GPU, System, Recent requests, History *@
 
@@ -46,20 +47,122 @@
         <button class="ib quiet srvview" title="@(_rows ? Strings.SrvCards : Strings.SrvRows)" aria-label="@(_rows ? Strings.SrvCards : Strings.SrvRows)" aria-pressed="@(_rows ? "true" : "false")" @onclick="ToggleRows"><Icon Name="@(_rows ? "slots" : "rows")" /></button>
     }
 </h3>
+@* Platz 8: Gesundheitsbefund – der wichtigste Satz mit einem Knopf; weitere aufklappbar. Auf dem Handy der Kopf des Blicks *@
+@{ var health = Health(e); var flagged = HealthCheck.Flagged(health); var top = health[0]; }
+<div class="health h-@top.Level.ToString().ToLowerInvariant()" role="status">
+    <span class="h-word"><Icon Name="@top.Icon" Class="sm" />@top.Word</span>
+    <span class="h-text">@top.Text</span>
+    @if (top.Action != null && CanWrite && !ro)
+    {
+        <button class="ib txt" @onclick="() => ActArg2(top.Action!, top.Arg ?? string.Empty, top.Arg2 ?? string.Empty)"><Icon Name="eject" />@top.ActionLabel</button>
+    }
+    @if (top.ServerKey != null && e.Registry.Servers.FirstOrDefault(x => x.Key == top.ServerKey) is { } hsv)
+    {
+        <button class="ib" title="@hsv.Name" aria-label="@hsv.Name" @onclick='() => JS.InvokeVoidAsync("stykkerScrollTo", "srv-" + hsv.Info.Port)'><Icon Name="down" /></button>
+    }
+    @if (health.Count > 1)
+    {
+        <details class="h-more">
+            <summary>@Strings.HealthMore(health.Count - 1)</summary>
+            @foreach (var h in health.Skip(1))
+            {
+                var hh = h;
+                <div class="h-row h-@h.Level.ToString().ToLowerInvariant()"><span class="h-word"><Icon Name="@h.Icon" Class="sm" />@h.Word</span><span>@h.Text</span>
+                    @if (h.Action != null && CanWrite && !ro) { <button class="ib txt" @onclick="() => ActArg2(hh.Action!, hh.Arg ?? string.Empty, hh.Arg2 ?? string.Empty)">@h.ActionLabel</button> }
+                </div>
+            }
+        </details>
+    }
+</div>
+@* Platz 10: Favoriten als Chips, Tasten 1–9 (ui.js klickt #fav-N); laufend = zur Karte springen, sonst starten *@
+@if (e.Library.Favorites is { Count: > 0 } favs)
+{
+    <div class="favs" role="group" aria-label="@Strings.FavRow">
+        @for (int i = 0; i < favs.Count; i++)
+        {
+            var fav = favs[i]; int n = i + 1;
+            var fr = Launcher.RunningFor(fav);
+            var fs = Launcher.StartingFor(fav);
+            <button id="fav-@n" class="fav @(fr != null ? "on" : fs != null ? "load" : "")" title="@Strings.FavTip(n, fav.Name, fr != null)" disabled="@(fr == null && (!CanWrite || ro || fs != null))"
+                    @onclick="() => Favorite(fav)"><span class="kbd">@n</span><Icon Name="@(fr != null ? "s-idle" : fs != null ? "s-load" : "play")" Class="@(fs != null ? "sm spin" : "sm")" />@fav.Name</button>
+        }
+    </div>
+}
 @if (e.Registry.Servers.Count == 0)
 {
-    <div class="card"><b>@Strings.NoServersTitle</b><div class="muted small">@Strings.NoServersHint</div></div>
+    @* Platz 13: Startkarte – drei Wege zu einem Modell und die Einrichtungsprüfung (bis alles bereit ist oder weggeklickt) *@
+    ScanGgufs();
+    var prog = LlamaProgram();
+    var setup = SetupCheck.Items(e.Gpu is { } sg ? (sg.Name is { Length: > 0 } gn ? gn : Strings.SetupGpu) : null, prog,
+        _ggufs?.Count, e.Proxies.Running, Host.Access.RemoteEnabled && Host.Access.DeviceCount > 0);
+    int setupOk = setup.Count(x => x.Ready);
+    <div class="card startcard">
+        <h2 class="sc-title">@Strings.EmptyStartTitle</h2>
+        <p class="muted small">@Strings.StartHint</p>
+        <div class="sc-ways">
+            <div class="sc-way">
+                <b><Icon Name="file" />@Strings.StartFile</b>
+                <span class="muted small">@Strings.StartFileHint</span>
+                @if (prog == null) { <span class="small warn">@Strings.StartFileNoProgram</span> }
+                else if (_ggufs is { Count: 0 }) { <span class="small warn">@Strings.StartFileNone</span> }
+                else if (_ggufs == null) { <span class="muted small">@Strings.SetupModelsLooking</span> }
+                else
+                {
+                    <div class="sc-files">
+                        @foreach (var g in _ggufs.Take(5))
+                        {
+                            var gg = g;
+                            <div class="sc-file"><span title="@g.Path">@ServerInfo.ModelName(g.Path)</span><small class="muted">@((g.FileSize / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture)) GB</small>
+                                <button class="ib txt" disabled="@(ro || !CanWrite)" title="@Strings.StartFileTip" @onclick="() => StartFromFile(gg, prog)"><Icon Name="play" />@Strings.StartFileBtn</button></div>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="sc-way">
+                <b><Icon Name="host" />@Strings.StartConnect</b>
+                <span class="muted small">@Strings.StartConnectHint</span>
+                <a class="btn ib txt" href="settings"><Icon Name="plus" />@Strings.StartConnectBtn</a>
+            </div>
+            <div class="sc-way">
+                <b><Icon Name="search" />@Strings.StartAlready</b>
+                <span class="muted small">@Strings.StartAlreadyHint</span>
+                <span class="sc-look small" role="status"><Icon Name="s-load" Class="sm" />@Strings.StartLooking(Math.Max(0, (int)(DateTime.Now - e.Registry.LastScan).TotalSeconds))</span>
+            </div>
+        </div>
+        @if (!e.Settings.SetupDismissed && setupOk < setup.Count)
+        {
+            <div class="sc-setup">
+                <div class="row"><b>@Strings.SetupTitle(setupOk, setup.Count)</b>
+                    @if (CanWrite && !ro) { <button class="ib txt quiet" style="margin-left:auto" @onclick='() => ActWith("settings.set", "", ("setupDismissed", "true"))'><Icon Name="x" />@Strings.SetupDismiss</button> }
+                </div>
+                @foreach (var it in setup)
+                {
+                    <div class="sc-item @(it.Ready ? "ok" : "miss")">
+                        <span class="sc-word"><Icon Name="@it.Icon" Class="sm" />@it.Word</span>
+                        <b>@it.Name</b><span class="muted small">@it.Text</span>
+                        @if (!it.Ready) { <a class="btn ib txt" href="@it.Href">@it.Button</a> }
+                    </div>
+                }
+            </div>
+        }
+    </div>
 }
-@{ var recentProxy = e.RecentProxy(); }
+@{ var recentProxy = e.RecentProxy(); double? gpuFree = e.Gpu is { } gf && gf.MemTotalGb > 0 ? Math.Max(0, gf.MemTotalGb - gf.MemUsedGb) : null; }
 @foreach (var s in e.Registry.Servers)
 {
     var sv = s;
-    <ServerCard Model="ServerCardModel.From(sv, e.Recorder.Sessions.FirstOrDefault(r => r.Target == sv.Key), UsualFor(sv), e.Library.FindProfile(sv.Info), recentProxy, e.Sys)" CanWrite="CanWrite && !ro"
+    <ServerCard Model="ServerCardModel.From(sv, e.Recorder.Sessions.FirstOrDefault(r => r.Target == sv.Key), UsualFor(sv), e.Library.FindProfile(sv.Info), recentProxy, e.Sys, gpuFree)" CanWrite="CanWrite && !ro" Flagged="flagged.Contains(sv.Key)"
                 Served="px.IsServed(sv.Key)" ProxyRunning="px.Running" SparkAgo="@SparkAgo"
-                OnServe="() => Serve(sv)" OnSave='() => Act("save", sv.Key, sv.Name)'
+                OnServe="() => Serve(sv)" OnSave="() => SaveCard(sv)"
                 OnRecord='() => Act(e.Recorder.Sessions.Any(r => r.Target == sv.Key) ? "record.stop" : "record.start", sv.Key)'
                 OnStop='() => Act("stop", sv.Key)'
-                OnUnload='m => ActArg2("unload", sv.Key, m)' />
+                OnUnload='m => ActArg2("unload", sv.Key, m)'
+                OnRestart="r => Restart(sv.Key, r)" SwapProfiles="SwapList(sv)" RestartState="e.Restarts.Get(sv.Key, DateTime.Now)" />
+}
+@* Platz 5: solange ein Server neu startet und noch nicht wieder lauscht, steht an seiner Stelle das Zustandsband *@
+@foreach (var rs in e.Restarts.All(DateTime.Now).Where(r => e.Registry.Servers.All(x => x.Key != r.Key)))
+{
+    <div class="card srv restarting"><RestartBand Status="rs" /></div>
 }
 
 @* Server auf den Model-Hosts (docs/plan-hosts-gateway.md): dieselbe Karte mit Host-Badge; Stop geht an den Host *@
@@ -95,24 +198,32 @@
 <div class="card pf-card">
     @if (e.Library.Profiles.Count == 0) { <span class="muted small">@Strings.SavedEmpty</span> }
     <div class="pfs">
-        @foreach (var p in e.Library.Profiles)
+        @foreach (var p in Grouped(e.Library.Profiles))
         {
             var pr = p;
             var a = LlamaServerArgs.Parse(p.Args);
-            var running = Launcher.RunningFor(p); var starting = Launcher.StartingFor(p);
+            var running = Launcher.RunningFor(p);
+            // Fehlstart (UI-Top-10 Platz 3): ein fehlgeschlagener Start bleibt mit Ursache und Lösungsknöpfen auf der Kachel stehen
+            var starting = Launcher.StartingFor(p) ?? (running == null ? e.Registry.Launches.LastOrDefault(l => l.ProfileId == p.Id && l.State == LaunchState.Failed) : null);
             var hist = e.Library.HistoryOf(p);
             var need = VramNeed(p, hist);
             double? free = e.Gpu is { } fg && fg.MemTotalGb > 0 ? Math.Max(0, fg.MemTotalGb - fg.MemUsedGb) : null;
             bool tight = running == null && need is double nd && free is double fr && nd > fr;
             bool draft = p.Args.Any(x => x is "-md" or "--model-draft" or "--hf-repo-draft" or "-hfd");
-            <div class="pf @(running != null ? "on" : "") @(starting != null ? "starting" : "") @(tight ? "tight" : "")" style="--b:var(--b-llama)">
+            <div class="pf @(p.VariantOf != null && e.Library.Profiles.Any(x => x.Id == p.VariantOf) ? "variant" : "") @(running != null ? "on" : "") @(starting != null ? "starting" : "") @(tight ? "tight" : "")" style="--b:var(--b-llama)">
                 <div class="pf-hd">
                     <span class="bk" title="llama.cpp"><Icon Name="b-llama" Title="llama.cpp" /></span>
                     @{ var pfSub = ServerSubtitle.Of(p.Name, ServerSubtitle.BackendOf(p.Program, BackendKind.LlamaCpp), a.Model is { Length: > 0 } am ? ServerInfo.ModelName(am) : null); }
                     <span class="ttl" title="@NameTip(p, a.Model)">
                         <span class="name">@p.Name</span>
                         @if (pfSub.Length > 0) { <span class="sub">@pfSub</span> }
+                        @if (p.Variant is { Length: > 0 } pv) { <span class="pf-var" title="@(e.Library.Profiles.FirstOrDefault(x => x.Id == p.VariantOf)?.Name is { } vo ? Strings.VariantOfText(vo) : pv)"><Icon Name="layers" Class="sm" />@pv</span> }
                     </span>
+                    @if (CanWrite && !ro)
+                    {
+                        <button class="ib quiet star @(p.Favorite ? "on" : "")" aria-pressed="@(p.Favorite ? "true" : "false")" title="@(p.Favorite ? Strings.FavOff : Strings.FavOn)" aria-label="@(p.Favorite ? Strings.FavOff : Strings.FavOn)"
+                                @onclick='() => ActFlag("profile.favorite", pr.Id.ToString("N"), !pr.Favorite)'>@(p.Favorite ? "★" : "☆")</button>
+                    }
                     <span class="st" data-s="@(running != null ? (running.Current > 0 ? "gen" : "idle") : starting != null ? "load" : "off")" title="@(running != null ? Strings.RunningTag : starting != null ? Strings.StartingShort : Strings.CardStateOff)">
                         <Icon Name="@(running != null ? (running.Current > 0 ? "s-gen" : "s-idle") : starting != null ? "s-load" : "s-off")" Class="@(starting != null ? "spin" : null)" />
                     </span>
@@ -126,6 +237,10 @@
                     <span class="mc @(draft ? "" : "na off")" title="@(draft ? Strings.PfDraftOn : Strings.PfDraftOff)"><Icon Name="draft" Title="@Strings.CardDraft" /><b>@(draft ? Strings.PfOn : "–")</b></span>
                     <span class="mc @(p.RestartOnCrash ? "" : "na off")" title="@(p.RestartOnCrash ? Strings.PfRestartOn : Strings.PfRestartOff)"><Icon Name="restart" Title="@Strings.PfRestart" /><b>@(p.RestartOnCrash ? Strings.PfOn : "–")</b></span>
                 </div>
+                @if (BenchVerdict.SinceEdit(p, e.Library.Benchmarks) is { } since)
+                {
+                    <div class="pf-since small" title="@Strings.BenchSinceTip"><Icon Name="avg" Class="sm" />@since.Text</div>
+                }
                 @if (!string.IsNullOrWhiteSpace(p.Note))
                 {
                     @* Notiz: zwei Zeilen, Klick/Tippen zeigt sie ganz (auf dem Handy gibt es keinen Tooltip) *@
@@ -136,14 +251,28 @@
                 @if (starting != null)
                 {
                     <div class="pf-launch @(starting.State == LaunchState.Failed ? "failed" : "")">
-                        <Icon Name="@(starting.State == LaunchState.Failed ? "e-crash" : "s-load")" Class="@(starting.State == LaunchState.Failed ? null : "spin")" />
-                        <span class="small">@(starting.State == LaunchState.Failed ? (starting.FailureReason ?? Strings.PfStartFailed) : Strings.PfStartingFor((int)(DateTime.Now - starting.Started).TotalSeconds))</span>
+                        @if (starting.State == LaunchState.Failed)
+                        {
+                            <Icon Name="e-crash" />
+                            <span class="small">@(starting.FailureReason ?? CrashFix.Sentence(starting.LogTail, CrashAnalysis.Guess(starting.LogTail)) ?? Strings.PfStartFailed)</span>
+                        }
+                        else
+                        {
+                            @* Platz 4: Phasen aus dem Log des Starts, Schätzung aus dem letzten Start dieses Profils *@
+                            <StartSeq View="StartSequence.Read(starting.LogFile, false, starting.Started, e.Library.HistoryOf(pr)?.ReadySeconds)" />
+                        }
                         @if (starting.LogFile.Length > 0) { <a class="btn ib" href="@($"log?path={Uri.EscapeDataString(starting.LogFile)}")" title="@Strings.BtnOpenLog" aria-label="@Strings.BtnOpenLog"><Icon Name="file" /></a> }
                         @if (CanWrite && !ro)
                         {
                             var lid = starting.Id.ToString();
                             @if (starting.State == LaunchState.Failed)
                             {
+                                var failed = starting;
+                                @foreach (var f in LaunchFixes(pr, failed))
+                                {
+                                    var fx = f;
+                                    <button class="ib txt" title="@Strings.CrashRetryTip" @onclick="() => RetryLaunch(pr, failed, fx)"><Icon Name="@f.Icon" />@f.Label</button>
+                                }
                                 <button class="ib" title="@Strings.BtnDismiss" aria-label="@Strings.BtnDismiss" @onclick='() => Act("launch.dismiss", lid)'><Icon Name="x" /></button>
                             }
                             else
@@ -162,6 +291,11 @@
                         <span class="fc-bar"><i class="free" style="width:@Pct(freeGb, Math.Max(needGb, freeGb))"></i><i class="need" style="width:@Pct(needGb, Math.Max(needGb, freeGb))"></i></span>
                         <span class="fc-txt">@Strings.PfNeedsFree(needGb, freeGb)</span>
                     </div>
+                    @* Geisterblock beim Hover: passt das Profil mit dem VRAM, der jetzt frei ist? (FitCalc, wie im Passt-Rechner) *@
+                    @if (Ghost(p, freeGb) is { } ghost)
+                    {
+                        <div class="pf-ghost @(ghost.Fits == false ? "over" : "")" aria-hidden="true">@Strings.FitGhost(ghost.Verdict)</div>
+                    }
                     @if (CtxFit(p, freeGb) is int fit)
                     {
                         <div class="mx-ctx @(fit < ContextFit.Step ? "warn" : "")" title="@Strings.MxCtxFitTip">@(fit < ContextFit.Step ? Strings.MxNoContext : Strings.MxCtxFit(fit))</div>
@@ -186,12 +320,27 @@
                     {
                         <button class="ib txt primary" disabled="@(ro || !CanWrite)" title="@(CanWrite ? StartTip(p) : Strings.ViewerOnly)" @onclick="() => Start(pr)"><Icon Name="play" />@Strings.BtnStart</button>
                     }
+                    @if (starting == null)
+                    {
+                        @* Passt-Rechner (UI-Top-10, Platz 1); läuft das Profil schon, zeigt die Prüfung den belegten Port mit „Use port …“ *@
+                        <button class="ib" disabled="@(ro || !CanWrite)" title="@Strings.FitTip" aria-label="@Strings.FitBtn" aria-haspopup="dialog" @onclick="() => _fit = pr"><Icon Name="wrench" /></button>
+                    }
                     @* Kommandozeile, Bearbeiten und Optionen in einem Fenster statt aufgeklappt (auf dem Handy schob das die Kacheln weg) *@
                     <button class="ib" style="margin-left:auto" title="@Strings.BtnMore" aria-label="@Strings.BtnMore" aria-haspopup="dialog" @onclick="() => Edit(pr)"><Icon Name="more" /></button>
                 </div>
             </div>
         }
     </div>
+    @if (_save is { } sd)
+    {
+        <SaveDialog Origin="sd.Origin" Args="sd.Server.Info.Args" OnClose="SaveClosed" />
+    }
+    @if (_fit != null && e.Library.Profiles.FirstOrDefault(x => x.Id == _fit.Id) is { } fp)
+    {
+        <FitDialog Profile="fp" FreeVramGb="@(e.Gpu is { } fgg && fgg.MemTotalGb > 0 ? Math.Max(0, fgg.MemTotalGb - fgg.MemUsedGb) : null)"
+                   FreeRamGb="@(e.Sys is { } fsys ? Math.Max(0, fsys.RamTotalGb - fsys.RamUsedGb) : null)"
+                   CanWrite="CanWrite && !ro" OnClose="() => _fit = null" />
+    }
     @if (_edit != null && e.Library.Profiles.FirstOrDefault(x => x.Id == _edit.Id) is { } dp)
     {
         bool dw = CanWrite && !ro;
@@ -367,6 +516,30 @@
             }
         </span>
     </div>
+    @* Platz 6: laufende Anfragen über den Proxy als Phasenband (gestrichelt = denken, voll = antworten, Kästchen = Werkzeug, Rahmen = warten) *@
+    @{ var liveReqs = e.Proxies.Live(); var nowLive = DateTime.Now; }
+    <div class="live" title="@Strings.LiveTip">
+        <span class="live-h"><Icon Name="s-gen" Class="sm" />@Strings.LiveTitle</span>
+        @if (liveReqs.Count == 0) { <span class="muted small">@Strings.LiveNone</span> }
+        @foreach (var lr in liveReqs)
+        {
+            var lsv = lr.ServerKey == null ? null : e.Registry.Servers.FirstOrDefault(x => x.Key == lr.ServerKey);
+            <div class="live-row">
+                <span class="lv-cl" title="@(lr.Client.Length > 0 ? lr.Client : Strings.ReqClientUnknown)"><Icon Name="@("c-" + RequestRows.ClientKind(lr.Client))" Class="sm" />@(lr.Client.Length > 0 ? lr.Client : "–")</span>
+                <span class="lv-srv">@(lsv?.Name ?? "–")</span>
+                <span class="lv-band">
+                    @foreach (var b in RequestLive.Band(lr, nowLive))
+                    {
+                        <i class="lb lb-@b.Phase.ToString().ToLowerInvariant()" style="left:@P(b.Left)%;width:@P(b.Width)%" title="@RequestLive.PhaseWord(b.Phase) @b.Seconds.ToString("0.0", CultureInfo.InvariantCulture) s">@(b.Tool != null && b.Width > 8 ? b.Tool : "")</i>
+                    }
+                </span>
+                <span class="lv-ph">@RequestLive.PhaseWord(lr.Phase)@(lr.Tool != null ? " · " + lr.Tool : "")</span>
+                <span class="r lv-tok">@Strings.LiveTokens(lr.ReasoningDeltas + lr.ContentDeltas)</span>
+                <span class="r lv-tps">@(lsv != null && lsv.Current > 0 ? lsv.Current.ToString("0.0", CultureInfo.InvariantCulture) + " t/s" : "–")</span>
+                <span class="r muted small">@((nowLive - lr.Started).TotalSeconds.ToString("0", CultureInfo.InvariantCulture)) s</span>
+            </div>
+        }
+    </div>
     @{ var reqModels = RequestRows.Models(reqs); var shownReqs = reqView.Shown; }
     @if (reqs.Count == 0) { <span class="muted small">@Strings.NoneYet</span> }
     else
@@ -395,7 +568,7 @@
         }
         var reqCols = RequestRows.Columns(reqs);
         <div class="reqs @(reqCols.Proxy ? "" : "noproxy") @(reqCols.Hosts ? "" : "nohost")">
-            <div class="req head" aria-hidden="true"><span></span><span>@Strings.ReqModel</span><span>@Strings.ReqHost</span><span>@Strings.ReqTime</span><span class="r" title="@Strings.ReqTtftTip">@Strings.ReqTtft</span><span class="r">@Strings.ReqPrompt</span><span class="r">@Strings.ReqCache</span><span class="r">t/s</span><span class="r">@Strings.ReqTokens</span><span class="c">@Strings.ReqTools</span><span class="c">@Strings.ReqThink</span><span class="c">@Strings.ReqResult</span><span class="r">@Strings.ReqAgo</span></div>
+            <div class="req head" aria-hidden="true"><span>@Strings.ReqClientCol</span><span>@Strings.ReqModel</span><span>@Strings.ReqHost</span><span>@Strings.ReqTime</span><span class="r" title="@Strings.ReqTtftTip">@Strings.ReqTtft</span><span class="r">@Strings.ReqPrompt</span><span class="r">@Strings.ReqCache</span><span class="r">t/s</span><span class="r">@Strings.ReqTokens</span><span class="c">@Strings.ReqTools</span><span class="c">@Strings.ReqThink</span><span class="c">@Strings.ReqResult</span><span class="r">@Strings.ReqAgo</span></div>
             @foreach (var r in shownReqs)
             {
                 var kind = r.Host == null ? e.Registry.Servers.FirstOrDefault(x => x.Key == r.ServerKey)?.Kind ?? BackendKind.LlamaCpp : BackendKind.LlamaCpp;
@@ -403,7 +576,7 @@
                 bool open = _openReqs.Contains(rkey);
                 <div class="req mx-req @(open ? "open" : "")" role="button" tabindex="0" aria-expanded="@(open ? "true" : "false")"
                      title="@Strings.MxDetails" @onclick="() => ToggleReq(rkey)" @onkeydown="k => ReqKeyDown(k, rkey)">
-                    <span class="cl" title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)"><Icon Name="@("c-" + r.ClientKind)" Title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)" /></span>
+                    <span class="cl" title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)"><Icon Name="@("c-" + r.ClientKind)" Title="@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)" /><span class="cl-n">@(r.Client.Length > 0 ? r.Client : "–")</span></span>
                     <span class="mdl" title="@r.Model"><i style="background:var(@BackendColor(kind))"></i><span class="mname">@r.Server</span>@if (ProxyRoutes.Label(r.Route).Length > 0) { <span class="rtag" title="@ProxyRoutes.Tip(r.Route)">@ProxyRoutes.Label(r.Route)</span> }</span>
                     <span class="hostc">@if (r.Host != null) { <span class="chipi host"><Icon Name="host" />@r.Host</span> } else { <span class="muted small">@Strings.CardLocal</span> }</span>
                     <span class="dur" title="@r.Seconds.ToString("0.0", CultureInfo.InvariantCulture) s"><span class="dbar"><i style="width:@((int)(100 * r.Seconds / maxSec))%"></i></span><small>@(r.Seconds > 0 ? r.Seconds.ToString("0", CultureInfo.InvariantCulture) + "s" : "–")</small></span>
@@ -414,13 +587,28 @@
                     <span class="r">@r.GenTokens.ToString("N0", CultureInfo.InvariantCulture)</span>
                     <span class="c ex @(r.Tools is > 0 ? "" : "na")" title="@(r.Tools == null ? Strings.ReqNoProxy : Strings.ReqToolsTip(r.Tools.Value))"><Icon Name="x-tool" />@(r.Tools is int t && t > 0 ? t.ToString(CultureInfo.InvariantCulture) : "–")</span>
                     <span class="c ex @(r.ThinkTokens is > 0 ? "" : "na")" title="@(r.ThinkTokens == null ? Strings.ReqNoProxy : Strings.ReqThinkTip(r.ThinkTokens.Value))"><Icon Name="x-think" />@(r.ThinkTokens is int k && k > 0 ? (k >= 1000 ? (k / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + "k" : k.ToString(CultureInfo.InvariantCulture)) : "–")</span>
-                    <span class="c res res-@r.Result" title="@Strings.ReqResultText(r.Result)"><Icon Name="@("r-" + r.Result)" Title="@Strings.ReqResultText(r.Result)" /></span>
+                    <span class="c res res-@r.Result" title="@Strings.ReqResultText(r.Result)"><Icon Name="@("r-" + r.Result)" Title="@Strings.ReqResultText(r.Result)" /><span class="res-w">@RequestLive.ResultWord(r)</span></span>
                     <span class="r muted small">@Ago(r.Seen)</span>
                 </div>
                 @if (open)
                 {
                     @* Einzelheiten zur Zeile: nur Werte, die die Zeile schon hat (RequestRow) *@
                     <div class="mx-detail">
+                        @{ var fall = RequestLive.Waterfall(r); }
+                        <div class="fall" aria-label="@Strings.FallTitle">
+                            <span class="muted small">@Strings.FallTitle</span>
+                            @if (fall.Count == 0) { <span class="muted small">– @Strings.FallNone</span> }
+                            else
+                            {
+                                <div class="fall-bar">
+                                    @foreach (var f in fall.Where(f => f.Width > 0))
+                                    {
+                                        <i class="fp fp-@f.Kind" style="left:@P(f.Left)%;width:@P(Math.Max(0.6, f.Width))%" title="@f.Text"></i>
+                                    }
+                                </div>
+                                <div class="fall-legend">@foreach (var f in fall) { <span class="fl fl-@f.Kind"><i></i>@f.Text</span> }</div>
+                            }
+                        </div>
                         <div class="mx-kv" title="@ProxyRoutes.Tip(r.Route)"><span>@Strings.MxRoute</span><b>@Strings.MxRouteText(r.Route)</b></div>
                         <div class="mx-kv"><span>@Strings.MxClientLabel</span><b>@(r.Client.Length > 0 ? r.Client : Strings.ReqClientUnknown)</b></div>
                         <div class="mx-kv"><span>@Strings.MxUserAgent</span><b title="@r.UserAgent">@(r.UserAgent.Length > 0 ? r.UserAgent : Strings.MxNoUserAgent)</b></div>
@@ -532,6 +720,7 @@
     private readonly Dictionary<string, GgufInfo?> _gguf = new();
     private readonly HashSet<string> _ggufBusy = new();
     private Profile? _edit;
+    private Profile? _fit;   // Passt-Rechner offen für dieses Profil
     private string _editName = "", _editNote = "", _editArgs = "";
 
     // Startknopf-Tooltip wie im Fenster: die Vorprüfung (Port, Modelldatei, VRAM, RAM) läuft im Hintergrund,
@@ -785,6 +974,127 @@
         "live" => "s-gen", "clean" => "r-ok", "crashed" => "e-crash", "lost" => "e-crash", "outside" => "e-kill", _ => "s-idle",
     };
 
+    private static string P(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    // ── Platz 13: Startkarte ──
+    private static List<GgufInfo>? _ggufs;
+    private static DateTime _ggufAt;
+    private static Task? _ggufScan;
+
+    // Modelle suchen, höchstens alle 5 Minuten, im Hintergrund (das Öffnen vieler Modelldateien dauert); im Simulator dessen Ordner
+    private void ScanGgufs()
+    {
+        if (_ggufScan is { IsCompleted: false } || (_ggufs != null && DateTime.Now - _ggufAt < TimeSpan.FromMinutes(5))) return;
+        var roots = Host.Sim?.World.ModelDir is { } sd ? new[] { sd } : Queue.Settings.ModelRoots.ToArray();
+        _ggufScan = Task.Run(() => { _ggufs = GgufScan.Find(roots, 12); _ggufAt = DateTime.Now; });
+    }
+
+    private string? LlamaProgram() => Host.Sim != null ? @"C:\sim\llama\llama-server.exe" : SetupCheck.FindProgram(Queue.Settings.LlamaServer);
+
+    // „Start…“ an einer Datei: ein Profil für sie merken und den Passt-Rechner öffnen
+    private void StartFromFile(GgufInfo g, string program)
+    {
+        var p = Host.Engine.Library.AddProfile(new HistoryEntry { Program = program, Args = ["-m", g.Path], Name = ServerInfo.ModelName(g.Path), ModelPath = g.Path }, null, DateTime.Now);
+        if (p == null) return;
+        Host.Engine.Library.Save();
+        _fit = p;
+    }
+
+    // ── Platz 8: Gesundheitsbefund aus den vorhandenen Hinweisen ──
+    private List<HealthFinding> Health(MonitorEngine e)
+    {
+        var list = e.Registry.Servers.Select(s =>
+        {
+            var usual = UsualFor(s);
+            int n = 0; for (int i = 0; i < s.HistoryCount; i++) if (s.HistoryAt(i) > 0) n++;
+            var worst = CtxPressure.Worst(s.Slots);
+            return new HealthServer(s.Key, s.Name, s.Kind, s.Online,
+                usual == null ? null : SpeedHint.SlowerPercent(s.AverageActive(), n, usual.MeanTps, usual.TpsCount),
+                ServerWatcher.SpillGb(s.Models, s.SharedGb), s.Kind == BackendKind.LlamaCpp && s.Paging.PagingNow(DateTime.Now),
+                worst != null ? CtxPressure.Fraction(worst) : 0, worst?.Id, s.Models, s.Current > 0);
+        }).ToList();
+        var g = e.Gpu;
+        return HealthCheck.All(list, Host.LastLost, DateTime.Now,
+            g is { MemTotalGb: > 0 } ? Math.Max(0, g.MemTotalGb - g.MemUsedGb) : null, g is { MemTotalGb: > 0 } ? g.MemTotalGb : null);
+    }
+
+    // ── Platz 10: Save mit Diff, Varianten, Favoriten ──
+    private (ServerWatcher Server, Profile Origin)? _save;
+
+    private async Task SaveCard(ServerWatcher s)
+    {
+        var origin = Host.Engine.Library.FindProfile(s.Info) == null ? ProfileDiff.Origin(Host.Engine.Library.Profiles, s.Info.Program ?? "", s.Info.Args) : null;
+        if (origin == null) { await Act("save", s.Key, s.Name); return; }
+        _save = (s, origin);
+    }
+
+    private async Task SaveClosed(SaveDialog.SaveResult? r)
+    {
+        var sv = _save; _save = null;
+        if (r == null || sv is not { } x) return;
+        var req = new ActionRequest { Action = "save", Arg = x.Server.Key, Arg2 = x.Origin.Id.ToString("N"), Name = r.Name };
+        req.Values["mode"] = r.Choice switch { SaveDialog.SaveChoice.Update => "update", SaveDialog.SaveChoice.Variant => "variant", _ => "new" };
+        req.Values["variant"] = r.Variant;
+        var result = await Web.RunAsync(req);
+        if (!result.Ok) await Prompt.InformAsync(Strings.ActionFailed, result.Message, warning: true);
+    }
+
+    private async Task Favorite(Profile p)
+    {
+        if (Launcher.RunningFor(p) is { } run) { await JS.InvokeVoidAsync("stykkerScrollTo", "srv-" + run.Info.Port); return; }
+        await Start(p);
+    }
+
+    // Varianten direkt unter ihrem Profil, sonst die gespeicherte Reihenfolge
+    private static IEnumerable<Profile> Grouped(IReadOnlyList<Profile> all)
+    {
+        var ids = all.Select(p => p.Id).ToHashSet();
+        foreach (var p in all.Where(p => p.VariantOf is not Guid g || !ids.Contains(g)))
+        {
+            yield return p;
+            foreach (var v in all.Where(v => v.VariantOf == p.Id)) yield return v;
+        }
+    }
+
+    // Platz 5: Neustart aus dem Kartenmenü (eine Rückfrage im Core) und die Profile für „Swap model…“
+    private async Task Restart(string key, RestartRequest r)
+    {
+        var req = new ActionRequest { Action = "restart", Arg = key, Arg2 = r.ProfileId };
+        if (r.Ctx is int c) req.Values["ctx"] = c.ToString(CultureInfo.InvariantCulture);
+        if (r.Slots is int n) req.Values["np"] = n.ToString(CultureInfo.InvariantCulture);
+        var result = await Web.RunAsync(req);
+        if (!result.Ok) await Prompt.InformAsync(Strings.ActionFailed, result.Message, warning: true);
+    }
+
+    private IReadOnlyList<(string Id, string Name)> SwapList(ServerWatcher s)
+    {
+        var own = Host.Engine.Library.FindProfile(s.Info);
+        return Host.Engine.Library.Profiles.Where(p => p.Id != own?.Id && Launcher.RunningFor(p) == null && ServerLauncher.IsLlamaServer(p.Program, p.Args))
+            .Select(p => (p.Id.ToString("N"), p.Name)).ToList();
+    }
+
+    // Lösungsknöpfe eines Fehlstarts (Platz 3): einmal je Start gerechnet
+    private readonly Dictionary<Guid, IReadOnlyList<CrashFixOption>> _launchFixes = new();
+    private IReadOnlyList<CrashFixOption> LaunchFixes(Profile p, LaunchedServer l)
+    {
+        if (!_launchFixes.TryGetValue(l.Id, out var f)) _launchFixes[l.Id] = f = CrashFix.ForProfile(p, l.LogTail, Host.Engine);
+        return f;
+    }
+
+    private async Task RetryLaunch(Profile p, LaunchedServer l, CrashFixOption fix)
+    {
+        await ActWith("launch.dismiss", l.Id.ToString());
+        await ActWith("start.with", p.Id.ToString("N"), ("args", CmdLine.Join(fix.Args)));
+    }
+
+    // Geisterblock (Platz 1): die Rechnung des Passt-Rechners mit den Werten des Profils; null, solange der GGUF-Kopf fehlt
+    private FitResult? Ghost(Profile p, double freeGb)
+    {
+        if (!_gguf.TryGetValue(p.Key, out var g) || g == null) return null;
+        var a = LlamaServerArgs.Parse(p.Args, p.Env);
+        return FitCalc.Of(g, FitCalc.From(a, g), freeGb, null);
+    }
+
     // Kontext, der zum freien VRAM passt (Profil ohne Lauf): null, solange der GGUF-Kopf nicht gelesen ist oder fehlt
     private int? CtxFit(Profile p, double freeGb)
     {
@@ -822,6 +1132,12 @@
         var result = await Web.RunAsync(new ActionRequest { Action = action, Arg = arg, Name = name });
         if (!result.Ok) await Prompt.InformAsync(Strings.ActionFailed, result.Message, warning: true);
         else _flash = result.Message == "ok" ? "" : result.Message;
+    }
+
+    private async Task ActFlag(string action, string arg, bool flag)
+    {
+        var result = await Web.RunAsync(new ActionRequest { Action = action, Arg = arg, Flag = flag });
+        if (!result.Ok) await Prompt.InformAsync(Strings.ActionFailed, result.Message, warning: true);
     }
 
     private async Task ActWith(string action, string arg, params (string Key, string Value)[] values)

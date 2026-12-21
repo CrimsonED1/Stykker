@@ -63,6 +63,10 @@ public static class SimGguf
         U32($"{arch}.block_count", (uint)layers);
         U32($"{arch}.context_length", 40960);
         U32($"{arch}.embedding_length", 2048);
+        U32($"{arch}.attention.head_count", 16);
+        U32($"{arch}.attention.head_count_kv", 4);
+        // Größe der echten Datei, die der Kopf vertritt (Gguf.SimFileSizeKey): der Passt-Rechner und die Speicherbilanz rechnen damit
+        kv.Add(w => { Str(w, Gguf.SimFileSizeKey); w.Write(10u); w.Write((ulong)(spec.ModelGb * 1073741824.0)); });
         if (moe)
         {
             U32($"{arch}.expert_count", (uint)spec.Experts);

@@ -31,6 +31,14 @@ public sealed class Profile
     public int UnloadAfterIdleMin { get; set; }
 
     // Stabiler Schlüssel aus Programm und Argumenten (gleich für Profil und Verlauf)
+    // UI-Top-10 Platz 10: Variante eines anderen Profils (fast, long context, low VRAM; null = eigenständig), Favorit (Taste 1–9)
+    public string? Variant { get; set; }
+    public Guid? VariantOf { get; set; }
+    public bool Favorite { get; set; }
+    // Letzte Änderung der Argumente und der Schlüssel davor (Benchmark „Since last edit“, Platz 7)
+    public DateTime? ArgsChangedAt { get; set; }
+    public string? PreviousKey { get; set; }
+
     [JsonIgnore] public string Key => Library.MakeKey(Program, Args);
 }
 
@@ -67,6 +75,8 @@ public sealed class HistoryEntry
     [JsonIgnore] public string EngineText => !string.IsNullOrWhiteSpace(Engine) ? Engine! : ServerSubtitle.EngineOf(Program, BackendKind.LlamaCpp, null);
     public string LastEnd { get; set; } = "";
     public DateTime? LastEndAt { get; set; }
+    // Sekunden vom Prozessstart bis „bereit“ beim letzten beobachteten Start (Schätzung der Startsequenz, UI-Top-10 Platz 4)
+    public double? ReadySeconds { get; set; }
     // Letzter gezählter Serverprozess (PID + Startzeit): ein Neustart des Monitors zählt nicht als neuer Lauf
     public int LastRunPid { get; set; }
     public long LastRunTicks { get; set; }
@@ -369,6 +379,20 @@ public sealed class Library
         }
     }
 
+    // Ein Start wurde bereit: Dauer für die Schätzung beim nächsten Start merken
+    public void RecordReady(ServerInfo info, double seconds)
+    {
+        if (string.IsNullOrEmpty(info.Program) || seconds <= 0) return;
+        var key = MakeKey(info.Program, info.Args);
+        lock (_lock)
+        {
+            var h = _data.History.FirstOrDefault(e => e.Key == key);
+            if (h == null) return;
+            h.ReadySeconds = Math.Round(seconds, 1);
+            _dirty = true;
+        }
+    }
+
     public void ForgetHistory(string key)
     {
         lock (_lock)
@@ -479,6 +503,18 @@ public sealed class Library
         return Edit(id, p => p.Name = name.Trim());
     }
 
+    public bool SetFavorite(Guid id, bool on)
+    {
+        lock (_lock)
+            if (on && _data.Profiles.Count(p => p.Favorite) >= ProfileDiff.MaxFavorites) return false;
+        return Edit(id, p => p.Favorite = on);
+    }
+
+    public bool SetVariant(Guid id, string? variant, Guid? of) => Edit(id, p => { p.Variant = variant; p.VariantOf = of; });
+
+    // Favoriten in der Reihenfolge der Profile (Taste 1 = erster)
+    public IReadOnlyList<Profile> Favorites { get { lock (_lock) return _data.Profiles.Where(p => p.Favorite).Take(ProfileDiff.MaxFavorites).ToList(); } }
+
     public bool SetNote(Guid id, string? note) => Edit(id, p => p.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim());
 
     // Argumente ersetzen (aus dem Bearbeiten-Dialog); Port, Modellpfad und Geheimnis-Kennzeichen werden neu abgeleitet
@@ -487,6 +523,7 @@ public sealed class Library
         return Edit(id, p =>
         {
             var (red, had) = CmdLine.Redact(args);
+            if (!red.SequenceEqual(p.Args)) { p.ArgsChangedAt = DateTime.Now; p.PreviousKey = p.Key; }
             p.Args = red;
             p.HasSecrets = had || red.Contains(CmdLine.Redacted);
             var parsed = LlamaServerArgs.Parse(red);

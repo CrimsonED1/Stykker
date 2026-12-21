@@ -8,6 +8,8 @@ public sealed class SimServerSpec
     // Anzeigename (llama.cpp: --alias); Ollama und LM Studio zeigen ihren Programmnamen
     public string Name { get; set; } = "";
     public string Model { get; set; } = "qwen3-8b";
+    // gewünschter Port (Start aus einem Profil mit --port); null = der nächste freie ab dem Standard des Backends
+    public int? Port { get; set; }
     // Kontext insgesamt (je Slot: Kontext / Slots)
     public int Context { get; set; } = 8192;
     public int Slots { get; set; } = 2;

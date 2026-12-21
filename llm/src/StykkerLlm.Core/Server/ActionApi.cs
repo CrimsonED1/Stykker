@@ -123,6 +123,34 @@ public static class ActionApi
                     // Argument die ID, und die half beim Suchen nicht weiter ("… could not be started: 3f2a…").
                     return ok ? Ok(profile.Name, profile.Id.ToString("N")) : ActionResult.Fail(Strings.StartFailed(profile.Program));
                 }
+                // Profil mit geänderten Argumenten starten (Passt-Rechner): Arg = Profil, „args“ = ganze Kommandozeile ohne Programm;
+                // Flag = die Argumente vorher im Profil speichern
+                case "start.with":
+                {
+                    var profile = FindProfile(e.Library, req.Arg);
+                    if (profile == null) return ActionResult.Fail($"profile '{req.Arg}' not found");
+                    var args = req.Get("args") is { } line ? CmdLine.Split(line) : profile.Args.ToList();
+                    if (req.Flag) { e.Library.UpdateArgs(profile.Id, args); e.Library.Save(); }
+                    bool ok = await ctx.Launcher.StartProfileWithAsync(profile, args);
+                    return ok ? Ok(profile.Name, profile.Id.ToString("N")) : ActionResult.Fail(Strings.StartFailed(profile.Program));
+                }
+                // Neustart an der Karte (UI-Top-10 Platz 5): Arg = Server, „ctx“/„np“ = Restart with, Arg2 = Profil für Swap.
+                // Eine Rückfrage; danach Stopp, Start auf demselben Port, Zustandsband in e.Restarts
+                case "restart":
+                {
+                    var s = FindServer(e, req.Arg);
+                    if (s == null) return ActionResult.Fail($"server '{req.Arg}' not found");
+                    Profile? swap = req.Arg2 is { Length: > 0 } pid ? FindProfile(e.Library, pid) : null;
+                    if (req.Arg2 is { Length: > 0 } && swap == null) return ActionResult.Fail($"profile '{req.Arg2}' not found");
+                    var clients = s.Clients.Length > 0 ? Strings.StopClients(string.Join(", ", s.Clients)) : "";
+                    string question = swap != null ? Strings.SwapConfirm(s.Name, swap.Name) : Strings.RestartConfirm(s.Name, clients);
+                    if (!await prompt.ConfirmAsync(Strings.RestartTitle, question, warning: true)) return Ok("cancelled");
+                    int? ctxNew = int.TryParse(req.Get("ctx"), out var c) ? c : null, npNew = int.TryParse(req.Get("np"), out var n) ? n : null;
+                    var own = e.Library.FindProfile(s.Info);
+                    var args = swap != null ? RestartPlan.Swap(swap.Args, s.Info.Port) : RestartPlan.With(s.Info.Args, ctxNew, npNew);
+                    bool ok = await ctx.Launcher.RestartAsync(s, args, swap ?? own);
+                    return ok ? Ok(swap?.Name ?? s.Name) : ActionResult.Fail(Strings.CardRestartFailed(null));
+                }
                 case "start-history":
                 {
                     var h = e.Library.History.FirstOrDefault(x => x.Key == req.Arg || x.Name == req.Arg);
@@ -171,7 +199,18 @@ public static class ActionApi
                     var s = FindServer(e, req.Arg);
                     if (s == null) return ActionResult.Fail($"server '{req.Arg}' not found");
                     if (!s.Info.CanSave) return ActionResult.Fail(Strings.SaveBlockText(s.Info.SaveBlock));
-                    e.Library.AddProfile(s.Info, req.Name, DateTime.Now);
+                    // Platz 10: mode=update schreibt die Argumente ins Ursprungsprofil (Arg2), mode=variant legt eine Variante davon an
+                    var mode = req.Get("mode");
+                    if (mode == "update")
+                    {
+                        if (!TryProfile(e.Library, req.Arg2, out var up)) return ActionResult.Fail("profile not found");
+                        e.Library.UpdateArgs(up!.Id, s.Info.Args);
+                        e.Library.Save();
+                        return Ok(up.Name);
+                    }
+                    var added = e.Library.AddProfile(s.Info, req.Name, DateTime.Now);
+                    if (mode == "variant" && added != null && TryProfile(e.Library, req.Arg2, out var of))
+                        e.Library.SetVariant(added.Id, req.Get("variant") is { Length: > 0 } v ? v : ProfileDiff.Fast, of!.Id);
                     e.Library.Save();
                     return Ok(req.Name ?? s.Name);
                 }
@@ -181,6 +220,13 @@ public static class ActionApi
                     if (!TryProfile(e.Library, req.Arg, out var p)) return ActionResult.Fail("profile not found");
                     if (req.Action == "profile.rename") e.Library.RenameProfile(p!.Id, req.Name ?? "");
                     else e.Library.SetNote(p!.Id, req.Name);
+                    e.Library.Save();
+                    return Ok();
+                }
+                case "profile.favorite":
+                {
+                    if (!TryProfile(e.Library, req.Arg, out var p)) return ActionResult.Fail("profile not found");
+                    if (!e.Library.SetFavorite(p!.Id, req.Flag)) return ActionResult.Fail(Strings.FavFull);
                     e.Library.Save();
                     return Ok();
                 }
@@ -565,6 +611,7 @@ public static class ActionApi
                     if (req.Get("benchRegressionPct") is { } br && int.TryParse(br, out var brn)) e.Settings.BenchRegressionPct = Math.Clamp(brn, 0, 100);
                     if (req.Get("keepServer") is { } ks && bool.TryParse(ks, out var ksb)) e.Settings.KeepServerRunning = ksb;
                     if (req.Get("autoRecord") is { } ar && bool.TryParse(ar, out var arb)) e.Settings.AutoRecord = arb;
+                    if (req.Get("setupDismissed") is { } sd && bool.TryParse(sd, out var sdb)) e.Settings.SetupDismissed = sdb;
                     e.Settings.Save();
                     return Ok();
                 }

@@ -43,6 +43,11 @@ public sealed class SimWorld
         public string? LogPath { get; internal set; }
         public string? ModelPath { get; internal set; }   // GGUF-Kopf im ModelDir (SimGguf), sonst null
         public bool Loaded { get; internal set; } = true;   // Ollama: Modell im Speicher
+        // Aus einem Start (Profil): lädt bis zu diesem Zeitpunkt (/slots antwortet 503, das Log wächst Phase um Phase)
+        public DateTime LoadingUntil { get; internal set; }
+        public DateTime LoadingFrom { get; internal set; }
+        internal int LoadStep;
+        public bool IsLoading(DateTime now) => now < LoadingUntil;
         public Slot[] Slots { get; internal set; } = Array.Empty<Slot>();
         public int Queue { get; internal set; }
         public double CpuSeconds { get; internal set; }
@@ -145,8 +150,15 @@ public sealed class SimWorld
                     }
                     else { phase = ProxyLivePhase.Answering; since = sl.GenStart.AddSeconds(sl.ReasoningTokens / tps); }
                     if (since > now) since = now;
+                    // frühere Phasen aus denselben Zeitpunkten: warten (Prompt), denken, antworten
+                    var past = new List<LiveSegment>();
+                    if (phase != ProxyLivePhase.Waiting && sl.GenStart > sl.Start) past.Add(new LiveSegment(ProxyLivePhase.Waiting, sl.Start, sl.GenStart, null));
+                    var answerAt = sl.GenStart.AddSeconds(sl.ReasoningTokens / tps);
+                    if (phase is ProxyLivePhase.Answering or ProxyLivePhase.Tool && sl.ReasoningTokens > 0 && answerAt > sl.GenStart)
+                        past.Add(new LiveSegment(ProxyLivePhase.Thinking, sl.GenStart, answerAt < since ? answerAt : since, null));
+                    if (phase == ProxyLivePhase.Tool && since > answerAt) past.Add(new LiveSegment(ProxyLivePhase.Answering, answerAt, since, null));
                     list.Add(new ProxyLiveRequest(s.Key, sl.Agent, phase, tool, sl.Start, since, sl.ReasoningTokens, (int)Math.Max(0, sl.Gen - sl.ReasoningTokens),
-                        tool != null ? 1 : 0));
+                        tool != null ? 1 : 0, past));
                 }
             }
         }
@@ -162,15 +174,24 @@ public sealed class SimWorld
 
     // ── Server hinzufügen und entfernen ──
 
-    public Server Add(SimServerSpec spec)
+    public Server Add(SimServerSpec spec) => Add(spec, TimeSpan.Zero);
+
+    // load > 0: der Server lädt erst (wie ein frisch gestarteter llama-server), Startzeit = jetzt
+    public Server Add(SimServerSpec spec, TimeSpan load)
     {
         spec.Normalize();
         Server s;
         lock (Gate)
         {
             s = new Server(spec) { Pid = _nextPid++, StartTicks = DateTime.Now.AddMinutes(-_rng.Next(5, 120)).ToFileTime() + _nextPid };
+            if (load > TimeSpan.Zero)
+            {
+                s.StartTicks = DateTime.Now.ToFileTime();
+                s.LoadingFrom = DateTime.Now;
+                s.LoadingUntil = DateTime.Now + load;
+            }
             s.Draft.DraftModel = spec.DraftModel;
-            s.Port = spec.Kind switch
+            s.Port = spec.Port is int want && !_servers.Any(x => x.Port == want) ? want : spec.Kind switch
             {
                 BackendKind.Ollama => FreePort(11434),
                 BackendKind.LmStudio => FreePort(1234),
@@ -195,7 +216,7 @@ public sealed class SimWorld
                 {
                     Directory.CreateDirectory(LogDir);
                     s.LogPath = Path.Combine(LogDir, $"sim-{s.Port}.log");
-                    File.WriteAllText(s.LogPath, "kv_unified = 'false'\n" + SimGguf.LoadLog(spec));
+                    File.WriteAllText(s.LogPath, load > TimeSpan.Zero ? "main: loading model\n" : "kv_unified = 'false'\n" + SimGguf.LoadLog(spec));
                 }
                 catch { s.LogPath = null; }
             }
@@ -220,6 +241,18 @@ public sealed class SimWorld
         return removed;
     }
 
+    // Absturz für Bildschirmfotos (Schalter --sim-crash, nur Debug): Zeilen ins Log des Servers am Port, dann verschwindet er
+    // wie ein abgestürzter Prozess (die Engine meldet ihn als verloren, mit Ursache aus diesen Zeilen)
+    public bool Crash(int port, params string[] logLines)
+    {
+        Server? s;
+        lock (Gate) s = _servers.FirstOrDefault(x => x.Port == port);
+        if (s == null) return false;
+        if (s.LogPath is { Length: > 0 } log)
+            try { File.AppendAllLines(log, logLines); } catch (IOException) { }
+        return Remove(s.Spec.Id);
+    }
+
     // Beenden über die Plattform ("Stop" auf der Karte): nur der Serverprozess selbst, nicht die Engine von LM Studio
     internal StopOutcome Terminate(int pid, long expectedStartTicks)
     {
@@ -238,15 +271,42 @@ public sealed class SimWorld
         var model = a.Model != null ? ServerInfo.ModelName(a.Model) : spec.Name;
         return new SimServerSpec
         {
-            Kind = BackendKind.LlamaCpp, Name = spec.Name, Model = model, Context = a.Ctx is > 0 ? a.Ctx.Value : 8192, Slots = slots,
+            Kind = BackendKind.LlamaCpp, Name = spec.Name, Model = model, Context = a.Ctx is > 0 ? a.Ctx.Value : 8192, Slots = slots, Port = a.Port,
             TpsMin = 35, TpsMax = 60, RequestsPerMinute = 8, ModelGb = 5,
         };
+    }
+
+    // So lange lädt ein aus einem Profil gestarteter simulierter Server (Phasen im Log, danach bereit)
+    public double LaunchLoadSeconds { get; set; } = 24;
+
+    // Ladephasen eines frisch gestarteten Servers ins Log schreiben (Anteil der Ladezeit → Zeilen wie beim echten llama-server)
+    private static readonly (double At, Func<SimServerSpec, string> Lines)[] LoadSteps =
+    [
+        (0.10, sp => "llama_model_loader: loaded meta data with 40 key-value pairs\n"),
+        (0.25, sp => SimGguf.LoadLog(sp)),
+        (0.70, sp => $"llama_context: n_ctx = {sp.Context}\nllama_kv_cache: size = 1024.00 MiB\nkv_unified = 'false'\n"),
+        (0.85, sp => "common_init_from_params: warming up the model with an empty run - please wait ...\n"),
+    ];
+
+    private static void StepLoading(Server s, DateTime now)
+    {
+        double f = (now - s.LoadingFrom).TotalSeconds / Math.Max(1, (s.LoadingUntil - s.LoadingFrom).TotalSeconds);
+        while (s.LoadStep < LoadSteps.Length && f >= LoadSteps[s.LoadStep].At)
+        {
+            if (s.LogPath != null) try { File.AppendAllText(s.LogPath, LoadSteps[s.LoadStep].Lines(s.Spec)); } catch (IOException) { }
+            s.LoadStep++;
+        }
+        if (!s.IsLoading(now) && s.LoadStep == LoadSteps.Length && s.LogPath != null)
+        {
+            try { File.AppendAllText(s.LogPath, "srv  update_slots: all slots are idle\n"); } catch (IOException) { }
+            s.LoadStep++;
+        }
     }
 
     public void StartFromLaunch(LaunchSpec spec, TimeSpan delay)
     {
         var s = SpecFromLaunch(spec);
-        _ = Task.Delay(delay).ContinueWith(_ => Add(s));
+        _ = Task.Delay(delay).ContinueWith(_ => Add(s, TimeSpan.FromSeconds(LaunchLoadSeconds)));
     }
 
     // ── Zeit weiterschalten ──
@@ -261,6 +321,7 @@ public sealed class SimWorld
             foreach (var s in _servers.ToList())
             {
                 if (!s.HasEngine) continue;
+                if (s.LoadingUntil != default && s.LoadStep <= LoadSteps.Length) { StepLoading(s, now); if (s.IsLoading(now)) continue; }
                 try { StepServer(s, now, dt); } catch { }
             }
         }

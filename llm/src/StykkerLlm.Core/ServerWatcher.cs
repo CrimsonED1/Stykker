@@ -54,6 +54,22 @@ public sealed class ServerWatcher : IDisposable
     public bool Online { get; private set; }
     // Server antwortet mit HTTP 503: Modell wird noch geladen (nicht offline)
     public bool Loading { get; private set; }
+    // Startsequenz (Platz 4): seit wann der Server lädt, wann er bereit wurde, wann das erste Token kam; ReadySeconds = Dauer
+    // vom Prozessstart bis bereit (nur, wenn das Laden beobachtet wurde)
+    public DateTime? LoadingSince { get; private set; }
+    public DateTime? ReadyAt { get; private set; }
+    public DateTime? FirstTokenAt { get; private set; }
+    public double? ReadySeconds { get; private set; }
+    internal bool ReadyRecorded;
+
+    private void NoteReady(DateTime now)
+    {
+        if (LoadingSince == null || ReadyAt != null) return;
+        ReadyAt = now;
+        var start = Info.StartTicks > 0 ? DateTime.FromFileTime(Info.StartTicks) : LoadingSince.Value;
+        if (start > now || now - start > TimeSpan.FromHours(1)) start = LoadingSince.Value;
+        ReadySeconds = (now - start).TotalSeconds;
+    }
     // Server schläft (--sleep-idle-seconds): Modell entladen, /slots wird dann nicht abgefragt (würde ihn aufwecken)
     public bool Sleeping { get; private set; }
     public LlamaProps? Props { get; private set; }
@@ -374,6 +390,7 @@ public sealed class ServerWatcher : IDisposable
         if (loading)
         {
             _fails = 0;
+            LoadingSince ??= now;
             GoOffline(true);
             return;
         }
@@ -398,6 +415,7 @@ public sealed class ServerWatcher : IDisposable
         }
         _fails = 0;
         Loading = false;
+        NoteReady(now);
 
         bool wasOnline = Online;
         Online = true;
@@ -500,8 +518,10 @@ public sealed class ServerWatcher : IDisposable
             }
         }
         Slots = list;
+        NoteTasks();
         _generatedRunning = running;
         Current = sum;
+        if (ReadyAt != null && FirstTokenAt == null && sum > 0) FirstTokenAt = DateTime.Now;
         AddHistory(sum, list.Any(v => v.ReadingPrompt));
     }
 
@@ -617,8 +637,10 @@ public sealed class ServerWatcher : IDisposable
         var slot = new SlotView(0, l.Busy, l.Reading, l.Busy && !l.Reading ? l.Tps : 0, l.Busy ? l.Generated : 0,
             l.Busy ? l.PromptTokens + l.Generated : 0, ctxMax, l.Busy ? l.MaxTokens : 0, l.Reading ? l.PromptRead : l.PromptTokens, frac, task);
         Slots = new[] { slot };
+        NoteTasks();
         _generatedRunning = slot.Generated;
         Current = slot.Tps;
+        if (ReadyAt != null && FirstTokenAt == null && slot.Tps > 0) FirstTokenAt = DateTime.Now;
         AddHistory(slot.Tps, slot.ReadingPrompt);
         return true;
     }
@@ -800,6 +822,55 @@ public sealed class ServerWatcher : IDisposable
             if (from >= 0) list.Add(new ReadPhase(from, to, f.PromptTokens, f.PromptReused, f.PromptSec));
         }
         return list;
+    }
+
+    // Seit wann jede laufende Aufgabe (Slot-Task) arbeitet: für die Anfragespur unter der Kurve (Platz 9)
+    private readonly Dictionary<(int Slot, long Task), DateTime> _taskSeen = new();
+
+    private void NoteTasks()
+    {
+        lock (_taskSeen)
+        {
+            var now = DateTime.Now;
+            var busy = Slots.Where(v => v.Busy).Select(v => (v.Id, v.Task)).ToHashSet();
+            foreach (var k in _taskSeen.Keys.Where(k => !busy.Contains(k)).ToList()) _taskSeen.Remove(k);
+            foreach (var k in busy) _taskSeen.TryAdd(k, now);
+        }
+    }
+
+    // Anfragen als Bereiche der Kurve (UI-Top-10, Platz 9): fertige aus dem Log (Ende = gesehen, Anfang = Ende − Dauer),
+    // laufende aus den Slots (seit die Aufgabe zuerst arbeitete). Ohne Probe in ihrer Zeit fehlt eine Anfrage.
+    public IReadOnlyList<RequestSpan> RequestSpans()
+    {
+        var list = new List<RequestSpan>();
+        foreach (var f in Finished)
+        {
+            if (f.Seen is not DateTime seen) continue;
+            var (from, to) = Range(seen.AddSeconds(-Math.Max(0, f.Seconds)), seen);
+            if (from < 0) continue;
+            string tip = Strings.ChartReqTip(f.Client, f.PromptTokens, f.GenTokens, f.GenTps, f.Seconds, f.Status);
+            list.Add(new RequestSpan(from, to, false, f.Status != ReqStatus.Done, tip));
+        }
+        lock (_taskSeen)
+            foreach (var ((slot, _), since) in _taskSeen)
+            {
+                var (from, _) = Range(since, DateTime.Now);
+                if (from >= 0) list.Add(new RequestSpan(from, HistoryCount - 1, true, false, Strings.ChartReqRunning(slot, (DateTime.Now - since).TotalSeconds)));
+            }
+        return list;
+    }
+
+    private (int From, int To) Range(DateTime start, DateTime end)
+    {
+        int from = -1, to = -1;
+        for (int i = 0; i < HistoryCount; i++)
+        {
+            var at = _histAt[(_historyHead - HistoryCount + i + HistoryLength) % HistoryLength];
+            if (at < start || at > end) continue;
+            if (from < 0) from = i;
+            to = i;
+        }
+        return (from, to);
     }
 
     // Liest nur neue, vollständige Zeilen (bis zum letzten Zeilenumbruch) per Byte-Offset.

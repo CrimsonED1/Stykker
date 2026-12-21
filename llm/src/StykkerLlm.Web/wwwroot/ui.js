@@ -174,6 +174,7 @@
     // im offenen Befehlsfenster bleibt der Fokus im Eingabefeld (Tab springt nicht hinaus)
     let lastFocus = null;
     window.stykkerRestoreFocus = function () { if (lastFocus && document.contains(lastFocus)) lastFocus.focus(); lastFocus = null; };
+    window.stykkerScrollTo = function (id) { const el = document.getElementById(id); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } };
     window.stykkerFocus = function (id) { const el = document.getElementById(id); if (el) { el.focus(); if (el.select) el.select(); } };
     document.addEventListener('keydown', function (e) {
         const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -184,6 +185,11 @@
             e.preventDefault();
             if (document.getElementById('hsearch')) window.stykkerFocus('hsearch'); else open();
         }
+        // 1–9: Favoriten-Chip auf dem Monitor (UI-Top-10 Platz 10), nur ohne Umschalter und außerhalb von Eingaben
+        if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key) && !document.querySelector('.modal')) {
+            const fav = document.getElementById('fav-' + e.key);
+            if (fav && !fav.disabled) { e.preventDefault(); fav.click(); return; }
+        }
         // ? zeigt die Tastenkürzel (auf deutscher Tastatur Umschalt+ß – e.key ist trotzdem „?“)
         if (!typing && e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('.cmdk')) {
             e.preventDefault();
@@ -191,6 +197,19 @@
         }
     });
     function keys() { const b = document.getElementById('keys-open'); if (b) b.click(); }
+
+    // Verbindung (UI-Top-10 Platz 11): die Standard-Anzeige von Blazor beim Wiederverbinden liegt in einem Shadow-Root unter
+    // #components-reconnect-modal; ist ihr Overlay sichtbar, bekommt <html> die Klasse conn-off (Raute gedimmt, „disconnected“)
+    function watchConn() {
+        const host = document.getElementById('components-reconnect-modal');
+        const ov = host && host.shadowRoot && host.shadowRoot.querySelector('.components-reconnect-overlay');
+        if (!ov) return false;
+        const upd = () => root.classList.toggle('conn-off', ov.classList.contains('components-reconnect-visible'));
+        new MutationObserver(upd).observe(ov, { attributes: true, attributeFilter: ['class'] });
+        upd();
+        return true;
+    }
+    if (!watchConn()) { const mo = new MutationObserver(() => { if (watchConn()) mo.disconnect(); }); mo.observe(root, { childList: true, subtree: true }); }
 
     // Im Fenster StykkerUI gibt es keine Browser-Knöpfe und -Tasten: Photino baut in jede Seite
     // window.external ein – daran ist die Hülle zu erkennen.

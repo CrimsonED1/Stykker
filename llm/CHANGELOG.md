@@ -7,6 +7,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 ### Added
+- **Memory and context balance on the server card:** a bar *weights · kv · buf* with *+12k ctx would fit* (or *no
+  headroom*), and one context bar per slot (cache hit hatched, prompt, generated, free, *3.1k / 8k*, *near limit*)
+  instead of the slot tiles.
+- **Card chart as an instrument:** full width (the time axis spans the data there is), scale, *avg* line, peak mark
+  and a request lane under the curve.
+- **Fit calculator** (*Start with…* on a profile): sliders for context, GPU layers, experts on CPU and KV cache type,
+  a stacked VRAM bar against the free VRAM, *Max context that fits*, the pre-check as a checklist with repair buttons
+  and the live command line. Hovering a profile shows whether it fits right now.
+- **Fix buttons after a failed start or crash:** *Retry with 16k context*, *Retry with experts on CPU*, *Retry with
+  fewer GPU layers*, *Retry on port …*; the cause in one sentence; several losses stay as a stack. A failed start
+  now stays on its profile tile with cause and buttons.
+- **Restart, Restart with… and Swap model… on the server card:** same port, so the proxy keeps its target, with a
+  status band *Stopping → Loading → Ready*.
+- **Start sequence:** phases *Process → Weights → Context → Warm-up → Ready* from the server log with an estimate from
+  the last start; the card lights up once when ready and the t/s display flashes at the first token.
+- **Save with diff, variants and favorites:** saving a changed server shows what changed against its profile and
+  offers update, new profile or variant (fast / long context / low VRAM); favorites as chips with keys 1–9.
+- **Health finding:** the most important hint in one sentence with a button on top of the Monitor (e.g. *Unload
+  Ollama (2.0 GB)*), warning stripe on the card concerned.
+- **Live requests:** phase bands for running requests (waiting, thinking, answering, tool), a waterfall per table
+  row (wait, prompt with reused share, generate), a Client column and a result word.
+- **Benchmark verdict:** one sentence over each result, delta chips against the previous run, cells per context
+  size while running, and *Since last edit* on the profile.
+- **Titan as an instrument:** phosphor raster and hard edge on the display windows, units in amber, section plates
+  with screws, one lamp transition with afterglow; the wordmark diamond shows *disconnected* while the page reconnects.
+- **Start card for the empty Monitor:** three ways to a running model (from a file with the fit calculator, add a
+  server, wait for detection) and a setup check *Setup N of 5 ready* with a button per missing part.
 - **Long recordings across server restarts.** A recording of all servers keeps running when a llama-server ends and
   starts again, on the same or another port, with another model; new servers join on their own. Each stretch is a
   *segment* with model file, port, start and end. A recording of all servers may also start before any server runs.

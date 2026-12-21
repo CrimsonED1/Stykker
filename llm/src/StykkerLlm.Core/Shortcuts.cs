@@ -15,6 +15,7 @@ public static class Shortcuts
         new Shortcut("↑ ↓ Enter", Strings.KeyPick),
         new Shortcut("Enter", Strings.KeyRow),
         new Shortcut("Ctrl Enter", Strings.KeySend),
+        new Shortcut("1 … 9", Strings.KeyFavorite),
         new Shortcut("Alt ← / Alt →", Strings.KeyBackForward, Shell: true),
     };
 

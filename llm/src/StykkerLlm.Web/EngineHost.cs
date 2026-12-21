@@ -54,7 +54,7 @@ public sealed class EngineHost : IDisposable
         Engine.Notice += text => { StateJson.Notice(text); AppLog.Write("notice: " + text); };
         Engine.ServerLost += lost =>
         {
-            LastLost = lost;
+            lock (_losses) { _losses.Insert(0, lost); if (_losses.Count > MaxLosses) _losses.RemoveAt(_losses.Count - 1); }
             Activity.Add(ActivityKind.Crash, Strings.TabLost(lost.Name), lost.Cause, lost.When);
             AppLog.Write($"server lost: {lost.Name} {lost.Url} {lost.Cause}");
             StateJson.Notice(Strings.LostBalloon(lost.Name));
@@ -80,7 +80,11 @@ public sealed class EngineHost : IDisposable
     }
 
     // Zuletzt verschwundene Server ( Absturz, von außen beendet) für die Oberflächen
-    public ServerLost? LastLost { get; private set; }
+    // Platz 3 (UI-Top-10): mehrere Verluste bleiben als Stapel stehen, der neueste oben; jeder lässt sich einzeln wegklicken
+    public ServerLost? LastLost { get { lock (_losses) return _losses.Count > 0 ? _losses[0] : null; } }
+    public IReadOnlyList<ServerLost> Losses { get { lock (_losses) return _losses.ToArray(); } }
+    private readonly List<ServerLost> _losses = new();
+    private const int MaxLosses = 5;
 
     // Die Plattform des Servers. Auf Windows die volle Umsetzung, sonst der Core-Ersatz ohne Systemzugriff
     // (das ist der Weg, auf dem der Server unter Linux läuft). „--platform basic“ erzwingt den Ersatz auch unter
@@ -143,7 +147,8 @@ public sealed class EngineHost : IDisposable
     public string StateJsonText(int port, bool withHistory = true, bool withCode = true) =>
         StateJson.WriteText(Engine, Access, Queue, port, DateTimeOffset.Now, withHistory, withCode);
 
-    public void ClearLost() => LastLost = null;
+    public void ClearLost() { lock (_losses) _losses.Clear(); }
+    public void DismissLost(ServerLost lost) { lock (_losses) _losses.Remove(lost); }
 
     public void Start()
     {

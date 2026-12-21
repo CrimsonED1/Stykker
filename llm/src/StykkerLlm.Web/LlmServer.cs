@@ -112,11 +112,23 @@ public static class LlmServer
         builder.Services.AddSingleton(paths);
         // --sim: simulierte Server (eigene Welt, gleicher Datenordner); sonst die echte Plattform
         #if DEBUG
-        var sim = args.Contains("--sim") ? new SimHost(SimServerSpec.Defaults(), dataDir: paths.Root) : null;   // nur Debug
+        var sim = args.Contains("--sim") ? new SimHost(args.Contains("--sim-empty") ? new List<SimServerSpec>() : SimServerSpec.Defaults(), dataDir: paths.Root) : null;   // nur Debug; --sim-empty: ohne Server (Startkarte)
         #else
         SimHost? sim = null;
         #endif
         sim?.World.Start();
+#if DEBUG
+        // --sim-crash: nach 25 s stürzt der Server auf 8082 mit Speichermangel ab, nach 35 s der auf 8081 (Bildschirmfotos des Banners)
+        if (sim != null && args.Contains("--sim-crash"))
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(25));
+                sim.World.Crash(8082, "ggml_backend_cuda_buffer_type_alloc_buffer: allocating 6144.00 MiB on device 0: cudaMalloc failed: out of memory",
+                    "alloc_tensor_range: failed to allocate CUDA0 buffer of size 6442450944", "llama_init_from_model: failed to initialize the context");
+                await Task.Delay(TimeSpan.FromSeconds(10));
+                sim.World.Crash(8081, "ggml_abort: CUDA error: an illegal memory access was encountered");
+            });
+#endif
         builder.Services.AddSingleton<EngineHost>(sp => new EngineHost(paths, platform, sim, pairingFile));
         builder.Services.AddSingleton(sp => new EvalQueue(paths));
         // Agent-Läufe (Pi und andere): nur einer gleichzeitig, nicht während Modelltests (siehe AgentRunQueue)

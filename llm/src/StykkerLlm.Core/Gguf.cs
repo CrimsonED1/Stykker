@@ -138,7 +138,7 @@ public static class Gguf
             : perType.Count > 0 ? TensorTypeName(perType.MaxBy(k => k.Value).Key) : "?";
         return new GgufInfo
         {
-            Path = path, FileSize = fileSize, Version = (int)version, TensorCount = (long)tensorCount, ParameterCount = total,
+            Path = path, FileSize = meta.TryGetValue(SimFileSizeKey, out var sfs) && sfs is long simSize && simSize > fileSize ? simSize : fileSize, Version = (int)version, TensorCount = (long)tensorCount, ParameterCount = total,
             ExpertParameterCount = experts,
             Architecture = arch,
             Name = meta.TryGetValue("general.name", out var n) ? n as string : null,
@@ -146,6 +146,9 @@ public static class Gguf
             FileType = ftype, Quantization = quant, Meta = meta,
         };
     }
+
+    // Nur in den Köpfen des Simulators (SimGguf): die Größe der Datei, die der kleine Kopf vertritt
+    public const string SimFileSizeKey = "stykker.sim.file_size";
 
     // Größe in Byte je Elementtyp (Skalare); 0 = kein Skalar
     private static int ScalarSize(uint t) => t switch { 0 or 1 or 7 => 1, 2 or 3 => 2, 4 or 5 or 6 => 4, 10 or 11 or 12 => 8, _ => 0 };

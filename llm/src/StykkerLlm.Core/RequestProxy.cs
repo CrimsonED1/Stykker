@@ -81,6 +81,14 @@ public class RequestProxy : IDisposable
     }
 
     // Momentaufnahme aller laufenden Generierungs-Anfragen dieses Proxys (älteste zuerst). Darf von jedem Thread gerufen werden.
+    // Das Warten vor dem ersten Delta gehört vor die gemerkten Phasen
+    private static IReadOnlyList<LiveSegment> Waited(DateTime started, ProxyLiveState st)
+    {
+        var first = st.Past.Count > 0 ? st.Past[0].From : st.Since;
+        if (first <= started) return st.Past;
+        return new[] { new LiveSegment(ProxyLivePhase.Waiting, started, first, null) }.Concat(st.Past).ToList();
+    }
+
     public IReadOnlyList<ProxyLiveRequest> Live()
     {
         var list = new List<ProxyLiveRequest>();
@@ -90,7 +98,8 @@ public class RequestProxy : IDisposable
             var t = e.Tap;
             var st = t.LiveState;
             list.Add(new ProxyLiveRequest(t.RoutedServerKey ?? e.Route?.ServerKey, e.Client, st?.Phase ?? ProxyLivePhase.Waiting,
-                st?.Phase == ProxyLivePhase.Tool ? st.Tool : null, e.Started, st?.Since ?? e.Started, t.Reasoning, t.Content, t.ToolCalls));
+                st?.Phase == ProxyLivePhase.Tool ? st.Tool : null, e.Started, st?.Since ?? e.Started, t.Reasoning, t.Content, t.ToolCalls,
+                st == null ? null : Waited(e.Started, st)));
         }
         list.Sort((a, b) => a.Started.CompareTo(b.Started));
         return list;

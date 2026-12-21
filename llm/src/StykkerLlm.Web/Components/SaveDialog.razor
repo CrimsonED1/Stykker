@@ -1,0 +1,59 @@
+@* Speichern aus der laufenden Karte (UI-Top-10, Platz 10): Unterschiede zum Ursprungsprofil, dann Profil aktualisieren,
+   als neues Profil oder als Variante speichern (Vorschlag fast / long context / low VRAM aus der Änderung) *@
+<div class="modal-back" @onclick="Cancel">
+    <div class="modal saved" role="dialog" aria-modal="true" aria-labelledby="save-title" @onclick:stopPropagation="true"
+         @onkeydown='k => { if (k.Key == "Escape") Cancel(); }'>
+        <h2 id="save-title"><Icon Name="save" /> @Strings.SaveTitle</h2>
+        <p class="muted small">@(Changes.Count > 0 ? Strings.SaveChanged : Strings.SaveNoChange) <b>@Origin.Name</b></p>
+        @if (Changes.Count > 0)
+        {
+            <ul class="diffs">
+                @foreach (var c in Changes)
+                {
+                    <li class="@(c.From == null ? "add" : c.To == null ? "del" : "chg")"><code>@c.Text</code></li>
+                }
+            </ul>
+        }
+        <label class="sv-name">@Strings.SaveName <input @bind="_name" @bind:event="oninput" /></label>
+        <div class="sv-var" title="@Strings.SaveVariantTip">
+            <span class="muted small">@Strings.SaveAsVariant:</span>
+            @foreach (var v in ProfileDiff.Variants)
+            {
+                var vv = v;
+                <button class="ib txt @(_variant == v ? "on" : "")" aria-pressed="@(_variant == v ? "true" : "false")" @onclick="() => Pick(vv)">
+                    @v@if (v == Suggested) { <small class="sugg">@Strings.SaveSuggested</small> }
+                </button>
+            }
+        </div>
+        <div class="row-end">
+            <button @onclick="Cancel">@Strings.Cancel</button>
+            <button title="@Strings.SaveUpdateTip(Origin.Name)" disabled="@(Changes.Count == 0)" @onclick="() => Done(SaveChoice.Update)"><Icon Name="edit" />@Strings.SaveUpdate</button>
+            <button @onclick="() => Done(SaveChoice.New)"><Icon Name="plus" />@Strings.SaveAsNew</button>
+            <button class="good" @onclick="() => Done(SaveChoice.Variant)"><Icon Name="layers" />@Strings.SaveAsVariant</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public enum SaveChoice { Update, New, Variant }
+    public sealed record SaveResult(SaveChoice Choice, string Name, string Variant);
+
+    [Parameter, EditorRequired] public Profile Origin { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<string> Args { get; set; } = Array.Empty<string>();
+    [Parameter] public EventCallback<SaveResult?> OnClose { get; set; }
+
+    private List<ArgChange> Changes = new();
+    private string Suggested = ProfileDiff.Fast;
+    private string _variant = ProfileDiff.Fast, _name = "";
+
+    protected override void OnInitialized()
+    {
+        Changes = ProfileDiff.Of(Origin.Args, Args);
+        Suggested = ProfileDiff.Suggest(Origin.Args, Args);
+        Pick(Suggested);
+    }
+
+    private void Pick(string v) { _variant = v; _name = ProfileDiff.VariantName(Origin.Name, v); }
+    private Task Cancel() => OnClose.InvokeAsync(null);
+    private Task Done(SaveChoice c) => OnClose.InvokeAsync(new SaveResult(c, _name.Trim().Length > 0 ? _name.Trim() : Origin.Name, _variant));
+}
