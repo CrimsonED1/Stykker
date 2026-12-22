@@ -3,6 +3,9 @@ namespace StykkerLlm.Core;
 // Neustart an der Karte (UI-Top-10, Platz 5): Zustandsband je Server-Schlüssel (Adresse:Port) – Stopping, Loading, Ready,
 // Failed – mit Zeitpunkt. Der Schlüssel bleibt gleich, weil der neue Server denselben Port bekommt; damit bleibt auch das
 // Ziel des Proxys (er wartet beim Neustart, ProxyRouter.RestartWait/LoadingWait).
+// Ergebnis von LaunchCoordinator.RestartAsync: NotStarted = nichts angefasst, der alte Server läuft weiter
+public enum RestartOutcome { Started, NotStarted, Failed }
+
 public enum RestartPhase { Stopping, Loading, Ready, Failed }
 
 public sealed record RestartStatus(string Key, string Name, RestartPhase Phase, DateTime Since, string? Note = null)

@@ -24,7 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   fewer GPU layers*, *Retry on port …*; the cause in one sentence; several losses stay as a stack. A failed start
   now stays on its profile tile with cause and buttons.
 - **Restart, Restart with… and Swap model… on the server card:** same port, so the proxy keeps its target, with a
-  status band *Stopping → Loading → Ready*.
+  status band *Stopping → Loading → Ready*. Checks, questions and the API key come before the stop: if the new start is
+  not possible, the old server keeps running.
 - **Start sequence:** phases *Process → Weights → Context → Warm-up → Ready* from the server log with an estimate from
   the last start; the card lights up once when ready and the t/s display flashes at the first token.
 - **Save with diff, variants and favorites:** saving a changed server shows what changed against its profile and
