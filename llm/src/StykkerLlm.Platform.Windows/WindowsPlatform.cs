@@ -268,7 +268,14 @@ public sealed class WindowsPlatform : IPlatform
         return list;
     }
 
-    public GpuSample? ReadGpu() => _nvml.Read();
+    // Den VRAM der Karte merkt sich die Abfrage für die Obergrenze je Prozess (ReadGpuTop)
+    private double? _vramTotalMb;
+    public GpuSample? ReadGpu()
+    {
+        var g = _nvml.Read();
+        if (g != null) _vramTotalMb = g.MemTotalGb * 1024.0;
+        return g;
+    }
 
     public string? GpuDriver => _nvml.DriverVersion;
 
@@ -289,7 +296,7 @@ public sealed class WindowsPlatform : IPlatform
         lock (_gpuLock)
         {
             if (_disposed) return null;
-            var rows = _gpuProcs.Read();
+            var rows = _gpuProcs.Read(_vramTotalMb);
             if (rows == null) return null;
             return rows.Where(r => r.Value > 0).OrderByDescending(r => r.Value).Take(count)
                        .Select(r => (_procNames.NameOf(r.Pid), r.Value / 1024.0)).ToList();
