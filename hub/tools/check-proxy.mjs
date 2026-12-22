@@ -266,7 +266,7 @@ async function pcOpensQwen() {
     try {
         await page.goto(`http://127.0.0.1:${Hub}/hub`, { waitUntil: "load" });
         await page.locator('nav button[data-id="qwen"]').click();
-        await page.waitForFunction(() => document.getElementById("frame")?.src.includes(":8091/"));
+        await page.waitForFunction(() => document.getElementById("frame")?.dataset.address?.includes(":8091/"));
         const handle = await page.locator("#frame").elementHandle();
         const frame = await handle.contentFrame();
         await frame.waitForLoadState("load");
@@ -299,7 +299,7 @@ async function phoneOpensQwen(cookie) {
         // Am Handy ist die Leiste zugeklappt: erst öffnen, dann das Modul wählen
         if (await page.locator("#unfold").isVisible()) await page.locator("#unfold").click();
         await page.locator('nav button[data-id="qwen"]').click({ timeout: 15000 });
-        await page.waitForFunction(() => document.getElementById("frame")?.src.includes(":8091/"), null, { timeout: 15000 });
+        await page.waitForFunction(() => document.getElementById("frame")?.dataset.address?.includes(":8091/"), null, { timeout: 15000 });
         const frame = await (await page.locator("#frame").elementHandle()).contentFrame();
         await frame.waitForLoadState("load");
         await page.waitForTimeout(1500);

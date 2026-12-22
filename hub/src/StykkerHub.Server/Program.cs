@@ -400,9 +400,11 @@ app.MapPost("/api/hub/services/{id}/url", async (HttpContext context, string id,
 app.MapDelete("/api/hub/services/{id}", (HttpContext context, string id) =>
 {
     if (!Local(context)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    // Nur eine Weiterleitung hat einen Port und ein Gerät im fremden Programm; eine Seite oder ein Link ist einfach weg
+    bool forwarded = hubFile.Current().FirstOrDefault(m => m.Id == id)?.Target != null;
     var removed = HubConfigWriter.Remove(hubFile.FilePath, id);
     if (!removed.Ok) return ServiceAnswer(false, removed.Message, StatusCodes.Status404NotFound);
-    return ServiceAnswer(true, "Removed. Its port closes at the next start of the hub. Remove the device \"Stykker hub\" in Qwen too.", StatusCodes.Status200OK);
+    return ServiceAnswer(true, !forwarded ? "Removed." : "Removed. Its port closes at the next start of the hub. Remove the device \"Stykker hub\" in Qwen too.", StatusCodes.Status200OK);
 });
 
 // Die Adresse aus der Local-Control-URL: ergibt das Ziel (nur dieser PC, ServiceTargetRule) und das Geheimnis. Die Meldung

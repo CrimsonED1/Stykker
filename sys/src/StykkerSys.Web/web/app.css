@@ -33,6 +33,8 @@
 
 /* In der Zentrale (Frame, ?embed=1): die Marke und die Themenwahl stehen schon in deren Leiste. */
 .embed .top .brand,.embed .top .seg[aria-label="Theme"]{display:none}
+/* Am Handy bleibt die Leiste mit den Reitern eine Zeile hoch: die Werte stehen auch auf der Seite. */
+@media (max-width:640px){.embed .top .strip{display:none}}
 /* Der Reiter „Hub“ führt in die Zentrale – im Frame ist man schon dort (und am Handy zeigt 127.0.0.1 aufs Handy). */
 .embed .top nav a[title^="StykkerHub"]{display:none}
 
@@ -65,3 +67,6 @@
 @media (pointer:coarse) and (max-width:640px){
   #procs .req{grid-template-columns:18px minmax(0,1fr) 44px 58px 36px}
 }
+
+/* Verläufe: ein ruhiges Feld hinter jeder Linie, damit eine kurze Kurve gleich nach dem Öffnen nicht im Leeren hängt */
+.hw-spark{border-radius:var(--radius-sm);background:color-mix(in srgb,var(--ink) 4%,transparent)}

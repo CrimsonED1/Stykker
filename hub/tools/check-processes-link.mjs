@@ -103,7 +103,7 @@ try {
         check("click: the top window is at /hub#sys", /\/hub#sys$/.test(page.url()), `url=${page.url().replace(base, "")}`);
         const selected = await page.locator('#nav button[data-id="sys"][aria-current="page"]').count();
         check("click: SYS is the selected module in the hub", selected === 1, `${selected} selected`);
-        const frameSrc = await page.locator("#frame").getAttribute("src");
+        const frameSrc = await page.locator("#frame").getAttribute("data-address");
         check("click: the hub frame shows SYS", frameSrc?.startsWith(`http://127.0.0.1:${sysPort}/`) === true, `src=${frameSrc}`);
         await page.close();
     } finally {

@@ -47,7 +47,8 @@ try {
     const pc = await pcContext.newPage();
     pc.on("pageerror", () => problems.push("pc"));
     pc.on("console", (m) => { if (m.type() === "error") problems.push("pc"); });
-    await pc.goto(`${hub}/hub`, { waitUntil: "load" });
+    await pc.goto(`${hub}/hub#devices`, {   // Netz, Code und Geräte stehen auf der Seite „Devices“
+        waitUntil: "load" });
     const qrShown = await pc.waitForFunction(() => {
         const img = document.getElementById("qr");
         return !document.getElementById("qr-box").hidden && img.complete && img.naturalWidth > 0;
