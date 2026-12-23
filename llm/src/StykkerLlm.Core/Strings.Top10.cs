@@ -21,7 +21,8 @@ public static partial class Strings
     public static string ChartAgoSec(int s) => $"−{s} s";
     public const string ChartPeakTip = "Highest t/s in the visible time", ChartAvgTip = "Average t/s while generating", ChartLane = "Requests";
     public static string ChartReqTip(string client, int prompt, int gen, double tps, double sec, ReqStatus st) =>
-        (client.Length > 0 ? client + " · " : "") + $"{prompt:N0} prompt · {gen:N0} generated · {N1(tps)} t/s · {N1(sec)} s"
+        (client.Length > 0 ? client + " · " : "")
+        + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{prompt:N0} prompt · {gen:N0} generated · {N1(tps)} t/s · {N1(sec)} s")
         + (st == ReqStatus.Done ? "" : st == ReqStatus.Cancelled ? " · cancelled" : " · cut off");
     public static string ChartReqRunning(int slot, double sec) => $"Running on slot {slot} for {sec:0} s";
 
@@ -69,6 +70,8 @@ public static partial class Strings
     public static string RestartLoading(int s) => $"Loading · {s} s";
     public static string CardRestartFailed(string? why) => "Restart failed" + (string.IsNullOrEmpty(why) ? "" : ": " + why);
     public const string RestartStopFailed = "could not stop the process", RestartStartFailed = "the new start did not come up", RestartTimeout = "not ready after 10 minutes";
+    public static string RestartPortBusy(int port) => $"port {port} is still in use";
+    public static string RestartKept(string name) => $"Not restarted. {name} was not stopped.";
     public const string RestartCtx = "Context", RestartSlots = "Slots", RestartGo = "Restart", SwapTo = "Profile", SwapGo = "Swap", SwapNone = "No other saved llama.cpp profile";
 
     // ── Platz 4: Startsequenz ──

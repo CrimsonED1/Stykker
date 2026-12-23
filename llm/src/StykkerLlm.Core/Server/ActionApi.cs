@@ -131,7 +131,7 @@ public static class ActionApi
                     if (profile == null) return ActionResult.Fail($"profile '{req.Arg}' not found");
                     var args = req.Get("args") is { } line ? CmdLine.Split(line) : profile.Args.ToList();
                     if (req.Flag) { e.Library.UpdateArgs(profile.Id, args); e.Library.Save(); }
-                    bool ok = await ctx.Launcher.StartProfileWithAsync(profile, args);
+                    bool ok = await new LaunchCoordinator(e, prompt).StartProfileWithAsync(profile, args);   // Rückfragen und Geheimnisse beim Aufrufer
                     return ok ? Ok(profile.Name, profile.Id.ToString("N")) : ActionResult.Fail(Strings.StartFailed(profile.Program));
                 }
                 // Neustart an der Karte (UI-Top-10 Platz 5): Arg = Server, „ctx“/„np“ = Restart with, Arg2 = Profil für Swap.
@@ -148,8 +148,13 @@ public static class ActionApi
                     int? ctxNew = int.TryParse(req.Get("ctx"), out var c) ? c : null, npNew = int.TryParse(req.Get("np"), out var n) ? n : null;
                     var own = e.Library.FindProfile(s.Info);
                     var args = swap != null ? RestartPlan.Swap(swap.Args, s.Info.Port) : RestartPlan.With(s.Info.Args, ctxNew, npNew);
-                    bool ok = await ctx.Launcher.RestartAsync(s, args, swap ?? own);
-                    return ok ? Ok(swap?.Name ?? s.Name) : ActionResult.Fail(Strings.CardRestartFailed(null));
+                    // mit dem prompt des Aufrufers: Geheimnisse und Warnungen werden vor dem Stopp dort gefragt
+                    return await new LaunchCoordinator(e, prompt).RestartAsync(s, args, swap ?? own) switch
+                    {
+                        RestartOutcome.Started => Ok(swap?.Name ?? s.Name),
+                        RestartOutcome.NotStarted => ActionResult.Fail(Strings.RestartKept(s.Name)),
+                        _ => ActionResult.Fail(Strings.CardRestartFailed(null)),
+                    };
                 }
                 case "start-history":
                 {

@@ -42,34 +42,39 @@ public sealed class LaunchCoordinator
 
     // Prüfen (Fehler/Warnungen), Kommandozeile bestätigen lassen (beim ersten Start und nach jeder Änderung), geschwärzte Werte erfragen,
     // Plan bauen, Prozess starten und als "starting …" zeigen. true = der Prozess wurde gestartet.
-    public async Task<bool> StartSpecAsync(LaunchSpec spec)
+    public async Task<bool> StartSpecAsync(LaunchSpec spec) =>
+        await PrepareAsync(spec) is { } ready && (await LaunchAsync(ready)).Ok;
+
+    // Alles, was vor dem Start scheitern oder eine Antwort brauchen kann: Prüfungen, Rückfragen, Geheimnisse. null = nicht starten.
+    // replacing: der laufende Server, dessen Platz der neue bekommt (Neustart, Swap). Er gilt bei Port, gleichem Modell und
+    // freiem Speicher als schon weg. confirmed: die Kommandozeile stammt vom laufenden Prozess selbst, keine erneute Bestätigung.
+    private async Task<LaunchSpec?> PrepareAsync(LaunchSpec spec, ServerWatcher? replacing = null, bool confirmed = false)
     {
-        // Simulator: nie ein echtes Programm starten, sondern einen simulierten Server mit denselben Werten hinzufügen
-        if (_engine.Simulation is { } sim)
-        {
-            sim.StartFromLaunch(spec, TimeSpan.FromSeconds(2));
-            return true;
-        }
+        if (_engine.Simulation != null) return spec;
         // 1. Prüfen (nicht auf dem UI-Thread: Dateien, GGUF-Kopf, Listener-Tabelle). Fehlende Geheimnisse sind hier noch kein Fehler.
-        var running = _engine.Servers.Select(s => s.Info).ToList();
-        var issues = (await ServerLauncher.CheckAsync(spec, _engine.Platform, _engine.Gpu, running)).Where(i => i.Code != "secret").ToList();
+        var running = _engine.Servers.Where(s => s != replacing).Select(s => s.Info).ToList();
+        var gpu = _engine.Gpu;
+        if (replacing != null && gpu != null)
+            gpu = replacing.VramGb is double held ? gpu with { MemUsedGb = Math.Max(0, gpu.MemUsedGb - held) } : null;   // Belegung unbekannt: keine Aussage zum VRAM
+        var issues = (await ServerLauncher.CheckAsync(spec, _engine.Platform, gpu, running, replacing?.RamGb ?? 0))
+            .Where(i => i.Code != "secret" && !(replacing != null && i.Code == "port")).ToList();
         var errors = issues.Where(i => i.Severity == LaunchSeverity.Error).ToList();
         if (errors.Count > 0)
         {
             await _prompt.InformAsync(Strings.StartTitle, Strings.StartErrors(spec.Name, string.Join("\n", errors.Select(e => "• " + e.Message))), warning: true);
-            return false;
+            return null;
         }
         var warnings = issues.Where(i => i.Severity == LaunchSeverity.Warning).ToList();
         if (warnings.Count > 0 && !await _prompt.ConfirmAsync(Strings.StartTitle, Strings.StartWarnings(spec.Name, string.Join("\n", warnings.Select(w => "• " + w.Message))), warning: true))
-            return false;
+            return null;
 
         // 2. Kommandozeile bestätigen lassen: beim ersten Start eines Profils bzw. Verlaufseintrags und nach jeder Änderung
         var lib = _engine.Library;
         string fingerprint = lib.Fingerprint(spec), key = Library.MakeKey(spec.Program, spec.Args);
-        if (!lib.IsConfirmed(spec.ProfileId, key, fingerprint))
+        if (!confirmed && !lib.IsConfirmed(spec.ProfileId, key, fingerprint))
         {
             if (!await _prompt.ConfirmAsync(Strings.ConfirmCommandTitle, Strings.ConfirmCommandText(spec.Name, ServerLauncher.DescribeCommand(spec)), warning: false))
-                return false;
+                return null;
             lib.Confirm(spec.ProfileId, key, fingerprint);
             lib.Save();
         }
@@ -83,30 +88,43 @@ public sealed class LaunchCoordinator
             foreach (var slot in slots)
             {
                 var v = await _prompt.AskSecretAsync(Strings.SecretPromptTitle(slot.Option), Strings.SecretPromptText(slot.Option));
-                if (string.IsNullOrEmpty(v)) return false;
+                if (string.IsNullOrEmpty(v)) return null;
                 if (slot.EnvName != null) byName[slot.EnvName] = v; else byIndex[slot.Index] = v;
             }
             spec = spec with { Args = ServerLauncher.ApplySecrets(spec.Args, byIndex), Env = ServerLauncher.ApplyEnvSecrets(spec.Env, byName) };
         }
 
-        // 4. Plan bauen (legt --log-file an, räumt alte Logs auf) und starten
+        return spec;
+    }
+
+    // Plan bauen (legt --log-file an, räumt alte Logs auf) und starten; spec kommt aus PrepareAsync.
+    // Launched = der eigene Starteintrag (null im Simulator)
+    private async Task<(bool Ok, LaunchedServer? Launched)> LaunchAsync(LaunchSpec spec)
+    {
+        // Simulator: nie ein echtes Programm starten, sondern einen simulierten Server mit denselben Werten hinzufügen
+        if (_engine.Simulation is { } sim)
+        {
+            sim.StartFromLaunch(spec, TimeSpan.FromSeconds(2));
+            return (true, null);
+        }
+        var lib = _engine.Library;
         var plan = await Task.Run(() => ServerLauncher.BuildPlan(spec, _engine.Paths.LogsDir, _engine.Settings.Limits));
         if (_engine.Registry.Launches.Any(l => l.Port == plan.Port && l.State == LaunchState.Starting))
         {
             await _prompt.InformAsync(Strings.StartTitle, Strings.AlreadyStarting);
-            return false;
+            return (false, null);
         }
         try
         {
-            _engine.Registry.Launch(plan);
+            var launched = _engine.Registry.Launch(plan);
             if (spec.ProfileId is Guid id) lib.MarkStarted(id, DateTime.Now);
             lib.Save();
-            return true;
+            return (true, launched);
         }
         catch (Exception ex)
         {
             await _prompt.InformAsync(Strings.StartTitle, Strings.StartFailed(ex.Message), warning: true);
-            return false;
+            return (false, null);
         }
     }
 
@@ -128,46 +146,72 @@ public sealed class LaunchCoordinator
 
     // ── Neustart an der Karte (UI-Top-10, Platz 5) ──
 
-    // Stoppt den Server ohne zweite Rückfrage (die Karte fragt einmal), wartet, bis der Port frei ist, und startet mit args auf
-    // demselben Port. profile: das Profil, aus dem gestartet wird (Swap, oder das passende Profil); sonst ein Start ohne Profil.
-    // Zustand in _engine.Restarts. true = der neue Prozess wurde gestartet (ob er lädt, zeigt das Band).
-    public async Task<bool> RestartAsync(ServerWatcher s, IReadOnlyList<string> args, Profile? profile, string? name = null)
+    // Erst prüfen und fragen, dann stoppen: scheitert die Prüfung, fehlt ein Geheimnis oder sagt der Nutzer Nein, läuft der alte
+    // Server weiter (NotStarted). Danach warten, bis der Port frei ist, und mit args auf demselben Port starten.
+    // profile: das Profil, aus dem gestartet wird (Swap, oder das passende Profil); sonst ein Start ohne Profil. Nur ein Swap
+    // nimmt Programm, Ordner und Umgebung des Profils; ein Neustart behält die des laufenden Prozesses.
+    // Zustand in _engine.Restarts. Started = der neue Prozess wurde gestartet (ob er lädt, zeigt das Band).
+    public async Task<RestartOutcome> RestartAsync(ServerWatcher s, IReadOnlyList<string> args, Profile? profile, string? name = null)
     {
         var info = s.Info;
         if (info.Manual || info.Pid is not int || string.IsNullOrEmpty(info.Program))
         {
             await _prompt.InformAsync(Strings.RestartTitle, Strings.RestartNotOurs);
-            return false;
+            return RestartOutcome.NotStarted;
         }
         string key = s.Key, label = name ?? profile?.Name ?? s.Name;
         var board = _engine.Restarts;
-        if (board.Busy(key)) return false;
+        if (board.Busy(key)) return RestartOutcome.NotStarted;
         var fixedArgs = RestartPlan.KeepPort(args, info.Port);
+        bool swap = profile != null && _engine.Library.FindProfile(info)?.Id != profile.Id;
+        var spec = swap
+            ? new LaunchSpec(label, profile!.Program, fixedArgs, profile.WorkingDir, profile.Id, null, profile.Env, null)
+            : new LaunchSpec(label, info.Program!, fixedArgs, info.WorkingDir, profile?.Id, null, info.Env, null);
+        if (await PrepareAsync(spec, s, confirmed: !swap) is not { } ready) return RestartOutcome.NotStarted;
+        // Während der Rückfragen kann ein anderes Gerät denselben Server neu gestartet haben
+        if (board.Busy(key) || s.Info.Pid != info.Pid || s.Info.StartTicks != info.StartTicks) return RestartOutcome.NotStarted;
+
         board.Set(key, label, RestartPhase.Stopping);
-        if (!await StopStartedAsync(s)) { board.Set(key, label, RestartPhase.Failed, Strings.RestartStopFailed); return false; }
-        // warten, bis niemand mehr am Port lauscht (höchstens 30 s)
-        for (int i = 0; i < 60 && _engine.Platform.ReadListeners().Any(l => l.Port == info.Port); i++) await Task.Delay(500);
-        board.Set(key, label, RestartPhase.Loading);
-        var spec = new LaunchSpec(label, profile?.Program ?? info.Program!, fixedArgs, profile?.WorkingDir ?? info.WorkingDir, profile?.Id,
-            null, profile?.Env, null);
-        if (!await StartSpecAsync(spec)) { board.Set(key, label, RestartPhase.Failed, Strings.RestartStartFailed); return false; }
-        _ = Task.Run(() => WatchReadyAsync(key, label, info.Port));
-        return true;
+        try
+        {
+            if (!await StopStartedAsync(s)) { board.Set(key, label, RestartPhase.Failed, Strings.RestartStopFailed); return RestartOutcome.Failed; }
+            // warten, bis niemand mehr am Port lauscht (höchstens 30 s)
+            bool PortBusy() => _engine.Platform.ReadListeners().Any(l => l.Port == info.Port);
+            for (int i = 0; i < 60 && PortBusy(); i++) await Task.Delay(500);
+            if (PortBusy()) { board.Set(key, label, RestartPhase.Failed, Strings.RestartPortBusy(info.Port)); return RestartOutcome.Failed; }
+            board.Set(key, label, RestartPhase.Loading);
+            var (ok, launched) = await LaunchAsync(ready);
+            if (!ok) { board.Set(key, label, RestartPhase.Failed, Strings.RestartStartFailed); return RestartOutcome.Failed; }
+            _ = Task.Run(() => WatchReadyAsync(key, label, info, launched));
+            return RestartOutcome.Started;
+        }
+        catch (Exception ex)
+        {
+            // sonst bliebe die Karte auf „Stopping“/„Loading“ stehen und ließe keinen weiteren Neustart zu
+            board.Set(key, label, RestartPhase.Failed, ex.Message);
+            throw;
+        }
     }
 
     // Bis der Server am Port antwortet und fertig geladen hat (höchstens 10 Minuten), dann „Ready“
-    private async Task WatchReadyAsync(string key, string label, int port)
+    // Es zählt nur der neue Prozess (andere PID oder Startzeit als old) und nur der eigene Starteintrag, kein älterer Fehlstart.
+    private async Task WatchReadyAsync(string key, string label, ServerInfo old, LaunchedServer? launched)
     {
         var until = DateTime.Now.AddMinutes(10);
+        bool seen = false;
         while (DateTime.Now < until)
         {
             await Task.Delay(1000);
-            if (_engine.Servers.FirstOrDefault(x => x.Info.Port == port) is { Online: true, Loading: false })
+            var now = _engine.Servers.FirstOrDefault(x => x.Key == key);
+            bool isNew = now != null && (now.Info.Pid != old.Pid || now.Info.StartTicks != old.StartTicks);
+            seen |= isNew;
+            if (isNew && now is { Online: true, Loading: false })
             {
                 _engine.Restarts.Set(key, label, RestartPhase.Ready);
                 return;
             }
-            if (_engine.Registry.Launches.Any(l => l.Port == port && l.State == LaunchState.Failed))
+            // beendet, bevor er lauschte, oder verschwunden, während er lud
+            if (launched is { State: LaunchState.Failed } || (seen && now == null))
             {
                 _engine.Restarts.Set(key, label, RestartPhase.Failed, Strings.RestartStartFailed);
                 return;

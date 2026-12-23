@@ -245,11 +245,15 @@ public static class ServerLauncher
         !string.IsNullOrWhiteSpace(program) && Path.IsPathFullyQualified(program) && File.Exists(program);
 
     // Vorabprüfung: Fehler verhindern den Start, Warnungen lassen sich mit "trotzdem starten" übergehen
-    public static List<LaunchIssue> Check(LaunchSpec spec, IPlatform platform, GpuSample? gpu, IReadOnlyList<ServerInfo> running) =>
-        Check(spec, platform, gpu, running.Select(r => (r.Params?.Model, r.WorkingDir, r.Port)).ToList());
+    public static List<LaunchIssue> Check(LaunchSpec spec, IPlatform platform, GpuSample? gpu, IReadOnlyList<ServerInfo> running, double freedRamGb = 0) =>
+        Check(spec, platform, gpu, running.Select(r => (r.Params?.Model, r.WorkingDir, r.Port)).ToList(), freedRamGb);
 
-    public static List<LaunchIssue> Check(LaunchSpec spec, IPlatform platform, GpuSample? gpu, IReadOnlyList<(string? Model, string? WorkingDir, int Port)> running)
+    // freedRamGb: RAM, der bis zum Start noch frei wird (Neustart: der Server, der vorher gestoppt wird)
+    public static List<LaunchIssue> Check(LaunchSpec spec, IPlatform platform, GpuSample? gpu, IReadOnlyList<(string? Model, string? WorkingDir, int Port)> running,
+        double freedRamGb = 0)
     {
+        var sys = platform.ReadSystem();
+        if (sys != null && freedRamGb > 0) sys = sys with { RamUsedGb = Math.Max(0, sys.RamUsedGb - freedRamGb) };
         var issues = new List<LaunchIssue>();
         void Err(string code, string msg) => issues.Add(new LaunchIssue(LaunchSeverity.Error, code, msg));
         void Warn(string code, string msg) => issues.Add(new LaunchIssue(LaunchSeverity.Warning, code, msg));
@@ -274,7 +278,7 @@ public static class ServerLauncher
         if (listener != null) Err("port", $"Port {port} is already in use (PID {listener.Pid}).");
 
         // Gemerkter RAM-Bedarf (höchster Working Set mit Kindprozessen, letzter Lauf): nur eine Warnung, kein Fehler
-        if (spec.MeasuredRamGb is > 0 && platform.ReadSystem() is { } sysRam)
+        if (spec.MeasuredRamGb is > 0 && sys is { } sysRam)
         {
             double freeRam = sysRam.RamTotalGb - sysRam.RamUsedGb;
             if (spec.MeasuredRamGb.Value + 1.0 > freeRam)   // 1 GB Puffer für das System
@@ -302,7 +306,7 @@ public static class ServerLauncher
                 if (need is double n && n > gpu.MemFreeGb - 0.2)
                     Warn("vram", $"Needs about {Strings.N1(n)} GB VRAM ({how}), only {Strings.N1(gpu.MemFreeGb)} GB free.");
             }
-            if (RamWarning(gguf, parsed, platform.ReadSystem()) is { } ram) Warn("ram", ram);
+            if (RamWarning(gguf, parsed, sys) is { } ram) Warn("ram", ram);
         }
         return issues;
     }
@@ -323,8 +327,8 @@ public static class ServerLauncher
     }
 
     // Wie Check, aber nicht auf dem UI-Thread (Dateizugriffe, GGUF-Kopf lesen, Listener-Tabelle)
-    public static Task<List<LaunchIssue>> CheckAsync(LaunchSpec spec, IPlatform platform, GpuSample? gpu, IReadOnlyList<ServerInfo> running) =>
-        Task.Run(() => Check(spec, platform, gpu, running));
+    public static Task<List<LaunchIssue>> CheckAsync(LaunchSpec spec, IPlatform platform, GpuSample? gpu, IReadOnlyList<ServerInfo> running, double freedRamGb = 0) =>
+        Task.Run(() => Check(spec, platform, gpu, running, freedRamGb));
 
     // Dasselbe für einen Client, der den Zustand des Servers kennt: Fenster, TUI und Web prüfen so ohne eigene Engine
     public static Task<List<LaunchIssue>> CheckAsync(LaunchSpec spec, IPlatform platform, GpuSample? gpu, IReadOnlyList<RemoteServer> running) =>

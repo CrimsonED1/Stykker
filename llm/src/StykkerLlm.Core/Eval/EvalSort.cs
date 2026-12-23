@@ -90,7 +90,7 @@ public sealed record EvalSort(string Key, bool Desc)
             Full => (r.Answers > 0 ? r.FullPassPercent : null, null),
             MinTask => (Pos(r.MinutesPerTask), null),
             Tps => (Pos(r.GenTps), null),
-            Cut => (r.Answers > 0 ? r.Cut : null, null),
+            Cut => (Pos(r.Cut), null),   // 0 steht in der Tabelle als Strich, also leer
             Time => (Pos(r.Seconds), null),
             Last => (r.Last > DateTime.MinValue ? r.Last.Ticks : null, null),
             _ => (null, null),

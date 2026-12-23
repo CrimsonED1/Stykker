@@ -45,7 +45,7 @@ else
             <div class="card">
                 <h2>@Strings.SecCommand</h2>
                 <div class="answer">@HistoryDetails.CommandLine(h)</div>
-                <table>
+                <table class="kvals">
                     <tr><th>@Strings.ColOption</th><th>@Strings.ColValue</th></tr>
                     @foreach (var f in parameters)
                     {
@@ -74,7 +74,7 @@ else
 
             <div class="card">
                 <h2>@Strings.SecModelFile</h2>
-                <table>
+                <table class="kvals">
                     <tr><th>@Strings.ColProperty</th><th>@Strings.ColValue</th></tr>
                     <tr><td>@Strings.ColModelFile</td><td class="muted">@(modelPath ?? Strings.NoModelPath)</td></tr>
                     @foreach (var f in _modelFacts)
@@ -88,7 +88,7 @@ else
         <div>
             <div class="card">
                 <h2>@Strings.SecRuns</h2>
-                <table>
+                <table class="kvals">
                     <tr><th>@Strings.ColProperty</th><th>@Strings.ColValue</th></tr>
                     @foreach (var f in runs)
                     {

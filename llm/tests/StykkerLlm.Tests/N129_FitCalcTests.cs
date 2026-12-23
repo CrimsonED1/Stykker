@@ -62,7 +62,7 @@ public class N129_FitCalcTests
     public void StartValuesFromProfileArgs()
     {
         var i = FitCalc.From(LlamaServerArgs.Parse(["-m", "x.gguf", "-c", "16384", "-ngl", "20", "-ctk", "q8_0", "--cpu-moe"]), Info());
-        Assert.AreEqual(new FitInput(16384, 20, 32, "q8_0"), i);
+        Assert.AreEqual(new FitInput(16384, 20, 32, "q8_0", "f16"), i, "nur -ctk gesetzt: V bleibt f16");
         var d = FitCalc.From(LlamaServerArgs.Parse(["-m", "x.gguf"]), Info());
         Assert.AreEqual(new FitInput(32768, 33, 0, "f16"), d);
     }

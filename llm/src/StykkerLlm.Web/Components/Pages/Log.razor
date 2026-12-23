@@ -9,7 +9,7 @@
 <div class="card">
     <div class="row">
         <b>@Strings.BtnOpenLog</b>
-        <span class="muted small">@(string.IsNullOrEmpty(Path) ? Strings.NoLogFile : Path)</span>
+        <span class="muted small" style="min-width:0;overflow-wrap:anywhere">@(string.IsNullOrEmpty(Path) ? Strings.NoLogFile : Path)</span>
         <span style="margin-left:auto"><button @onclick="Refresh">@Strings.BtnRefresh</button> <a href="">@Strings.BackToMonitor</a></span>
     </div>
     @if (shown == null)

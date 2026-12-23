@@ -62,7 +62,7 @@
         <p class="muted small">@Strings.AgentRunsImportHint</p>
         <div class="row">
             <label for="ar-folder" style="margin:0">@Strings.AgentRunsImportFolder</label>
-            <input id="ar-folder" style="min-width:360px;flex:1" @bind="_folder" disabled="@(!CanWrite)" />
+            <input id="ar-folder" style="min-width:min(360px,100%);flex:1" @bind="_folder" disabled="@(!CanWrite)" />
             <button @onclick="Import" disabled="@(!CanWrite || _folder.Trim().Length == 0)">@Strings.AgentRunsImport</button>
         </div>
     </div>

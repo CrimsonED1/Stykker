@@ -168,7 +168,12 @@ public sealed class ServerRegistry : IDisposable
         foreach (var (key, info) in merged)
         {
             _missing.Remove(key);
-            if (_byKey.TryGetValue(key, out var w)) { w.UpdateInfo(info); continue; }
+            if (_byKey.TryGetValue(key, out var w))
+            {
+                // Am selben Port läuft schon der nächste Prozess: der erwartete Stopp ist erledigt, sein Absturz wäre wieder einer
+                if (w.UpdateInfo(info)) _expectedStops.Remove(key);
+                continue;
+            }
             w = new ServerWatcher(info, _http, _platform, () => _net, _namer);
             w.RequestFinished += OnRequestFinished;
             _byKey[key] = w;

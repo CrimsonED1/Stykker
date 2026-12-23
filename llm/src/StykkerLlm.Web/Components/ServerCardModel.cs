@@ -131,7 +131,7 @@ public sealed class ServerCardModel
             Online = s.Online, Loading = s.Loading, Manual = s.Info.Manual,
             Start = s.Kind == BackendKind.LlamaCpp && (s.Loading || s.ReadyAt is DateTime ra && DateTime.Now - ra < TimeSpan.FromSeconds(6))
                 ? StartSequence.Read(s.Log ?? s.PlanLog, !s.Loading && s.Online,
-                    s.Info.StartTicks > 0 ? DateTime.FromFileTime(s.Info.StartTicks) : s.LoadingSince ?? DateTime.Now, usual?.ReadySeconds)
+                    s.StartedAt ?? DateTime.Now, usual?.ReadySeconds)
                 : null,
             JustReady = s.ReadyAt is DateTime r1 && DateTime.Now - r1 < TimeSpan.FromSeconds(4),
             FirstToken = s.FirstTokenAt is DateTime f1 && DateTime.Now - f1 < TimeSpan.FromSeconds(3),
