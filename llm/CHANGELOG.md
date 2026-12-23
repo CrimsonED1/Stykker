@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 ### Added
+- **Load times:** the server card, the profile and the history show how long a model took to load, last start and longest of
+  the last ten. While it loads, the estimate names both. Servers that only answer once the model is loaded are measured too.
 - **A frozen page notices it and recovers:** when no new values arrive for about 10 seconds, the page says *Display is out of
   date* and reloads itself, also inside the hub. It waits while the server is away, stops after three reloads in five
   minutes, and never reloads over text you typed, an open dialog or a chat (there is a button instead). The reason goes to the

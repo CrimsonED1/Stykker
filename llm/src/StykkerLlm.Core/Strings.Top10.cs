@@ -77,9 +77,18 @@ public static partial class Strings
     // ── Platz 4: Startsequenz ──
     public const string SeqProcess = "Process", SeqWeights = "Weights", SeqContext = "Context", SeqWarmup = "Warm-up", SeqReady = "Ready";
     public const string SeqNoEta = "first start: no estimate yet", SeqTip = "Start phases read from the server log; the estimate comes from the last start of this profile";
-    public static string SeqLeft(int s, int last) => $"about {s} s left · last start {last} s";
-    public static string SeqLonger(int last) => $"taking longer than last time ({last} s)";
-    public static string SeqTook(int s) => $"ready in {s} s";
+    public static string SeqLeft(int s, int last) => $"about {Core.Fmt.Dur(s)} left · last start {Core.Fmt.Dur(last)}";
+    public static string SeqLonger(int last) => $"longer than last time ({Core.Fmt.Dur(last)})";
+    public static string SeqElapsed(int s) => $"loading for {Core.Fmt.Dur(s)} · ";
+    public static string SeqLongestPart(double s) => $" · longest {Core.Fmt.Dur(s)}";
+    public static string SeqLongest(double s) => $"longer than any recent start ({Core.Fmt.Dur(s)})";
+    public static string SeqTook(int s) => $"ready in {Core.Fmt.Dur(s)}";
+    // Ladezeit nach dem Start: Karte, Profilkachel, Verlauf
+    public const string LblLoadTime = "load", RowLoadLast = "Load time, last start", RowLoadLongest = "Load time, longest of the last starts";
+    public static string LoadTime(double last, double? longest) =>
+        "load " + Core.Fmt.Dur(last) + (longest is double m && Math.Round(m) > Math.Round(last) ? SeqLongestPart(m) : "");
+    public static string LoadTimeTip(double last, double? longest) =>
+        $"Load time: from process start until the server answers. Last start {Core.Fmt.Dur(last)}, longest of the last {HistoryEntry.MaxReadyTimes} starts {Core.Fmt.Dur(Math.Max(last, longest ?? last))}";
 
     // ── Platz 10: Save mit Diff, Varianten, Favoriten ──
     public const string KeyFavorite = "Monitor: start (or jump to) favorite profile 1 to 9";

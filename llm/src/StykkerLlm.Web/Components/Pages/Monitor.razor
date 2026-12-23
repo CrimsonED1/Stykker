@@ -244,6 +244,10 @@
                 {
                     <div class="pf-since small" title="@Strings.BenchSinceTip"><Icon Name="avg" Class="sm" />@since.Text</div>
                 }
+                @if (starting == null && hist?.ReadySeconds is double loadSec)
+                {
+                    <div class="pf-since small" title="@Strings.LoadTimeTip(loadSec, hist.LongestReadySeconds)"><Icon Name="timer" Class="sm" />@Strings.LoadTime(loadSec, hist.LongestReadySeconds)</div>
+                }
                 @if (!string.IsNullOrWhiteSpace(p.Note))
                 {
                     @* Notiz: zwei Zeilen, Klick/Tippen zeigt sie ganz (auf dem Handy gibt es keinen Tooltip) *@
@@ -262,7 +266,7 @@
                         else
                         {
                             @* Platz 4: Phasen aus dem Log des Starts, Schätzung aus dem letzten Start dieses Profils *@
-                            <StartSeq View="StartSequence.Read(starting.LogFile, false, starting.Started, e.Library.HistoryOf(pr)?.ReadySeconds)" />
+                            <StartSeq View="StartSequence.Read(starting.LogFile, false, starting.Started, hist?.ReadySeconds, hist?.LongestReadySeconds)" />
                         }
                         @if (starting.LogFile.Length > 0) { <a class="btn ib" href="@($"log?path={Uri.EscapeDataString(starting.LogFile)}")" title="@Strings.BtnOpenLog" aria-label="@Strings.BtnOpenLog"><Icon Name="file" /></a> }
                         @if (CanWrite && !ro)
@@ -694,7 +698,7 @@
                     <i class="hdot @(live ? "on" : "")" style="--b:var(--b-llama)"></i>
                     <div class="hname">
                         <b title="@(h.ModelPath ?? h.Name)">@(h.Name.Length > 0 ? h.Name : h.ModelPath != null ? ServerInfo.ModelName(h.ModelPath) : "?")</b>
-                        <span class="muted small"><span class="heng" title="@Strings.CardEngineTip(h.EngineText, null)">@h.EngineText</span> · @h.LastSeen.ToString(grp.Key == Strings.HistOlder ? "d.M. HH:mm" : "HH:mm", CultureInfo.InvariantCulture) · :@(h.Port?.ToString(CultureInfo.InvariantCulture) ?? "–") · @h.Runs×@(h.MaxVramGb > 0 ? " · " + h.MaxVramGb.ToString("0.0", CultureInfo.InvariantCulture) + " GB VRAM" : "")@(h.MaxRamGb > 0 ? " · " + Strings.HistRam(h.MaxRamGb) : "")</span>
+                        <span class="muted small"><span class="heng" title="@Strings.CardEngineTip(h.EngineText, null)">@h.EngineText</span> · @h.LastSeen.ToString(grp.Key == Strings.HistOlder ? "d.M. HH:mm" : "HH:mm", CultureInfo.InvariantCulture) · :@(h.Port?.ToString(CultureInfo.InvariantCulture) ?? "–") · @h.Runs×@(h.MaxVramGb > 0 ? " · " + h.MaxVramGb.ToString("0.0", CultureInfo.InvariantCulture) + " GB VRAM" : "")@(h.MaxRamGb > 0 ? " · " + Strings.HistRam(h.MaxRamGb) : "")@(h.ReadySeconds is double hl ? " · " + Strings.LoadTime(hl, null) : "")</span>
                     </div>
                     <span class="mc @(h.Ctx == null ? "na" : "")" title="@Strings.CardCtx"><Icon Name="ctx" Title="@Strings.CardCtx" /><b>@(h.Ctx is int c ? (c / 1024).ToString(CultureInfo.InvariantCulture) : "–")</b>@if (h.Ctx != null) { <small>k</small> }</span>
                     <span class="hrun" title="@Strings.HistRunTip(avgRun, h.TotalSeconds)"><span class="dbar"><i style="width:@((int)(100 * avgRun / maxRun))%"></i></span><small>@Dur(avgRun)</small></span>

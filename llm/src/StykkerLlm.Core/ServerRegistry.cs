@@ -20,6 +20,7 @@ public sealed class ServerRegistry : IDisposable
     private DiscoveryResult? _pending;
     private Task? _running;
     private DateTime _lastStart = DateTime.MinValue;
+    private DateTime? _watchedFrom;   // Beginn der ersten Suche: ein später gestarteter Prozess wurde von Anfang an beobachtet
     private IReadOnlyList<ServerWatcher> _servers = Array.Empty<ServerWatcher>();
     private bool _disposed;
 
@@ -133,6 +134,7 @@ public sealed class ServerRegistry : IDisposable
 
     private async Task RunPassAsync()
     {
+        _watchedFrom ??= DateTime.Now;
         try
         {
             var r = await Task.Run(() => _discovery.RunAsync());
@@ -174,7 +176,7 @@ public sealed class ServerRegistry : IDisposable
                 if (w.UpdateInfo(info)) _expectedStops.Remove(key);
                 continue;
             }
-            w = new ServerWatcher(info, _http, _platform, () => _net, _namer);
+            w = new ServerWatcher(info, _http, _platform, () => _net, _namer) { WatchedFrom = _watchedFrom };
             w.RequestFinished += OnRequestFinished;
             _byKey[key] = w;
             changed = true;
@@ -247,7 +249,7 @@ public sealed class ServerRegistry : IDisposable
             if (w.Info.Pid == null || w.Kind != BackendKind.LlamaCpp) continue;
             _library.Observe(w.Info, new Observation(w.Current, w.VramGb, w.ModelFileGb, w.Props?.NCtx, w.GeneratedTotal, w.RamGb,
                 ServerSubtitle.EngineOf(w.Info.Program, w.Kind, w.Props?.BuildInfo)), now);
-            if (w.ReadySeconds is double rs && !w.ReadyRecorded) { w.ReadyRecorded = true; _library.RecordReady(w.Info, rs); }
+            if (w.ReadySeconds is double rs && !w.ReadyRecorded && !w.ReadyProvisional) { w.ReadyRecorded = true; _library.RecordReady(w.Info, rs); }
         }
         _library.SaveIfDirty(TimeSpan.FromSeconds(30));
     }

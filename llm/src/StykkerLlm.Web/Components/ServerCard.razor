@@ -270,6 +270,10 @@
             @Metric("timer", lat.TtftMeasured ? Strings.CardTtft(lat.Samples) : Strings.CardTtftEstimated(lat.Samples),
                 lat.TtftSec is double tt ? (lat.TtftMeasured ? "" : "≈") + ServerLatency.Seconds(tt) : null, "s", label: Strings.LblTtft, more: true)
         }
+        @if (m.LoadSeconds is double ls)
+        {
+            @Metric("s-load", Strings.LoadTimeTip(ls, m.LongestLoadSeconds), ls.ToString("0", CultureInfo.InvariantCulture), "s", label: Strings.LblLoadTime)
+        }
         @Metric("draft", Strings.CardDraft, m.DraftRate is double dr ? (dr * 100).ToString("0", CultureInfo.InvariantCulture) : null, "%", label: Strings.LblSpec, more: true)
         @Metric("users", Strings.CardClients + ": " + (m.Clients.Length == 0 ? Strings.CardNone : string.Join(", ", m.Clients)), m.Clients.Length.ToString(CultureInfo.InvariantCulture), "", label: Strings.LblClients, more: true)
         @* Ein Schalter für alle Karten, je Browser gemerkt (ui.js, html[data-card-more]); CSS zeigt den passenden Text *@

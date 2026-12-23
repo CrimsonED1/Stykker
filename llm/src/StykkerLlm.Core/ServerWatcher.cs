@@ -55,7 +55,8 @@ public sealed class ServerWatcher : IDisposable
     // Server antwortet mit HTTP 503: Modell wird noch geladen (nicht offline)
     public bool Loading { get; private set; }
     // Startsequenz (Platz 4): seit wann der Server lädt, wann er bereit wurde, wann das erste Token kam; ReadySeconds = Dauer
-    // vom Prozessstart bis bereit (nur, wenn das Laden beobachtet wurde)
+    // vom Prozessstart bis bereit. Gemessen wird, wenn das Laden zu sehen war (HTTP 503) oder der Prozess erst nach dem Beginn
+    // der Beobachtung startete: manche Server lauschen erst, wenn das Modell geladen ist, und melden nie 503.
     public DateTime? LoadingSince { get; private set; }
     private DateTime? _reloadAt;
     // Beginn der laufenden Startsequenz: Prozessstart, sonst der erste Blick auf das Laden
@@ -64,13 +65,23 @@ public sealed class ServerWatcher : IDisposable
     public DateTime? FirstTokenAt { get; private set; }
     public double? ReadySeconds { get; private set; }
     internal bool ReadyRecorded;
+    // Seit wann StykkerLLM nach Servern sucht (ServerRegistry); null = unbekannt, dann zählt nur ein beobachtetes Laden
+    internal DateTime? WatchedFrom { get; init; }
+    // Die Messung gehört zu einem Prozess, den die Erkennung noch nicht gemeldet hat (oder zum Aufwachen desselben):
+    // noch nicht in den Verlauf schreiben
+    internal bool ReadyProvisional => _reloadAt != null;
 
     private void NoteReady(DateTime now)
     {
-        if (LoadingSince == null || ReadyAt != null) return;
+        if (ReadyAt != null) return;
+        DateTime? process = Info.StartTicks > 0 ? DateTime.FromFileTime(Info.StartTicks) : null;
+        bool plausible = process is DateTime p && p <= now && now - p <= TimeSpan.FromHours(1);
+        DateTime start;
+        if (_reloadAt is DateTime reload) start = reload;
+        else if (LoadingSince is DateTime seen) start = plausible ? process!.Value : seen;
+        else if (plausible && WatchedFrom is DateTime from && process > from) start = process!.Value;
+        else return;
         ReadyAt = now;
-        var start = Info.StartTicks > 0 ? DateTime.FromFileTime(Info.StartTicks) : LoadingSince.Value;
-        if (start > now || now - start > TimeSpan.FromHours(1)) start = LoadingSince.Value;
         ReadySeconds = (now - start).TotalSeconds;
     }
     // Server schläft (--sleep-idle-seconds): Modell entladen, /slots wird dann nicht abgefragt (würde ihn aufwecken)
@@ -209,9 +220,12 @@ public sealed class ServerWatcher : IDisposable
         if (newProcess)
         {
             _memReset = true; IsStrata = null; _strataLast = -1;
+            // Der neue Prozess war schon bereit, bevor die Erkennung ihn gemeldet hat: diese Messung gehört zu ihm
+            DateTime? early = _reloadAt != null && ReadyAt is DateTime r && info.StartTicks > 0 && DateTime.FromFileTime(info.StartTicks) < r ? r : null;
             // Startsequenz von vorn, und nicht mehr online, bis der neue Prozess selbst antwortet
             Online = false; Loading = false; _fails = 0;
             LoadingSince = null; _reloadAt = null; ReadyAt = null; FirstTokenAt = null; ReadySeconds = null; ReadyRecorded = false;
+            if (early is DateTime at) { ReadyAt = at; ReadySeconds = (at - DateTime.FromFileTime(info.StartTicks)).TotalSeconds; }
         }
         Info = info;
         SyncChildren(info.Children);
@@ -404,7 +418,11 @@ public sealed class ServerWatcher : IDisposable
         if (loading)
         {
             _fails = 0;
-            if (Online) _reloadAt = LoadingSince = now;   // war bereit und lädt wieder: der nächste Prozess, bevor die Erkennung ihn meldet
+            if (Online)   // war bereit und lädt wieder: der nächste Prozess, bevor die Erkennung ihn meldet
+            {
+                _reloadAt = LoadingSince = now;
+                ReadyAt = null; FirstTokenAt = null; ReadySeconds = null; ReadyRecorded = false;
+            }
             LoadingSince ??= now;
             GoOffline(true);
             return;

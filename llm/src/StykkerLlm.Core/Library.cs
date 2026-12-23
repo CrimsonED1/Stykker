@@ -77,6 +77,11 @@ public sealed class HistoryEntry
     public DateTime? LastEndAt { get; set; }
     // Sekunden vom Prozessstart bis „bereit“ beim letzten beobachteten Start (Schätzung der Startsequenz, UI-Top-10 Platz 4)
     public double? ReadySeconds { get; set; }
+    // Die letzten Ladezeiten, neueste zuletzt (höchstens MaxReadyTimes). Kalt und warm liegen weit auseinander, deshalb zeigt
+    // die Oberfläche den letzten und den längsten Start und keinen Durchschnitt.
+    public const int MaxReadyTimes = 10;
+    public List<double> ReadyTimes { get; set; } = new();
+    [JsonIgnore] public double? LongestReadySeconds => ReadyTimes.Count > 0 ? ReadyTimes.Max() : ReadySeconds;
     // Letzter gezählter Serverprozess (PID + Startzeit): ein Neustart des Monitors zählt nicht als neuer Lauf
     public int LastRunPid { get; set; }
     public long LastRunTicks { get; set; }
@@ -388,7 +393,11 @@ public sealed class Library
         {
             var h = _data.History.FirstOrDefault(e => e.Key == key);
             if (h == null) return;
+            var times = h.ReadyTimes.ToList();
+            if (times.Count == 0 && h.ReadySeconds is double before) times.Add(before);   // Eintrag von vor dieser Version
             h.ReadySeconds = Math.Round(seconds, 1);
+            times.Add(h.ReadySeconds.Value);
+            h.ReadyTimes = times.TakeLast(HistoryEntry.MaxReadyTimes).ToList();   // neue Liste: die Oberfläche liest ohne Sperre
             _dirty = true;
         }
     }

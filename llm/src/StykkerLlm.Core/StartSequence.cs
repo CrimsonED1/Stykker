@@ -4,7 +4,7 @@ namespace StykkerLlm.Core;
 // und wie lange es nach dem letzten Start dieses Profils noch dauert. Reine Rechnung, ohne Prozesse.
 public enum StartPhase { Process, Weights, Context, Warmup, Ready }
 
-public sealed record StartView(StartPhase Phase, double Elapsed, double? LastSeconds)
+public sealed record StartView(StartPhase Phase, double Elapsed, double? LastSeconds, double? LongestSeconds = null)
 {
     public static readonly StartPhase[] Steps = [StartPhase.Process, StartPhase.Weights, StartPhase.Context, StartPhase.Warmup, StartPhase.Ready];
 
@@ -15,11 +15,17 @@ public sealed record StartView(StartPhase Phase, double Elapsed, double? LastSec
 
     private double PhaseFloor => (int)Phase * 20.0;
 
-    // „about 12 s left · last start 40 s“, „taking longer than last time (40 s)“, ohne letzten Start „first start: no estimate yet“
+    // „about 12 s left · last start 21 s · longest 53 s“, danach „longer than last time (21 s) · longest 53 s“, nach dem
+    // längsten Start „taking longer than ever (53 s)“; ohne letzten Start „first start: no estimate yet“
     public string Eta => Phase == StartPhase.Ready ? Strings.SeqReady
         : LastSeconds is not double l || l <= 0 ? Strings.SeqNoEta
-        : Elapsed < l ? Strings.SeqLeft((int)Math.Ceiling(l - Elapsed), (int)Math.Round(l))
-        : Strings.SeqLonger((int)Math.Round(l));
+        : Elapsed < l ? Strings.SeqLeft((int)Math.Ceiling(l - Elapsed), (int)Math.Round(l)) + Longest(l)
+        : LongestSeconds is double m && Elapsed >= m && Longest(l).Length > 0 ? Strings.SeqLongest(m)
+        : Strings.SeqLonger((int)Math.Round(l)) + Longest(l);
+
+    // Der längste Start nur, wenn er sich vom letzten unterscheidet
+    private string Longest(double last) =>
+        LongestSeconds is double m && Math.Round(m) > Math.Round(last) ? Strings.SeqLongestPart(m) : "";
 
     public static string Name(StartPhase p) => p switch
     {
@@ -53,10 +59,10 @@ public static class StartSequence
         return phase == StartPhase.Ready ? StartPhase.Warmup : phase;
     }
 
-    public static StartView Of(IEnumerable<string> lines, bool ready, double elapsed, double? lastSeconds) =>
-        new(PhaseOf(lines, ready), Math.Max(0, elapsed), lastSeconds);
+    public static StartView Of(IEnumerable<string> lines, bool ready, double elapsed, double? lastSeconds, double? longestSeconds = null) =>
+        new(PhaseOf(lines, ready), Math.Max(0, elapsed), lastSeconds, longestSeconds);
 
     // Aus dem Log des Starts (letzte 60 Zeilen)
-    public static StartView Read(string? log, bool ready, DateTime started, double? lastSeconds) =>
-        Of(string.IsNullOrEmpty(log) ? Array.Empty<string>() : LogTailReader.Tail(log, 60), ready, (DateTime.Now - started).TotalSeconds, lastSeconds);
+    public static StartView Read(string? log, bool ready, DateTime started, double? lastSeconds, double? longestSeconds = null) =>
+        Of(string.IsNullOrEmpty(log) ? Array.Empty<string>() : LogTailReader.Tail(log, 60), ready, (DateTime.Now - started).TotalSeconds, lastSeconds, longestSeconds);
 }

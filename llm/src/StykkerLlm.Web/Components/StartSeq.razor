@@ -8,7 +8,7 @@
         }
     </div>
     <div class="seq-track"><i style="width:@(View.Pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
-    <span class="seq-eta">@(View.Phase == StartPhase.Ready && Took is double t ? Strings.SeqTook((int)Math.Round(t)) : View.Eta) · @((int)View.Elapsed) s</span>
+    <span class="seq-eta">@(View.Phase == StartPhase.Ready && Took is double t ? Strings.SeqTook((int)Math.Round(t)) : Strings.SeqElapsed((int)View.Elapsed) + View.Eta)</span>
 </div>
 
 @code {

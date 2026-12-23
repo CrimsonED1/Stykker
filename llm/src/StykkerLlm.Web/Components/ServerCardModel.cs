@@ -51,6 +51,9 @@ public sealed class ServerCardModel
     public bool JustReady { get; init; }
     public bool FirstToken { get; init; }
     public double? ReadySeconds { get; init; }
+    // Ladezeit für die Kennzahl: dieser Start, sonst der letzte gemerkte; dazu der längste der letzten Starts
+    public double? LoadSeconds { get; init; }
+    public double? LongestLoadSeconds { get; init; }
     public bool Manual { get; init; }             // von Hand eingetragen: nicht von StykkerLLM gestartet
     public double Current { get; init; }
     public double Peak { get; init; }
@@ -131,11 +134,12 @@ public sealed class ServerCardModel
             Online = s.Online, Loading = s.Loading, Manual = s.Info.Manual,
             Start = s.Kind == BackendKind.LlamaCpp && (s.Loading || s.ReadyAt is DateTime ra && DateTime.Now - ra < TimeSpan.FromSeconds(6))
                 ? StartSequence.Read(s.Log ?? s.PlanLog, !s.Loading && s.Online,
-                    s.StartedAt ?? DateTime.Now, usual?.ReadySeconds)
+                    s.StartedAt ?? DateTime.Now, usual?.ReadySeconds, usual?.LongestReadySeconds)
                 : null,
             JustReady = s.ReadyAt is DateTime r1 && DateTime.Now - r1 < TimeSpan.FromSeconds(4),
             FirstToken = s.FirstTokenAt is DateTime f1 && DateTime.Now - f1 < TimeSpan.FromSeconds(3),
             ReadySeconds = s.ReadySeconds,
+            LoadSeconds = s.Online ? s.ReadySeconds ?? usual?.ReadySeconds : null, LongestLoadSeconds = usual?.LongestReadySeconds,
             QuietFor = s.QuietFor, Current = s.Current, Peak = s.Peak, Avg = s.AverageActive(), GeneratedTotal = s.GeneratedTotal,
             VramGb = s.VramGb, RamGb = s.RamGb, CpuPercent = s.CpuPercent, Cpu = CardCpu.Of(sys, s.CpuPercent), ModelFileGb = s.ModelFileGb,
             CtxPerSlot = s.Slots.Count > 0 ? s.Slots.Max(v => v.CtxMax) : s.Props?.NCtx,

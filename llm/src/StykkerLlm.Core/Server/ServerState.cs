@@ -255,6 +255,8 @@ public static class StateJson
                 NumN(w, "maxVramGb", h.MaxVramGb);
                 NumN(w, "maxRamGb", h.MaxRamGb);
                 NumN(w, "modelSizeGb", h.ModelSizeGb);
+                NumN(w, "readySeconds", h.ReadySeconds);
+                NumN(w, "longestReadySeconds", h.LongestReadySeconds);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -1174,6 +1176,8 @@ public sealed class StateSnapshot
         MaxVramGb = J.Dbl(e, "maxVramGb"),
         MaxRamGb = J.Dbl(e, "maxRamGb"),
         ModelSizeGb = J.Dbl(e, "modelSizeGb"),
+        ReadySeconds = J.DblOrNull(e, "readySeconds"),
+        LongestReadySeconds = J.DblOrNull(e, "longestReadySeconds"),
     };
 
     private static RemoteBenchmark ReadBenchmark(JsonElement e)
@@ -1689,6 +1693,8 @@ public sealed class RemoteHistory
     public double MaxVramGb { get; init; }
     public double MaxRamGb { get; init; }
     public double? ModelSizeGb { get; init; }
+    public double? ReadySeconds { get; init; }
+    public double? LongestReadySeconds { get; init; }
 }
 
 public sealed class RemoteBenchmark
