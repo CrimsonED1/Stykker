@@ -37,11 +37,16 @@ if (window.top === window.self && !new URLSearchParams(location.search).has("emb
     }
 
     // ── Kurven: Werte 0…100 über die volle Breite (viewBox 0 0 100 40, y wächst nach unten) ──
+    // Der neueste Wert steht rechts. Die Breite zeigt mindestens eine Minute (ein Wert je Sekunde): gleich nach dem Öffnen
+    // wächst die Kurve von rechts herein, statt zwei Messwerte über das ganze Feld zu ziehen.
+    const MIN_POINTS = 60;
+    const spanOf = (values) => Math.max(MIN_POINTS, values.length) - 1;
     function line(values) {
         if (!values || values.length < 2) return "";
+        const span = spanOf(values);
         let d = "";
         for (let i = 0; i < values.length; i++) {
-            const x = (i / (values.length - 1)) * 100;
+            const x = 100 - ((values.length - 1 - i) / span) * 100;
             const y = 40 - Math.max(0, Math.min(100, missing(values[i]) ? 0 : values[i])) * 0.4;
             d += (i ? " L" : "M") + x.toFixed(2) + " " + y.toFixed(2);
         }
@@ -53,8 +58,11 @@ if (window.top === window.self && !new URLSearchParams(location.search).has("emb
         const ref = $(prefix + "-line"), glow = $(prefix + "-g1"), area = $(prefix + "-area"), tip = $(prefix + "-tip");
         if (ref) ref.setAttribute("d", d);
         if (glow) glow.setAttribute("d", d);
-        if (area) area.setAttribute("d", d + " L100 40 L0 40 Z");
+        if (area) area.setAttribute("d", d + ` L100 40 L${(100 - ((values.length - 1) / spanOf(values)) * 100).toFixed(2)} 40 Z`);
         if (tip) tip.style.top = (100 - Math.max(0, Math.min(100, missing(values[values.length - 1]) ? 0 : values[values.length - 1]))) + "%";
+        // Die Zeitachse sagt, wie weit die Kurve wirklich zurückreicht (vorher stand immer „−5 min“ da)
+        const seconds = spanOf(values) + 1;
+        set(prefix + "-span", seconds < 90 ? "−" + seconds + " s" : "−" + Math.round(seconds / 60) + " min");
         const peak = $(prefix + "-peak");
         if (peak) peak.textContent = "peak " + Math.round(Math.max(0, ...values.map((v) => missing(v) ? 0 : v))) + "%";
     }
@@ -130,6 +138,15 @@ if (window.top === window.self && !new URLSearchParams(location.search).has("emb
         const pct = gpu && gpu.vramTotalGb > 0 ? (100 * gpu.vramUsedGb) / gpu.vramTotalGb : 0;
         width("t-vram", pct);
         set("v-vram-text", vramText(gpu));
+        // Ohne nvml.dll (Intel, AMD) fehlen Temperatur, Verbrauch und Takt ganz: die leeren Zellen fallen weg, der Hinweis
+        // oben sagt es. Der Balken des Grafikspeichers braucht die Gesamtgröße.
+        const cell = (id, there) => { const mc = $(id)?.closest(".mc"); if (mc) mc.hidden = !!gpu && !there; };
+        cell("v-gpu-temp", !missing(gpu?.tempC));
+        cell("v-gpu-power", !missing(gpu?.powerW));
+        cell("v-gpu-clock", !missing(gpu?.gfxClockMhz));
+        cell("v-gpu-memclock", !missing(gpu?.memClockMhz));
+        const vramBar = $("t-vram")?.parentElement;
+        if (vramBar) vramBar.style.visibility = gpu && !(gpu.vramTotalGb > 0) ? "hidden" : "";
         // Das Leistungsziel steht neben dem Verbrauch; ab 90 % davon wird die Zelle zur Warnung.
         const limit = gpu && gpu.powerLimitW > 0 ? gpu.powerLimitW : 0;
         set("v-gpu-power-max", limit > 0 ? `/ ${num(limit, 0)} W` : "W");

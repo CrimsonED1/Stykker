@@ -62,7 +62,7 @@
         const out = [];
         values.forEach((v, i) => {
             if (!isNum(v)) return;
-            const x = (i * 300) / (values.length - 1);
+            const x = 300 - ((values.length - 1 - i) * 300) / (Math.max(60, values.length) - 1);   // mindestens eine Minute breit
             const y = 70 - Math.min(1, Math.max(0, v / max)) * 70;
             out.push(`${x.toFixed(1)},${y.toFixed(1)}`);
         });

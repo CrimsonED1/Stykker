@@ -29,17 +29,53 @@
     <nav id="nav" aria-label="Modules" data-edges></nav>
     <div class="tools">
       <span class="offline" id="offline" role="status" hidden title="The hub does not answer. The page shows the last state and tries again.">Not connected</span>
-      <button type="button" class="btn" id="theme"></button>
+      <!-- Nur an der Maschine selbst: Netz, Geräte und Dienste. Die Zahl zeigt Geräte, die auf eine Freigabe warten. -->
+      <button type="button" class="btn" id="devices-open" data-id="devices" title="Devices, network access and services" hidden><span class="ico" data-icon="devices"></span><span class="t">Devices</span><span class="count" id="devices-count" hidden></span></button>
+      <button type="button" class="btn" id="theme"><span class="ico" data-icon="theme"></span><span class="t" id="theme-name"></span></button>
     </div>
   </div>
+  <!-- Läuft, solange das gewählte Modul lädt -->
+  <div class="loading" id="loading" aria-hidden="true" hidden></div>
 </header>
 
 <main id="overview" hidden>
-  <div class="head"><h1>Hub</h1><span class="muted" id="summary"></span></div>
-  <div class="tiles" id="tiles"></div>
-  <!-- Nur an der Maschine selbst: Netzschalter, Code und Geräte. Ein Gerät im Netz bekommt diesen Teil nicht. -->
+  <div class="head"><h1>Overview</h1><span class="health" id="health" hidden><i></i><span></span></span><span class="muted" id="summary"></span></div>
+
+  <!-- Ein Gerät wartet auf die Freigabe: auch auf der Übersicht zu sehen, nicht erst unter „Devices“ -->
+  <button type="button" class="waiting-hint" id="waiting-hint" data-id="devices" hidden><span class="ico" data-icon="devices"></span><span id="waiting-hint-text"></span><span class="go">Review</span></button>
+
+  <!-- Dieser PC, live: die Werte des Monitors (/api/snapshot). Fehlt eine Messung, steht „–“. Ein Klick öffnet den Monitor. -->
+  <button type="button" class="pulse" id="pulse" data-id="monitor" title="Open the monitor" hidden>
+    <span class="gauge" style="--m:var(--acc)">
+      <span class="g-top"><span class="k">Processor</span><span class="s" id="p-cpu-sub"></span></span>
+      <span class="g-val"><b id="p-cpu">–</b><small>%</small></span>
+      <svg class="curve" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="halo"/><path class="ln"/></svg>
+    </span>
+    <span class="gauge" style="--m:var(--second)">
+      <span class="g-top"><span class="k">Graphics</span><span class="s" id="p-gpu-sub"></span></span>
+      <span class="g-val"><b id="p-gpu">–</b><small>%</small></span>
+      <svg class="curve" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="halo"/><path class="ln"/></svg>
+    </span>
+    <span class="gauge" style="--m:var(--good)">
+      <span class="g-top"><span class="k">Memory</span><span class="s" id="p-ram-sub"></span></span>
+      <span class="g-val"><b id="p-ram">–</b><small>%</small></span>
+      <svg class="curve" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="halo"/><path class="ln"/></svg>
+    </span>
+    <span class="gauge flow" style="--m:var(--warn)">
+      <span class="g-top"><span class="k">Traffic</span></span>
+      <span class="flow-row"><span>Network</span><b id="p-net-rx">–</b><b id="p-net-tx">–</b></span>
+      <span class="flow-row"><span>Storage</span><b id="p-disk-r">–</b><b id="p-disk-w">–</b></span>
+    </span>
+  </button>
+
+  <div id="tiles"></div>
+</main>
+
+<!-- Geräte, Netz und Dienste: eine eigene Seite (#devices). Nur an der Maschine selbst; ein Gerät im Netz bekommt sie nicht. -->
+<main id="devices-page" hidden>
+  <div class="head"><h1>Devices</h1><span class="muted">One list for every module. A new device may watch; make it an admin where it should act.</span></div>
+  <p class="muted" id="access-remote" hidden>Devices and network access can only be managed on the PC itself.</p>
   <section id="access" hidden>
-    <div class="head sub"><h1>Devices</h1><span class="muted">One list for every module. A new device may watch; make it an admin where it should act.</span></div>
     <div class="access">
       <div class="panel">
         <span class="label">Network access</span>
@@ -49,54 +85,65 @@
       </div>
       <div class="panel">
         <span class="label">Add a device</span>
-        <div class="row"><span class="digits" id="code"></span><button type="button" class="btn" id="code-new">New code</button></div>
-        <!-- Ohne Netz erreicht kein Gerät die Zentrale: dann zuerst der Hinweis auf den Schalter -->
-        <p class="muted" id="code-off" hidden>Turn on network access first: until then no other device can reach the hub.</p>
-        <p class="muted">Open one of the addresses on the new device and type this code. Valid for <span class="mono" id="code-left"></span>, and once.</p>
-        <!-- Nur mit eingeschaltetem Netz: der QR-Code führt das Handy zur Anmeldung mit diesem Code -->
-        <div id="qr-box" hidden>
-          <div class="row"><label class="muted" for="qr-address">Address</label><select id="qr-address" class="mono"></select></div>
-          <img id="qr" class="qr" alt="QR code: scan it with the phone to sign in">
-          <p class="muted">Or scan this code with the phone camera. It works once.</p>
+        <div class="add-device">
+          <div>
+            <div class="row"><span class="digits" id="code"></span><button type="button" class="btn" id="code-new">New code</button></div>
+            <!-- Ohne Netz erreicht kein Gerät die Zentrale: dann zuerst der Hinweis auf den Schalter -->
+            <p class="muted" id="code-off" hidden>Turn on network access first: until then no other device can reach the hub.</p>
+            <p class="muted">Open one of the addresses on the new device and type this code. Valid for <span class="mono" id="code-left"></span>, and once.</p>
+          </div>
+          <!-- Nur mit eingeschaltetem Netz: der QR-Code führt das Handy zur Anmeldung mit diesem Code -->
+          <div id="qr-box" hidden>
+            <img id="qr" class="qr" alt="QR code: scan it with the phone to sign in">
+            <label class="muted" for="qr-address">Or scan it. Address in the code:</label>
+            <select id="qr-address" class="mono"></select>
+          </div>
         </div>
       </div>
-    </div>
-    <div class="panel" id="waiting">
-      <span class="label">Waiting devices</span>
-      <div id="waiting-list"></div>
-      <div class="row approve">
-        <input id="approve-code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000" aria-label="The six digits the device shows">
-        <button type="button" class="btn" id="approve-admin">Approve</button>
-        <button type="button" class="btn" id="approve-viewer">Approve as viewer</button>
+      <div class="panel" id="waiting">
+        <span class="label">Waiting devices</span>
+        <div id="waiting-list"></div>
+        <div class="row approve">
+          <input id="approve-code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000" aria-label="The six digits the device shows">
+          <button type="button" class="btn" id="approve-admin">Approve</button>
+          <button type="button" class="btn" id="approve-viewer">Approve as viewer</button>
+        </div>
+        <p class="muted" id="approve-note" aria-live="polite"></p>
       </div>
-      <p class="muted" id="approve-note" aria-live="polite"></p>
     </div>
     <div class="panel" id="devices"></div>
+    <p class="muted" id="devices-note" role="alert"></p>
     <!-- Fremde Dienste: Programme auf diesem PC, die die Zentrale auf ihrem eigenen Port weiterleitet. Nur an der Maschine. -->
     <div class="panel" id="services">
       <span class="label">Services</span>
-      <p class="muted">Programs on this PC that the hub forwards, each on its own port. Paste the Local Control URL the program shows: the hub pairs once and keeps a device token of its own, never the URL's secret. A new address works at once; a new port needs a restart of the hub.</p>
       <div id="services-list"></div>
-      <div class="svc-form">
-        <input id="svc-name" aria-label="Name" placeholder="Name, e.g. Qwen Code" autocomplete="off">
-        <input id="svc-id" class="mono" aria-label="Id" placeholder="id, e.g. qwen" autocomplete="off">
-        <input id="svc-port" class="mono" inputmode="numeric" aria-label="Port the hub opens" placeholder="port" autocomplete="off">
-        <input id="svc-url" class="mono" aria-label="Local Control URL" placeholder="http://<address>:<port>/#token=…" autocomplete="off">
-        <button type="button" class="btn" id="svc-add">Add a service</button>
-      </div>
       <p class="muted" id="svc-note" aria-live="polite"></p>
       <!-- Dienste, die die Zentrale nur zeigt: im Frame (wenn der Dienst es erlaubt) oder als Link in einem neuen Tab -->
-      <p class="muted">Or add a page the hub only shows: in a frame under the bar if the service allows that, otherwise as a link that opens a new tab. No port, no token; it appears at once.</p>
-      <div class="svc-form">
-        <input id="link-name" aria-label="Name" placeholder="Name, e.g. StykkerHome" autocomplete="off">
-        <input id="link-id" class="mono" aria-label="Id" placeholder="id, e.g. home" autocomplete="off">
-        <select id="link-kind" aria-label="Kind"><option value="frame">frame</option><option value="link">link</option></select>
-        <input id="link-url" class="mono" aria-label="Address" placeholder="http://<address>:<port>/" autocomplete="off">
-        <button type="button" class="btn" id="link-add">Add</button>
-      </div>
+      <details class="fold">
+        <summary>Add a page</summary>
+        <p class="muted">A page the hub only shows: in a frame under the bar if the service allows that, otherwise as a link that opens a new tab. No port, no token; it appears at once.</p>
+        <div class="svc-form">
+          <input id="link-name" aria-label="Name" placeholder="Name, e.g. StykkerHome" autocomplete="off">
+          <input id="link-id" class="mono" aria-label="Id" placeholder="id, e.g. home" autocomplete="off">
+          <select id="link-kind" aria-label="Kind"><option value="frame">frame</option><option value="link">link</option></select>
+          <input id="link-url" class="mono" aria-label="Address" placeholder="http://<address>:<port>/" autocomplete="off">
+          <button type="button" class="btn" id="link-add">Add</button>
+        </div>
+      </details>
+      <details class="fold">
+        <summary>Forward a program</summary>
+        <p class="muted">A program on this PC that the hub forwards on a port of its own. Paste the Local Control URL the program shows: the hub pairs once and keeps a device token of its own, never the URL's secret. A new address works at once; a new port needs a restart of the hub.</p>
+        <div class="svc-form">
+          <input id="svc-name" aria-label="Name" placeholder="Name, e.g. Qwen Code" autocomplete="off">
+          <input id="svc-id" class="mono" aria-label="Id" placeholder="id, e.g. qwen" autocomplete="off">
+          <input id="svc-port" class="mono" inputmode="numeric" aria-label="Port the hub opens" placeholder="port" autocomplete="off">
+          <input id="svc-url" class="mono" aria-label="Local Control URL" placeholder="http://<address>:<port>/#token=…" autocomplete="off">
+          <button type="button" class="btn" id="svc-add">Add a service</button>
+        </div>
+      </details>
     </div>
+    <p class="muted note">StykkerLLM keeps its own sign-in for now.</p>
   </section>
-  <p class="muted note">StykkerLLM keeps its own sign-in for now.</p>
 </main>
 
 <!-- Statt des Frames, wenn das gewählte Modul nicht antwortet -->

@@ -12,6 +12,34 @@
   var shown = null;   // Adresse, die der Frame gerade zeigt: ein Statusabruf lädt das Modul nicht neu
   var lastAccess = null;   // der letzte Stand von /api/hub/access (für die Wahl der Adresse des QR-Codes)
   var qrKey = "", qrRound = 0, devicesKey = "", waitingKey = "";
+  var devicesPage = document.getElementById("devices-page");
+  var DEVICES = "devices";   // die eigene Seite „Devices“ (#devices): kein Modul, sie gehört zur Zentrale
+
+  // Zeichen der Module und der Leiste (24 × 24, Strich in der Schriftfarbe). Feste Zeichenketten, nichts von außen.
+  var ICONS = {
+    hub: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    monitor: '<path d="M3 12h4l2.5-7 5 14L17 12h4"/>',
+    sys: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',
+    display: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>',
+    scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M3 12h18"/>',
+    meshshare: '<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="6" r="2.6"/><circle cx="17.5" cy="18" r="2.6"/><path d="M8.3 10.8l6.9-3.6M8.3 13.2l6.9 3.6"/>',
+    llm: '<path d="M11 4l1.7 4.8L17.5 10.5l-4.8 1.7L11 17l-1.7-4.8L4.5 10.5l4.8-1.7z"/><path d="M18.5 15v5M16 17.5h5"/>',
+    starter: '<path d="M7 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z"/>',
+    home: '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>',
+    ext: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.5 5 11.5 0 17M12 3.5c-5 5.5-5 11.5 0 17"/>',
+    devices: '<rect x="3" y="5" width="12" height="10" rx="1.5"/><path d="M6 19h6"/><rect x="16" y="9" width="5" height="10" rx="1.2"/>',
+    theme: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
+    out: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>'
+  };
+  // Die Farbe je Modul: aus seinen Angaben (/api/hub/modules); ein fremder Dienst hat keine eigene
+  var COLORS = { monitor: "--m-hud", home: "--m-home" };
+  function icon(name) {
+    var svg = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS.ext) + "</svg>";
+    return document.createRange().createContextualFragment(svg);
+  }
+  function iconBox(name, cls) { var box = el("span", { class: cls || "ico" }); box.append(icon(name)); return box; }
+  function colorOf(m) { return "var(" + ((tileOf[m.id] || {}).color || COLORS[m.id] || (m.external ? "--m-ext" : "--acc")) + ")"; }
+  document.querySelectorAll("[data-icon]").forEach(function (n) { n.append(icon(n.dataset.icon)); });
 
   function el(tag, attrs, text) {
     var node = document.createElement(tag);
@@ -22,6 +50,7 @@
 
   function selected() {
     var id = location.hash.replace("#", "");
+    if (id === DEVICES) return id;
     return modules.some(function (m) { return m.id === id; }) ? id : "";
   }
 
@@ -37,17 +66,23 @@
   function drawNav() {
     var id = selected();
     nav.replaceChildren();
-    var hub = el("button", { type: "button", "data-id": "" }, "Hub");
+    var hub = el("button", { type: "button", "data-id": "" });
+    hub.append(iconBox("hub"), el("span", { class: "t" }, "Hub"));
     if (!id) hub.setAttribute("aria-current", "page");
     nav.append(hub, el("span", { class: "sep" }));
     var externalStarted = false;
     modules.forEach(function (m) {
-      // Der Monitor steht nicht in der Leiste (erreichbar über die Kachel von SYS), außer er ist gerade offen
+      // Der Monitor steht nicht in der Leiste (erreichbar über die Live-Werte der Übersicht), außer er ist gerade offen
       if (m.id === "monitor" && id !== "monitor") return;
       if (m.hasPage === false) return;   // ohne eigene Seite (Starter): nur die Kachel
       if (m.external && !externalStarted) { nav.append(el("span", { class: "sep" })); externalStarted = true; }
-      var button = el("button", { type: "button", "data-id": m.id, class: "mod" + (m.up ? " up" : "") + (m.external ? " ext" : "") }, m.name);
-      button.title = m.up ? m.url : m.name + " does not answer";
+      var trouble = m.up ? troubleOf(m) : "bad";
+      var button = el("button", { type: "button", "data-id": m.id, class: "mod" + (m.up ? " up" : " off") });
+      button.style.setProperty("--m", colorOf(m));
+      var box = iconBox(m.id in ICONS ? m.id : "ext");
+      if (trouble) box.append(el("i", { class: "flag " + trouble }));   // nur, wenn etwas ist: grüne Punkte überall sagten nichts
+      button.append(box, el("span", { class: "t" }, m.name));
+      button.title = !m.up ? m.name + " does not answer" : trouble ? m.name + ": " + tileOf[m.id].tile.headline : m.kind === "link" ? m.name + " (opens in a new tab)" : m.name;
       if (m.id === id) button.setAttribute("aria-current", "page");
       nav.append(button);
     });
@@ -59,6 +94,36 @@
     }
     // Ausblenden am Rand, solange die Zeile seitlich weitergeht: components/edges.js (nav hat data-edges)
     if (window.Stykker && window.Stykker.edges) window.Stykker.edges();
+    var devicesButton = document.getElementById("devices-open");
+    if (id === DEVICES) devicesButton.setAttribute("aria-current", "page"); else devicesButton.removeAttribute("aria-current");
+  }
+  // "warn" oder "bad", wenn das Modul etwas meldet, sonst ""
+  function troubleOf(m) {
+    var tile = (tileOf[m.id] || {}).tile;
+    return tile && tile.state !== "ok" ? tile.state : "";
+  }
+
+  // Kopf einer Kachel: Zeichen in der Farbe des Moduls, Name (öffnet das Modul; seine Fläche ist die ganze Kachel),
+  // darunter wozu es da ist, rechts der Zustand und „in neuem Tab“.
+  function tileHead(m, what, state, canOpen) {
+    var top = el("div", { class: "tile-top" });
+    var text = el("div", { class: "tile-name" });
+    var title = el("h2");
+    if (canOpen) title.append(el("button", { type: "button", class: "open", "data-id": m.id }, m.name)); else title.textContent = m.name;
+    text.append(title);
+    if (what) text.append(el("div", { class: "muted what", title: what }, what));
+    top.append(iconBox(m.id in ICONS ? m.id : "ext", "sign"), text);
+    if (state) {
+      var pill = el("span", { class: "state " + state[0] });
+      pill.append(el("i"), document.createTextNode(state[1]));
+      top.append(pill);
+    }
+    if (canOpen) {
+      var tab = el("a", { class: "tab", href: m.url, target: "_blank", rel: "noopener", title: "Open " + m.name + " in a new tab", "aria-label": "Open " + m.name + " in a new tab" });
+      tab.append(icon("out"));
+      top.append(tab);
+    }
+    return top;
   }
 
   // Kachel eines Moduls im Prozess (docs/plan-hub-module.md, 3.4): kein Laufzustand, nur ein Hinweis, wenn etwas nicht
@@ -66,20 +131,15 @@
   function moduleTile(m) {
     var data = tileOf[m.id] || {};
     var t = data.tile || { state: "ok", headline: "" };
-    var tile = el("article", { class: "tile mod-tile " + t.state });
-    if (data.color) tile.style.setProperty("--m", "var(" + data.color + ")");
-    var top = el("div", { class: "tile-top" });
-    top.append(el("h2", null, m.name.toUpperCase()));
-    if (data.what) top.append(el("span", { class: "muted what", title: data.what }, data.what));   // gekürzt neben "Note": ganz im Titel
-    if (t.state !== "ok") {
-      var state = el("span", { class: "state " + t.state });
-      state.append(el("i"), document.createTextNode(t.state === "bad" ? "Problem" : "Note"));
-      top.append(state);
-    }
-    tile.append(top);
+    // Ob es eine Seite gibt, sagt schon /api/hub: die Kachel ließe sich sonst beim Starter öffnen, bis ihre Daten da sind
+    var hasPage = m.hasPage !== false && data.hasPage !== false;
+    var tile = el("article", { class: "tile mod-tile " + t.state + (hasPage ? " can-open" : "") });
+    tile.style.setProperty("--m", colorOf(m));
+    tile.append(tileHead(m, data.what, t.state === "ok" ? null : [t.state, t.state === "bad" ? "Problem" : "Note"], hasPage));
     if (t.headline) tile.append(el("div", { class: "headline" }, t.headline));
     (t.lines || []).forEach(function (line) { tile.append(el("div", { class: "muted line" }, line)); });
-    if (t.metrics && t.metrics.length) {
+    // Prozessor, Grafik und Speicher stehen schon groß in den Live-Werten darüber
+    if (t.metrics && t.metrics.length && !(m.id === "sys" && pulseShown())) {
       var metrics = el("div", { class: "metrics" });
       t.metrics.forEach(function (x) {
         var box = el("div", { class: "metric" });
@@ -108,16 +168,6 @@
       });
       tile.append(actions);
     }
-    var foot = el("div", { class: "tile-foot" });
-    foot.append(el("span", { class: "mono" }, m.kind === "service" ? "service" : "module"));
-    // Ob es eine Seite gibt, sagt schon /api/hub: die Kachel zeigt sonst „Open“ beim Starter, bis ihre Daten da sind
-    var hasPage = m.hasPage !== false && data.hasPage !== false;
-    if (hasPage) foot.append(el("button", { type: "button", class: "btn", "data-id": m.id }, "Open"));
-    // Der Monitor (die Seite der Zentrale mit den Verläufen) ist über SYS erreichbar, er hat keine eigene Kachel
-    if (m.id === "sys" && modules.some(function (x) { return x.id === "monitor"; }))
-      foot.append(el("button", { type: "button", class: "btn", "data-id": "monitor" }, "Monitor"));
-    if (hasPage) foot.append(el("a", { class: "btn", href: m.url, target: "_blank", rel: "noopener" }, "New tab"));
-    tile.append(foot);
     var note = el("div", { class: "muted action-note", "aria-live": "polite" }, actionNotes[m.id] || "");
     note.id = "note-" + m.id;
     tile.append(note);
@@ -142,6 +192,7 @@
       .then(function (answer) {
         if (!answer.ok) { fail(answer.message || "That did not work."); return; }
         if (answer.tile && tileOf[id]) tileOf[id].tile = answer.tile;
+        delete drawn[id];   // neu bauen, auch wenn sich nichts geändert hat: der Knopf ist sonst noch gesperrt
         drawTiles();
         setTimeout(loadTiles, 1500);
       })
@@ -156,69 +207,144 @@
         tileOf = {};
         (data.modules || []).forEach(function (x) { tileOf[x.id] = x; });
         if (!overview.hidden) drawTiles();
+        if (!firstLoad) drawNav();
       })
       .catch(function () { });
   }
 
-  function drawTiles() {
-    var tiles = document.getElementById("tiles");
-    // Der Tastaturfokus bleibt beim Neuzeichnen auf derselben Kachel und demselben Knopf (vorher fiel er alle 5 s weg)
-    var focus = focusPlace(tiles);
-    tiles.replaceChildren();
-    // Zwei Gruppen: die Stykker-Werkzeuge (Module im Prozess und eigene auf ihrem Port), dann die Dienste. Der Monitor
-    // ist die Zentrale selbst und hat keine Kachel; SYS zeigt die Gesamtwerte (docs/plan-hub-module.md).
-    var tools = modules.filter(function (m) { return !m.external && m.id !== "monitor"; });
-    var services = modules.filter(function (m) { return m.external; });
-    function group(label) { tiles.append(el("div", { class: "group label" }, label)); }
-    if (tools.length) group("Stykker tools");
-    var ordered = tools.concat(services);
-    ordered.forEach(function (m, i) {
-      if (i === tools.length && services.length) group("Services");
-      if (m.inProcess) { tiles.append(moduleTile(m)); return; }
-      var tile = el("article", { class: "tile " + (m.up ? "up" : "down") });
-      var top = el("div", { class: "tile-top" });
-      top.append(el("h2", null, m.name.toUpperCase()));
-      if (m.external) top.append(el("span", { class: "muted" }, "external"));
-      var state = el("span", { class: "state" });
-      state.append(el("i"), document.createTextNode(m.up ? "Running" : "Not running"));
-      top.append(state);
-      var foot = el("div", { class: "tile-foot" });
-      foot.append(el("span", { class: "mono" }, m.url.replace(/^https?:\/\//, "").replace(/\/$/, "")));
-      var open = el("button", { type: "button", class: "btn", "data-id": m.id }, "Open");
-      open.disabled = !m.up;
-      foot.append(open);
-      tile.append(top);
-      if (!m.up) tile.append(el("div", { class: "muted" }, "Start " + m.name + " and it appears here."));
-      tile.append(foot);
-      tiles.append(tile);
-    });
-    // Der Monitor ist die Zentrale selbst: er zählt weder hier noch dort. Ein Dienst im Prozess (Starter) steht bei den
-    // Diensten und zählt darum bei den anderen, nicht bei "in the hub".
-    function insideHub(m) { return m.inProcess && m.kind !== "service"; }
-    var inside = modules.filter(insideHub).length;
-    var others = modules.filter(function (m) { return !insideHub(m) && m.id !== "monitor"; });
-    var up = others.filter(function (m) { return m.up; }).length;
-    var parts = [];
-    if (inside) parts.push(inside + " in the hub");
-    if (others.length) parts.push(up + " of " + others.length + " others running");
-    document.getElementById("summary").textContent = parts.join(" · ");
-    if (!ordered.length) tiles.append(el("p", { class: "muted empty" }, "No module is loaded in this hub."));
-    restoreFocus(tiles, focus);
+  // Ein eigenes Werkzeug auf seinem Port oder ein fremder Dienst: läuft er, und wo
+  function serviceTile(m) {
+    var tile = el("article", { class: "tile " + (m.up ? "up can-open" : "down") });
+    tile.style.setProperty("--m", colorOf(m));
+    var where = m.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    tile.append(tileHead(m, where, m.up ? ["good", "Running"] : ["", "Not running"], m.up));
+    if (!m.up) tile.append(el("div", { class: "muted" }, "Start " + m.name + " and it appears here."));
+    return tile;
   }
 
-  var focusable = "button, a[href], input, select";
+  // Kacheln stehen bleiben lassen, solange sich an ihnen nichts ändert: Fokus, Mauszeiger und Übergänge überleben so den
+  // Abruf alle 5 s. drawn: Id -> { key, node }.
+  var drawn = {};
+  function tileNode(m) {
+    var key = JSON.stringify([m, tileOf[m.id], actionNotes[m.id], m.id === "sys" && pulseShown()]);
+    if (!drawn[m.id] || drawn[m.id].key !== key) drawn[m.id] = { key: key, node: m.inProcess ? moduleTile(m) : serviceTile(m) };
+    return drawn[m.id].node;
+  }
+  function drawGroup(host, id, label, list) {
+    var section = document.getElementById(id);
+    if (!list.length) { if (section) section.remove(); return; }
+    if (!section) {
+      section = el("section", { id: id });
+      section.append(el("div", { class: "group" }, label), el("div", { class: "tiles" }));
+      host.append(section);
+    }
+    var grid = section.lastElementChild;
+    var nodes = list.map(tileNode);
+    // Reihen ohne Loch: drei je Reihe; bleiben zwei übrig, teilen sie sich die letzte, bleibt eine übrig, die letzten vier
+    var rest = nodes.length % 3, wide = nodes.length < 3 ? nodes.length : rest === 2 ? 2 : rest === 1 ? 4 : 0;
+    nodes.forEach(function (node, i) {
+      node.classList.toggle("half", nodes.length > 1 && i >= nodes.length - wide);
+      if (grid.children[i] === node) return;
+      // Der Tastaturfokus bleibt auf derselben Kachel und demselben Knopf, auch wenn sie neu gebaut wurde
+      var old = grid.children[i], place = old && focusPlace(old);
+      if (old) old.replaceWith(node); else grid.append(node);
+      if (place != null) restoreFocus(node, place);
+    });
+    while (grid.children.length > nodes.length) grid.lastElementChild.remove();
+  }
+
+  function drawTiles() {
+    var tiles = document.getElementById("tiles");
+    // Zwei Gruppen: die Stykker-Werkzeuge (Module im Prozess und eigene auf ihrem Port), dann die Dienste. Der Monitor
+    // ist die Zentrale selbst und hat keine Kachel; seine Werte stehen darüber (docs/plan-hub-module.md).
+    var tools = modules.filter(function (m) { return !m.external && m.id !== "monitor"; });
+    var services = modules.filter(function (m) { return m.external; });
+    drawGroup(tiles, "group-tools", "Stykker tools", tools);
+    drawGroup(tiles, "group-services", "Services", services);
+    var ordered = tools.concat(services);
+
+    var none = document.getElementById("no-tiles");
+    if (none) none.remove();
+    if (!ordered.length) tiles.append(el("p", { class: "muted empty", id: "no-tiles" }, "No module is loaded in this hub."));
+
+    // Der Satz neben der Überschrift: was nicht stimmt, beim Namen genannt; sonst, dass alles läuft
+    var down = ordered.filter(function (m) { return !m.up; });
+    var noted = ordered.filter(function (m) { return m.up && troubleOf(m); });
+    var names = function (list) { return list.map(function (m) { return m.name; }).join(", "); };
+    var bad = down.length || noted.some(function (m) { return troubleOf(m) === "bad"; });
+    var parts = [];
+    if (down.length) parts.push(names(down) + " not running");
+    if (noted.length) parts.push("Look at " + names(noted));
+    var health = document.getElementById("health");
+    health.hidden = !ordered.length;
+    health.className = "health " + (bad ? "bad" : parts.length ? "warn" : "good");
+    health.lastElementChild.textContent = parts.length ? parts.join(" · ") : "Everything is running";
+    document.getElementById("summary").textContent = "";
+  }
+
+  var focusable = "button, a[href], input, select, summary";
   function focusPlace(host) {
     var active = document.activeElement;
-    if (!active || !host.contains(active)) return null;
-    var tile = active.closest("article");
-    if (!tile) return null;
-    return { tile: Array.prototype.indexOf.call(host.children, tile), item: Array.prototype.indexOf.call(tile.querySelectorAll(focusable), active) };
+    return active && host.contains(active) ? Array.prototype.indexOf.call(host.querySelectorAll(focusable), active) : null;
   }
   function restoreFocus(host, place) {
-    if (!place) return;
-    var tile = host.children[place.tile];
-    var item = tile && tile.querySelectorAll(focusable)[place.item];
+    var item = host.querySelectorAll(focusable)[place];
     if (item && !item.disabled) item.focus({ preventScroll: true });
+  }
+
+  // ── Dieser PC, live: Prozessor, Grafik, Speicher und Durchsatz aus /api/snapshot (dieselbe Messung wie im Monitor).
+  // Gefragt wird nur, solange die Übersicht zu sehen ist; ohne Antwort verschwindet der Streifen wieder. ──
+  var pulse = document.getElementById("pulse");
+  function pulseShown() { return !pulse.hidden; }
+  function given(v) { return typeof v === "number" && isFinite(v) && v >= 0; }
+  function setText(id, value) { var n = document.getElementById(id); if (n.textContent !== value) n.textContent = value; }
+  function speed(bps) {
+    if (!given(bps)) return "–";
+    return bps >= 1048576 ? (bps / 1048576).toFixed(1) + " MB/s" : Math.round(bps / 1024) + " KB/s";
+  }
+  // Der neueste Wert steht rechts. Die Breite zeigt mindestens eine Minute: zwei Messwerte sind noch keine Kurve.
+  function curve(svg, values) {
+    var span = Math.max(60, values.length) - 1, d = "", first = null;
+    values.forEach(function (v, i) {
+      if (!given(v)) return;
+      var x = 100 - ((values.length - 1 - i) / span) * 100, y = 39 - Math.min(100, v) * 0.37;
+      if (first === null) first = x;
+      d += (d ? " L" : "M") + x.toFixed(2) + " " + y.toFixed(2);
+    });
+    var paths = svg.children;
+    paths[0].setAttribute("d", d ? d + " L100 40 L" + first.toFixed(2) + " 40 Z" : "");
+    paths[1].setAttribute("d", d);
+    paths[2].setAttribute("d", d);
+  }
+  function drawPulse(s) {
+    var sys = s.system || {}, gpu = s.gpu || {}, io = s.io || {}, history = s.history || [];
+    var percent = function (v) { return given(v) ? String(Math.round(v)) : "–"; };
+    var ram = sys.ramTotalGb > 0 ? 100 * sys.ramUsedGb / sys.ramTotalGb : -1;
+    setText("p-cpu", percent(sys.cpuPercent));
+    setText("p-gpu", percent(gpu.utilPercent));
+    setText("p-ram", percent(ram));
+    setText("p-cpu-sub", s.cores ? s.cores + " cores" : "");
+    setText("p-gpu-sub", given(gpu.vramUsedGb) && gpu.vramTotalGb > 0
+      ? gpu.vramUsedGb.toFixed(1) + " / " + gpu.vramTotalGb.toFixed(0) + " GB" + (given(gpu.tempC) ? " · " + Math.round(gpu.tempC) + " °C" : "") : "");
+    setText("p-ram-sub", sys.ramTotalGb > 0 ? sys.ramUsedGb.toFixed(1) + " / " + sys.ramTotalGb.toFixed(0) + " GB" : "");
+    setText("p-net-rx", "↓ " + speed(io.netRxBps));
+    setText("p-net-tx", "↑ " + speed(io.netTxBps));
+    setText("p-disk-r", "↓ " + speed(io.diskReadBps));
+    setText("p-disk-w", "↑ " + speed(io.diskWriteBps));
+    var curves = pulse.querySelectorAll(".curve");
+    ["cpu", "gpu", "ram"].forEach(function (key, i) { curves[i].parentNode.classList.toggle("hot", key !== "gpu" && Number(document.getElementById("p-" + key).textContent) >= 92);
+      curve(curves[i], history.map(function (h) { return h[key]; })); });
+  }
+  function loadPulse() {
+    return fetch("/api/snapshot", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (s) { drawPulse(s); setPulse(true); })
+      .catch(function () { setPulse(false); });
+  }
+  function setPulse(on) {
+    if (pulse.hidden === !on) return;
+    pulse.hidden = !on;
+    if (!overview.hidden && modules.length) drawTiles();   // die Kachel von SYS zeigt ihre Werte nur ohne den Streifen
   }
 
   function show() {
@@ -227,7 +353,8 @@
     // Ein Dienst, der nicht antwortet, kommt nicht in den Frame (dort stünde nur die Fehlerseite des Browsers), sondern
     // ein Hinweis mit "Try again". Sobald er antwortet (Abruf alle 15 s), erscheint er von selbst.
     var unavailable = !!module && !module.up;
-    overview.hidden = !!module;
+    overview.hidden = !!id;
+    devicesPage.hidden = id !== DEVICES;
     frame.hidden = !module || unavailable;
     down.hidden = !unavailable;
     if (unavailable) {
@@ -239,11 +366,15 @@
     var address = module && !unavailable ? frameAddress(module) : null;
     if (address !== shown) {
       shown = address;
-      if (address) frame.src = address; else frame.removeAttribute("src");
+      document.getElementById("loading").hidden = !address;
+      // replace statt src: der Frame legt sonst eigene Schritte in den Verlauf, und die Zurück-Taste (am Handy die Geste)
+      // blättert erst im Frame, während die Leiste stehen bleibt
+      frame.dataset.address = address || "";
+      frame.contentWindow.location.replace(address || "about:blank");
     }
-    document.title = module ? module.name + " – Stykker Hub" : "Stykker Hub";
+    document.title = module ? module.name + " – Stykker Hub" : id === DEVICES ? "Devices – Stykker Hub" : "Stykker Hub";
     drawNav();
-    if (!module) drawTiles();
+    if (!id) drawTiles();
   }
 
   // Antwortet die Zentrale nicht, bleibt der letzte Stand stehen; die Leiste sagt es, und es wird öfter nachgefragt.
@@ -252,14 +383,15 @@
     offline = on;
     document.getElementById("offline").hidden = !on;
     // Noch nie geladen: statt einer leeren Seite die Übersicht mit dem Hinweis
-    if (on && !modules.length && !frame.src) {
-      overview.hidden = false;
+    if (on && !modules.length && !shown) {
+      overview.hidden = selected() === DEVICES;
       document.getElementById("summary").textContent = "The hub does not answer. Trying again …";
     }
   }
   function load() {
     // Kacheln gleich mit anfragen; beim ersten Mal erst zeichnen, wenn beide da sind (sonst stehen kurz leere Kacheln da)
     var tiles = loadTiles();
+    if (!selected()) loadPulse();
     return fetch("/api/hub", { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (data) { return firstLoad ? tiles.then(function () { return data; }) : data; })
@@ -275,7 +407,11 @@
 
   // ── Geräte und Netz: nur an der Maschine selbst (die Antwort sagt, ob wir dort sind) ──
   function post(url, method) {
-    return fetch(url, { method: method || "POST", headers: { "Content-Type": "application/json" } }).then(loadAccess);
+    var note = document.getElementById("devices-note");
+    note.textContent = "";
+    return fetch(url, { method: method || "POST", headers: { "Content-Type": "application/json" } })
+      .then(function (r) { if (!r.ok) note.textContent = "The hub refused that (" + r.status + ")."; return loadAccess(); })
+      .catch(function () { note.textContent = "The hub did not answer. Try again."; });
   }
   function when(iso) {
     if (!iso) return "never";
@@ -287,6 +423,7 @@
     ["viewer", "admin"].forEach(function (role) {
       var button = el("button", { type: "button", "data-role": role }, role);
       if (device.roles[module] === role) button.className = "on";
+      button.setAttribute("aria-pressed", device.roles[module] === role ? "true" : "false");
       button.addEventListener("click", function () {
         post("/api/hub/devices/" + encodeURIComponent(device.id) + "/role?module=" + encodeURIComponent(module) + "&role=" + role);
       });
@@ -297,6 +434,8 @@
   function drawAccess(access) {
     var section = document.getElementById("access");
     section.hidden = !access.local;
+    document.getElementById("access-remote").hidden = !!access.local;
+    document.getElementById("devices-open").hidden = !access.local;
     if (!access.local) return;
     lastAccess = access;
     document.getElementById("remote-state").textContent = access.remote ? "On: paired devices in your network" : "Off: only this PC";
@@ -316,6 +455,7 @@
     document.getElementById("code-new").onclick = function () { post("/api/hub/code"); };
     drawQr(access);
     drawWaiting(access.requests || []);
+    drawWaitingHint(access.requests || []);
 
     // Die Geräteliste wird nur neu aufgebaut, wenn sich etwas geändert hat: der Abruf kommt alle paar Sekunden
     // „Zuletzt gesehen“ ändert sich bei jedem Abruf eines Geräts: nur die Zellen auffrischen, nicht die Tabelle
@@ -323,52 +463,61 @@
     var key = JSON.stringify([access.devices.map(function (d) { return [d.id, d.name, d.address, d.roles]; }), access.modules]);
     if (key === devicesKey) {
       access.devices.forEach(function (d) {
-        var cell = devices.querySelector('tr[data-id="' + CSS.escape(d.id) + '"] td.when');
+        var cell = devices.querySelector('.device[data-id="' + CSS.escape(d.id) + '"] .when');
         if (cell) cell.textContent = when(d.lastSeen);
       });
       return;
     }
     devicesKey = key;
-    // Nach dem Umschalten einer Rolle bleibt der Fokus auf derselben Stelle der Zeile
-    var active = document.activeElement, place = null;
-    var activeRow = active && devices.contains(active) ? active.closest("tr[data-id]") : null;
-    if (activeRow) place = { id: activeRow.dataset.id, item: Array.prototype.indexOf.call(activeRow.querySelectorAll(focusable), active) };
-    devices.replaceChildren(el("span", { class: "label" }, "Paired devices"));
+    // Nach dem Umschalten einer Rolle bleibt der Fokus auf derselben Stelle, und offene Geräte bleiben offen
+    var active = document.activeElement, activeRow = active && devices.contains(active) ? active.closest(".device") : null;
+    var place = activeRow ? { id: activeRow.dataset.id, item: focusPlace(activeRow) } : null;
+    var open = {};
+    devices.querySelectorAll(".device[open]").forEach(function (d) { open[d.dataset.id] = true; });
+    devices.replaceChildren(el("span", { class: "label" }, "Paired devices" + (access.devices.length ? " · " + access.devices.length : "")));
     if (!access.devices.length) {
       devices.append(el("span", { class: "muted" }, "No device is paired yet. Turn on network access, open an address on the phone and type the code."));
       return;
     }
-    var table = el("table");
-    var head = el("tr");
-    // Die Spalten kommen aus der Konfiguration (Monitor, SYS, LLM und die übrigen Module aus stykker.json)
+    // Je Gerät eine Zeile: Name, zuletzt gesehen und wo es Admin ist. Aufgeklappt die Rolle je Modul und „Remove“.
+    // Die Module kommen aus der Konfiguration (Monitor, SYS, LLM und die übrigen aus stykker.json). Zuletzt gesehene zuerst.
     var columns = access.modules || [];
-    ["Device"].concat(columns.map(function (c) { return c.name; }), ["Last seen", ""]).forEach(function (h) { head.append(el("th", null, h)); });
-    var thead = el("thead");
-    thead.append(head);
-    table.append(thead);
-    var body = el("tbody");
-    access.devices.forEach(function (device) {
-      var row = el("tr", { "data-id": device.id });
-      var name = el("td");
+    var seen = function (d) { return Date.parse(d.lastSeen) || 0; };
+    access.devices.slice().sort(function (a, b) { return seen(b) - seen(a); }).forEach(function (device) {
+      var row = el("details", { class: "device", "data-id": device.id });
+      row.open = !!open[device.id];
+      var head = el("summary");
+      var name = el("span", { class: "who" });
       name.append(el("b", null, device.name), el("small", { class: "mono" }, device.address || ""));
-      row.append(name);
+      var seenBox = el("span", { class: "seen muted" });
+      seenBox.append(document.createTextNode("Last seen "), el("span", { class: "when" }, when(device.lastSeen)));
+      var admin = columns.filter(function (c) { return device.roles[c.id] === "admin"; });
+      var roles = el("span", { class: "roles" });
+      if (!admin.length) roles.append(el("span", { class: "muted" }, "Viewer everywhere"));
+      else if (admin.length === columns.length) roles.append(el("span", { class: "chip" }, "Admin everywhere"));
+      else {
+        roles.append(el("span", { class: "muted" }, "Admin of"));
+        admin.forEach(function (c) { roles.append(el("span", { class: "chip" }, c.name)); });
+      }
+      head.append(name, seenBox, roles);
+      var body = el("div", { class: "device-body" });
+      var grid = el("div", { class: "role-grid" });
       columns.forEach(function (c) {
-        var cell = el("td", { "data-k": c.name });
-        cell.append(roleSwitch(device, c.id));
-        row.append(cell);
+        var cell = el("div", { class: "role", role: "group", "aria-label": c.name });
+        cell.append(el("span", null, c.name), roleSwitch(device, c.id));
+        grid.append(cell);
       });
-      var remove = el("button", { type: "button", class: "btn" }, "Remove");
-      remove.addEventListener("click", function () { post("/api/hub/devices/" + encodeURIComponent(device.id), "DELETE"); });
-      var last = el("td"); last.append(remove);
-      row.append(el("td", { "data-k": "Last seen", class: "when" }, when(device.lastSeen)), last);
-      body.append(row);
+      var remove = el("button", { type: "button", class: "btn danger" }, "Remove this device");
+      remove.addEventListener("click", function () {
+        if (confirm("Remove " + device.name + "? It has to sign in with a new code to come back.")) post("/api/hub/devices/" + encodeURIComponent(device.id), "DELETE");
+      });
+      body.append(grid, remove);
+      row.append(head, body);
+      devices.append(row);
     });
-    table.append(body);
-    devices.append(table);
-    if (place) {
-      var row = devices.querySelector('tr[data-id="' + CSS.escape(place.id) + '"]');
-      var item = row && row.querySelectorAll(focusable)[place.item];
-      if (item && !item.disabled) item.focus({ preventScroll: true });
+    if (place && place.item !== null) {
+      var again = devices.querySelector('.device[data-id="' + CSS.escape(place.id) + '"]');
+      if (again) restoreFocus(again, place.item);
     }
   }
   // ── QR-Code: die Adresse wählt man aus der Liste (Vorgabe: die erste); neu geholt, wenn der Code wechselt ──
@@ -417,6 +566,15 @@
       list.append(row);
     });
     tickWaiting();
+  }
+  // Die Zahl am Knopf „Devices“ und der Hinweis auf der Übersicht: das Handy wartet, bis hier jemand freigibt
+  function drawWaitingHint(requests) {
+    var count = document.getElementById("devices-count");
+    count.hidden = !requests.length;
+    count.textContent = requests.length ? String(requests.length) : "";
+    count.title = requests.length ? "Devices waiting for approval" : "";
+    document.getElementById("waiting-hint").hidden = !requests.length;
+    if (requests.length) setText("waiting-hint-text", requests.length === 1 ? requests[0].name + " wants to connect" : requests.length + " devices want to connect");
   }
   function tickWaiting() {
     document.querySelectorAll("#waiting-list .left").forEach(function (node) {
@@ -470,7 +628,7 @@
     var list = document.getElementById("services-list");
     list.replaceChildren();
     if (!data.services.length) {
-      list.append(el("span", { class: "muted" }, "No service yet. Turn on Local Control in the program, copy its URL and add it below."));
+      list.append(el("span", { class: "muted" }, "No service yet. Add a page the hub shows, or a program it forwards."));
       return;
     }
     var table = el("table");
@@ -513,7 +671,7 @@
       });
       remove.addEventListener("click", function () {
         if (!confirm(linkLike ? "Remove " + s.name + " from the hub?" : "Remove " + s.name + " from the hub? Its port closes at the next start of the hub.")) return;
-        serviceCall("/api/hub/services/" + encodeURIComponent(s.id), "DELETE", null, null);
+        serviceCall("/api/hub/services/" + encodeURIComponent(s.id), "DELETE", null, load);
       });
     });
     list.append(table);
@@ -632,10 +790,15 @@
   window.addEventListener("hashchange", show);
   document.getElementById("down-retry").addEventListener("click", function () { load(); });
 
+  frame.addEventListener("load", function () { document.getElementById("loading").hidden = true; });
+
   // ── Thema: dasselbe wie im Monitor, und das Modul im Frame folgt ──
   var themeButton = document.getElementById("theme");
   function drawTheme() {
-    themeButton.textContent = root.dataset.theme === "titan" ? "Dark" : "Titan";
+    var other = root.dataset.theme === "titan" ? "Dark" : "Titan";
+    document.getElementById("theme-name").textContent = other;
+    themeButton.title = "Switch to the " + other + " theme";
+    themeButton.setAttribute("aria-label", themeButton.title);
     // Die Statusleiste des Handys (installierte App) in der Farbe der Leiste, auch im hellen Thema
     var meta = document.querySelector('meta[name="theme-color"]');
     var top = getComputedStyle(root).getPropertyValue("--bg-top").trim();
@@ -657,7 +820,9 @@
   })();
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
   setInterval(function () { if (!document.hidden && !offline && !overview.hidden) loadTiles(); }, 5000);
-  // Auf der Übersicht am PC kommen Geräte und Wartende schneller: das Handy wartet auf die Freigabe
-  setInterval(function () { if (!document.hidden && !offline && !overview.hidden && !document.getElementById("access").hidden) loadAccess(); }, 3000);
+  // Die Live-Werte: gleich beim Öffnen der Übersicht und dann alle 2 s
+  setInterval(function () { if (!document.hidden && !offline && !overview.hidden) loadPulse(); }, 2000);
+  // Auf der Übersicht und unter „Devices“ am PC kommen Geräte und Wartende schneller: das Handy wartet auf die Freigabe
+  setInterval(function () { if (!document.hidden && !offline && (!overview.hidden || !devicesPage.hidden) && !document.getElementById("access").hidden) loadAccess(); }, 3000);
   setInterval(tickWaiting, 1000);
 })();

@@ -97,6 +97,45 @@ public static class Displays
         return null;
     }
 
+    /// <summary>Die Position jedes aktiven Monitors, Schlüssel: Gerätepfad.</summary>
+    public static Dictionary<string, Position> ActivePositions()
+    {
+        var cfg = Query(QDC_ONLY_ACTIVE_PATHS);
+        var result = new Dictionary<string, Position>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in cfg.Paths)
+        {
+            var idx = p.sourceInfo.modeInfoIdx;
+            if (idx == MODE_IDX_INVALID || idx >= cfg.Modes.Length) continue;
+            var (_, path) = TargetName(p.targetInfo.adapterId, p.targetInfo.id);
+            if (path.Length == 0) continue;
+            result[path] = new Position(cfg.Modes[idx].X, cfg.Modes[idx].Y);
+        }
+        return result;
+    }
+
+    /// <summary>Setzt die aktiven Monitore auf die genannten Positionen (Auflösung bleibt). Gibt zurück, ob etwas
+    /// geändert wurde.</summary>
+    public static bool ApplyPositions(IReadOnlyDictionary<string, Position> want)
+    {
+        var cfg = Query(QDC_ONLY_ACTIVE_PATHS);
+        var modes = cfg.Modes.ToArray();
+        var changed = false;
+        foreach (var p in cfg.Paths)
+        {
+            var idx = p.sourceInfo.modeInfoIdx;
+            if (idx == MODE_IDX_INVALID || idx >= modes.Length) continue;
+            var (_, path) = TargetName(p.targetInfo.adapterId, p.targetInfo.id);
+            if (!want.TryGetValue(path, out var pos)) continue;
+            if (modes[idx].X == pos.X && modes[idx].Y == pos.Y) continue;
+            modes[idx].X = pos.X;
+            modes[idx].Y = pos.Y;
+            changed = true;
+        }
+        if (!changed) return false;
+        Check(Apply(cfg.Paths, modes), "SetDisplayConfig");
+        return true;
+    }
+
     private static int Apply(PATH_INFO[] paths, MODE_INFO[] modes) =>
         SetDisplayConfig((uint)paths.Length, paths, (uint)modes.Length, modes,
             SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES | SDC_SAVE_TO_DATABASE);

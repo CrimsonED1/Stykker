@@ -82,6 +82,11 @@
 
 /* In der Zentrale (Frame, ?embed=1): Marke und Themenwahl stehen schon in deren Leiste. */
 .embed .top .brand,.embed .top .seg[aria-label="Theme"]{display:none}
+/* Ohne Marke stehen die Werte links über der Seite statt allein am rechten Rand. */
+.embed .top{padding-left:max(16px,calc((100% - 1328px)/2))}
+.embed .top .strip{margin-left:0}
+/* Hinweise über der Seite kleben nicht an der ersten Karte. */
+#notes:not(:empty){display:grid;gap:8px;margin-bottom:var(--gap)}
 
 /* Ordner wechseln */
 .ms-head #folder-btn{margin-left:auto;flex:none}

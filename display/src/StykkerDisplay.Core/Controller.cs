@@ -57,6 +57,53 @@ public static class Controller
         settings.Save();
     }
 
+    private static string LayoutKey(IEnumerable<string> ids) =>
+        string.Join("|", ids.Select(i => i.ToUpperInvariant()).Order(StringComparer.Ordinal));
+
+    private static string Describe(IReadOnlyDictionary<string, Position> pos, IEnumerable<Monitor> monitors) =>
+        string.Join(", ", pos.OrderBy(kv => kv.Value.X).ThenBy(kv => kv.Value.Y).Select(kv =>
+            $"{monitors.FirstOrDefault(m => m.Id.Equals(kv.Key, StringComparison.OrdinalIgnoreCase))?.Name ?? "?"} @{kv.Value.X},{kv.Value.Y}"));
+
+    /// <summary>Merkt die jetzige Anordnung für den jetzigen Satz aktiver Monitore (schreibt nur bei einer Änderung).</summary>
+    public static void RememberLayout()
+    {
+        var now = Displays.ActivePositions();
+        if (now.Count < 2) return; // ein Monitor hat keine Anordnung
+        var settings = Settings.Load();
+        var key = LayoutKey(now.Keys);
+        if (settings.Layouts.TryGetValue(key, out var old) && old.Count == now.Count
+            && now.All(kv => old.TryGetValue(kv.Key, out var p) && p == kv.Value))
+            return;
+        settings.Layouts[key] = now;
+        settings.Save();
+        Log.Write($"layout remembered: {Describe(now, Displays.List())}");
+    }
+
+    /// <summary>Stellt die gemerkte Anordnung für den jetzigen Satz aktiver Monitore her. Gibt zurück, ob geändert.</summary>
+    public static bool RestoreLayout()
+    {
+        var now = Displays.ActivePositions();
+        if (now.Count < 2) return false;
+        var settings = Settings.Load();
+        if (!settings.Layouts.TryGetValue(LayoutKey(now.Keys), out var want)) return false;
+        if (now.All(kv => want.TryGetValue(kv.Key, out var p) && p == kv.Value)) return false;
+        var monitors = Displays.List();
+        Log.Write($"layout restored: {Describe(now, monitors)} -> {Describe(want, monitors)}");
+        return Displays.ApplyPositions(want);
+    }
+
+    public static bool Automatic => Settings.Load().Automatic;
+
+    /// <summary>Schaltet die ganze Automatik an oder aus (gilt für App und Modul, liegt in settings.json).</summary>
+    public static void SetAutomatic(bool on)
+    {
+        var settings = Settings.Load();
+        if (settings.Automatic == on) return;
+        settings.Automatic = on;
+        settings.Save();
+        Log.Write($"automatic {(on ? "on" : "off")}");
+    }
+
     /// <summary>Ob ein gemerkter Monitor gerade anders geschaltet ist als gewünscht (ohne zu schreiben).</summary>
     public static bool Deviates(IEnumerable<Monitor> monitors)
     {
