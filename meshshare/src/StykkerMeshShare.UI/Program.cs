@@ -143,6 +143,8 @@ internal sealed class WindowApp(Options opt, EventWaitHandle openSignal)
             .SetTemporaryFilesPath(Path.Combine(CacheDir(), "web-shell"));
         var icon = Path.Combine(AppContext.BaseDirectory, IconFile);
         if (File.Exists(icon)) window.SetIconFile(icon);
+        // Maximiert bis zur Taskleiste, nicht darüber
+        window.RegisterWindowCreatedHandler((_, _) => { if (OperatingSystem.IsWindows()) TaskbarSpace.Attach(window.WindowHandle); });
         window.RegisterWebMessageReceivedHandler((_, message) => OnMessage(window, message));
         window.RegisterMaximizedHandler((_, _) => SendState(window, true));
         window.RegisterRestoredHandler((_, _) => SendState(window, false));
