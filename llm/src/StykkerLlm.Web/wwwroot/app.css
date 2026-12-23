@@ -1512,7 +1512,15 @@ html tr td.heat.heat-good{background:rgb(var(--good-rgb)/.13)}html tr td.heat.he
 .eval-rank-wrap{overflow-x:auto}
 /* main ist neben der Hardware-Leiste ein Grid-Element mit margin:auto und wird so breit wie sein Inhalt: die breite
    Rangliste schob die Karte unter die Leiste. Auf dieser Seite füllt main die Spalte, die Tabelle scrollt waagerecht */
-main:has(.eval-rank){width:100%}
+main:has(.eval-rank){width:100%;max-width:2200px}
+/* Breite Fenster: die Seite wächst mit der Tabelle (viele Suiten), statt sie neben freiem Platz scrollen zu lassen. Nur die
+   Tabelle zählt für die Breite; Diagramme und Aufgaben-Matrix füllen den Platz, ohne ihn zu bestimmen */
+.hwrow:has(.eval-rank){width:fit-content;min-width:min(100%,1800px);max-width:min(100%,2520px)}
+main:has(.eval-rank) :is(.eval-charts,.grid2){contain:inline-size}
+.eval-charts{max-width:1600px}
+/* Rollen: am Handy umbrechen statt die Seite zu verbreitern */
+.eval-roles{margin-left:12px;flex-wrap:wrap;max-width:100%;box-sizing:border-box;border-radius:22px}
+@media(max-width:640px){.row>.eval-roles{margin-left:0}}
 .eval-rank td.num,.eval-rank .nowrap{white-space:nowrap}
 /* Lange Modellnamen: eine Zeile, mit "…" gekürzt, voller Name im Tooltip (title) – sonst wird die Zeile vier Zeilen hoch */
 .eval-rank td.eval-model{min-width:16ch}
