@@ -156,6 +156,8 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
             // Randlos wie der Starter: die Leiste des Hubs ist die Titelleiste (ziehen, Doppelklick, –, □, ✕)
             .SetChromeless(true)
             .SetTemporaryFilesPath(Path.Combine(CacheDir(), "web-shell"));
+        // Maximiert bis zur Taskleiste, nicht darüber
+        window.RegisterWindowCreatedHandler((_, _) => { if (OperatingSystem.IsWindows()) TaskbarSpace.Attach(window.WindowHandle); });
         window.RegisterWebMessageReceivedHandler((_, message) => OnWindowMessage(window, message));
         _window = window;
         try
