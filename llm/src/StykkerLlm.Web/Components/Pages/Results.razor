@@ -7,7 +7,7 @@
         <h2 style="margin:0">@Strings.EvalRanking</h2>
         @if (_roles.Count > 0)
         {
-            <div class="seg" style="margin-left:12px" role="tablist">
+            <div class="seg eval-roles" role="tablist">
                 <button class="@(_role == null ? "on" : "")" @onclick="() => PickRole(null)">@Strings.EvalRoleAll</button>
                 @foreach (var r in _roles)
                 {
