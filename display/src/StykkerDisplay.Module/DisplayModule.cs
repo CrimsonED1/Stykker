@@ -71,15 +71,24 @@ public sealed class DisplayModule : IStykkerModule
         int on = list.Count(m => m.Active);
         var off = list.Where(m => !m.Active).Select(m => m.Name).ToList();
         string headline = off.Count == 0 ? "All displays on" : string.Join(", ", off) + " off";
+        var automatic = Controller.Automatic;
         var lines = new List<string> { $"{on} of {list.Count} displays on" };
+        if (!automatic) lines.Add("Automatic is off: state and arrangement are not kept");
         if (_notice != null) lines.Add(_notice);
         var actions = list.Select(m => new ModuleAction("toggle:" + ShortId(m), m.Name, "toggle", m.Active,
             Enabled: !(m.Active && on <= 1))).ToList();
+        actions.Add(new ModuleAction("automatic", "Automatic", "toggle", automatic));
         return new ModuleTile(TileState.Ok, headline, lines, Actions: actions);
     }
 
     public Task<ModuleTile> RunAsync(string actionId, CancellationToken ct)
     {
+        if (actionId == "automatic")
+        {
+            Controller.SetAutomatic(!Controller.Automatic);
+            _log($"display: automatic {(Controller.Automatic ? "on" : "off")} (hub)");
+            return Task.FromResult(Tile());
+        }
         if (!actionId.StartsWith("toggle:", StringComparison.Ordinal))
             throw new KeyNotFoundException("Unknown action.");
         var monitor = Displays.List().FirstOrDefault(m => ShortId(m) == actionId["toggle:".Length..])
@@ -106,6 +115,7 @@ public sealed class DisplayModule : IStykkerModule
             return Results.Json(new
             {
                 notice = _notice,
+                automatic = saved.Automatic,
                 displays = list.Select(m =>
                 {
                     saved.Monitors.TryGetValue(m.Id, out var s);
@@ -114,10 +124,23 @@ public sealed class DisplayModule : IStykkerModule
                     {
                         id = ShortId(m), name = m.Name, on = m.Active, canSwitch = !(m.Active && on <= 1),
                         width = mode?.Width, height = mode?.Height, x = mode?.X, y = mode?.Y,
+                        // Primär ist in Windows der aktive Monitor am Ursprung des Desktops (0,0).
+                        primary = m.Active && mode is { X: 0, Y: 0 },
                         remembered = s != null,
                     };
                 }),
             });
+        });
+        routes.MapGet("/api/events", () => Results.Json(new { lines = Log.Tail(200) }));
+        routes.MapPost("/api/automatic", (HttpContext context, string? on) =>
+        {
+            if (!LocalRequests.SameOrigin(context) || !PairingGate.IsAdmin(context))
+                return Results.Json(new { ok = false, message = "Only an admin of Display may change this." }, statusCode: StatusCodes.Status403Forbidden);
+            if (!bool.TryParse(on, out bool turnOn))
+                return Results.Json(new { ok = false, message = "Add on=true or on=false." }, statusCode: StatusCodes.Status400BadRequest);
+            Controller.SetAutomatic(turnOn);
+            _log($"display: automatic {(turnOn ? "on" : "off")} (hub)");
+            return Results.Json(new { ok = true });
         });
         routes.MapPost("/api/displays/{id}", (HttpContext context, string id, string? on) =>
         {

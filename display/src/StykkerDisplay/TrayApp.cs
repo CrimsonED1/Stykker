@@ -10,6 +10,8 @@ public sealed class TrayApp : ApplicationContext
     private readonly NotifyIcon _icon;
     private readonly ContextMenuStrip _menu = new();
     private readonly System.Windows.Forms.Timer _debounce = new() { Interval = 1500 };
+    // Ist die Anordnung so lange ruhig (und nicht gerade nach Start oder Aufwachen), wird sie gemerkt.
+    private readonly System.Windows.Forms.Timer _remember = new() { Interval = 12000 };
     private HashSet<string> _available = [];
     private DateTime _ownChangeUntil = DateTime.MinValue;
     private DateTime _enforceUntil;
@@ -42,6 +44,8 @@ public sealed class TrayApp : ApplicationContext
         };
 
         _debounce.Tick += (_, _) => { _debounce.Stop(); OnDisplaysChanged(); };
+        _remember.Tick += (_, _) => RememberIfQuiet();
+        _remember.Start();
         SystemEvents.DisplaySettingsChanged += OnSystemDisplayEvent;
         SystemEvents.PowerModeChanged += (_, e) =>
         {
@@ -72,6 +76,21 @@ public sealed class TrayApp : ApplicationContext
     {
         _debounce.Stop();
         _debounce.Start();
+        _remember.Stop();
+        _remember.Start();
+    }
+
+    private void RememberIfQuiet()
+    {
+        _remember.Stop();
+        if (!Controller.Automatic) return;
+        if (DateTime.Now < _enforceUntil || DateTime.Now < _ownChangeUntil)
+        {
+            _remember.Start();
+            return;
+        }
+        try { Controller.RememberLayout(); }
+        catch (Exception ex) { Log.Write($"remember layout: {ex.Message}"); }
     }
 
     private static List<Monitor> Current()
@@ -82,14 +101,23 @@ public sealed class TrayApp : ApplicationContext
 
     private void Enforce(ISet<string>? only)
     {
+        if (!Controller.Automatic) return;
         _ownChangeUntil = DateTime.Now.AddSeconds(4);
         Controller.ApplySaved(only);
+        // Nur beim vollen Durchsetzen (Start, Aufwachen) auch die Anordnung; ein neu aufgetauchter TV darf sie ändern.
+        if (only is not null) return;
+        try
+        {
+            if (Controller.RestoreLayout()) _ownChangeUntil = DateTime.Now.AddSeconds(4);
+        }
+        catch (Exception ex) { Log.Write($"restore layout: {ex.Message}"); }
     }
 
     private void OnDisplaysChanged()
     {
         var now = Current();
         var nowIds = now.Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!Controller.Automatic) { _available = nowIds; return; }
 
         if (DateTime.Now < _enforceUntil)
         {
@@ -132,6 +160,14 @@ public sealed class TrayApp : ApplicationContext
         }
 
         _menu.Items.Add(new ToolStripSeparator());
+        var automatic = new ToolStripMenuItem("Automatic (keep state and arrangement)") { Checked = Controller.Automatic };
+        automatic.Click += (_, _) =>
+        {
+            var on = !automatic.Checked;
+            Controller.SetAutomatic(on);
+            if (on) { _enforceUntil = DateTime.Now.AddSeconds(30); Enforce(null); _remember.Start(); }
+        };
+        _menu.Items.Add(automatic);
         var auto = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.IsEnabled() };
         auto.Click += (_, _) =>
         {
@@ -164,6 +200,7 @@ public sealed class TrayApp : ApplicationContext
     protected override void ExitThreadCore()
     {
         SystemEvents.DisplaySettingsChanged -= OnSystemDisplayEvent;
+        _remember.Dispose();
         _quit.Dispose();
         _power?.Dispose();
         _icon.Visible = false;

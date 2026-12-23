@@ -6,6 +6,9 @@ namespace StykkerDisplay;
 //    wieder dazu. Das darf nicht als Wunsch des Benutzers gelten, sonst ist er beim nächsten Start wieder an.
 //  - Neu aufgetaucht (TV eingeschaltet): gemerkten Zustand herstellen.
 //  - Schon da gewesen und anders geschaltet, nicht durch uns: als neuen Wunsch übernehmen (Windows-Einstellungen).
+//  - Anordnung: ist sie außerhalb der 30 s gut 12 s unverändert, wird sie für den jetzigen Satz aktiver Monitore gemerkt;
+//    in den 30 s nach Start und Aufwachen wird sie wieder hergestellt (Windows vertauscht die Monitore dabei manchmal).
+// Ist die Automatik aus (Settings.Automatic), passiert nichts von selbst; wird sie wieder an, gilt das wie ein Start.
 // Dieselben Regeln wie im Tray der App (TrayApp), dort über die Ereignisse von Windows.
 public sealed class Watcher : IDisposable
 {
@@ -22,6 +25,11 @@ public sealed class Watcher : IDisposable
     private DateTime _quietUntil = DateTime.MinValue;
     private DateTime _enforceUntil;
     private DateTime _lastTick = DateTime.MinValue;
+    // Wie viele Läufe die Anordnung schon unverändert ist; bei StableTicks wird sie gemerkt.
+    private const int StableTicks = 4;
+    private string _layout = "";
+    private int _stable;
+    private bool _automatic = true;
     private int _busy;
 
     public Watcher(Action<string> log)
@@ -55,7 +63,14 @@ public sealed class Watcher : IDisposable
             _lastTick = utc;
 
             var now = Displays.List();
-            if (_available == null || utc < _enforceUntil)
+            var automatic = Controller.Automatic;
+            if (automatic && !_automatic) _enforceUntil = utc + EnforceFor; // wieder an: wie ein Start
+            _automatic = automatic;
+            if (!automatic)
+            {
+                _stable = 0;
+            }
+            else if (_available == null || utc < _enforceUntil)
             {
                 // Erster Lauf und die Zeit danach: alles Gemerkte herstellen, wie die App beim Start
                 if (Controller.Deviates(now))
@@ -64,6 +79,8 @@ public sealed class Watcher : IDisposable
                     Controller.ApplySaved();
                     now = Displays.List();
                 }
+                if (Controller.RestoreLayout()) OwnChange();
+                _stable = 0;
             }
             else
             {
@@ -80,6 +97,7 @@ public sealed class Watcher : IDisposable
                     var changed = now.Where(m => _active.TryGetValue(m.Id, out var was) && was != m.Active).ToList();
                     if (changed.Count > 0) Controller.AdoptActual(changed);
                 }
+                TrackLayout(utc);
             }
             _available = now.Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             _active = now.ToDictionary(m => m.Id, m => m.Active, StringComparer.OrdinalIgnoreCase);
@@ -92,6 +110,14 @@ public sealed class Watcher : IDisposable
         {
             Interlocked.Exchange(ref _busy, 0);
         }
+    }
+
+    private void TrackLayout(DateTime utc)
+    {
+        var layout = string.Join(";", Displays.ActivePositions().OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(kv => $"{kv.Key.ToUpperInvariant()}={kv.Value.X},{kv.Value.Y}"));
+        if (layout != _layout || utc < _quietUntil) { _layout = layout; _stable = 0; return; }
+        if (++_stable == StableTicks) Controller.RememberLayout();
     }
 
     public void Dispose()

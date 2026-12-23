@@ -27,6 +27,8 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
 .screen b{font-size:14px;font-weight:600}
 .screen.on{border-color:var(--acc);color:var(--ink);background:radial-gradient(120% 120% at 50% 0,color-mix(in srgb,var(--acc) 26%,var(--card-2)),var(--card-2));box-shadow:0 0 calc(20px*var(--glow,1)) color-mix(in srgb,var(--acc) 35%,transparent)}
 [data-theme="titan"] .screen{border-radius:2px;box-shadow:none}
+.screen.off{border-style:dashed;opacity:.7}
+.screen .sub{font-size:11px;color:var(--muted)}
 .list{display:grid;gap:8px}
 .row{display:flex;align-items:center;gap:12px;padding:12px 14px}
 .row small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
@@ -43,6 +45,11 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
 .error{color:var(--bad);margin:10px 0 0}
 .error:empty{display:none}
 .notice{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:12px}
+.auto{margin-bottom:12px}
+.bar{display:flex;justify-content:flex-end;margin-top:12px}
+.btn{min-height:36px;padding:6px 14px;background:var(--card-2);border:1px solid var(--line);border-radius:8px;color:inherit;font:inherit;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.events{margin:8px 0 0;max-height:320px;overflow:auto;padding:10px 14px;font-size:12px;white-space:pre-wrap;word-break:break-all}
 </style>
 </head>
 <body>
@@ -50,9 +57,15 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
   <header><h1>Display</h1><p class="muted">Turn single displays on and off. The choice is remembered and set again after a restart.</p></header>
   <div class="notice" id="notice" hidden></div>
   <div class="card stage" id="stage"><div class="map" id="map" aria-hidden="true"></div></div>
+  <div class="row card auto">
+    <div class="grow"><b id="auto-name">Automatic</b><small>Keeps the remembered on/off state and the arrangement after start and waking up. Off: nothing happens by itself, switching by hand still works.</small></div>
+    <button type="button" class="toggle" id="auto" aria-pressed="true" aria-labelledby="auto-name auto-state"><span class="sw"></span><span id="auto-state">On</span></button>
+  </div>
   <div class="list" id="list"></div>
   <p class="error" id="error" role="alert"></p>
-  <p class="note">The choice is remembered and set again after a restart. Only an admin of Display can switch.</p>
+  <p class="note">Only an admin of Display can switch.</p>
+  <div class="bar"><button type="button" class="btn" id="events-btn" aria-expanded="false" aria-controls="events">Show events</button></div>
+  <pre class="events card mono" id="events" hidden></pre>
 </main>
 <script>
 (function () {
@@ -73,11 +86,21 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
+  // Die aktiven Monitore an ihrer Position im Desktop; ausgeschaltete gestrichelt rechts daneben, nicht an ihrer
+  // gemerkten Position – dort liegt sonst ein aktiver Monitor darunter.
   function drawMap(displays) {
     map.replaceChildren();
-    var placed = displays.filter(function (d) { return d.width && d.height && d.x != null; });
+    var sized = displays.filter(function (d) { return d.width && d.height && d.x != null; });
+    var placed = sized.filter(function (d) { return d.on; }).map(function (d) { return Object.assign({}, d); });
     document.getElementById("stage").hidden = !placed.length;   // nichts zu zeichnen: kein leeres Feld
     if (!placed.length) return;
+    var right = Math.max.apply(null, placed.map(function (d) { return d.x + d.width; }));
+    var top = Math.min.apply(null, placed.map(function (d) { return d.y; }));
+    var gap = Math.max.apply(null, placed.map(function (d) { return d.width; })) * 0.15;
+    sized.filter(function (d) { return !d.on; }).forEach(function (d) {
+      placed.push(Object.assign({}, d, { x: right + gap, y: top }));
+      right += gap + d.width;
+    });
     var minX = Math.min.apply(null, placed.map(function (d) { return d.x; }));
     var minY = Math.min.apply(null, placed.map(function (d) { return d.y; }));
     var maxX = Math.max.apply(null, placed.map(function (d) { return d.x + d.width; }));
@@ -86,8 +109,9 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
     var offset = (map.clientWidth - (maxX - minX) * scale) / 2;
     map.style.height = Math.ceil((maxY - minY) * scale) + "px";   // schmal: keine Lücke unter der Karte
     placed.forEach(function (d) {
-      var s = el("div", "screen" + (d.on ? " on" : ""));
+      var s = el("div", "screen " + (d.on ? "on" : "off"));
       s.append(el("b", null, d.name), el("span", "mono", d.on ? d.width + " × " + d.height : "off"));
+      if (d.primary) s.append(el("span", "sub", "primary"));
       s.style.left = (offset + (d.x - minX) * scale) + "px";
       s.style.top = ((d.y - minY) * scale) + "px";
       s.style.width = (d.width * scale - 4) + "px";
@@ -105,6 +129,10 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
     var notice = document.getElementById("notice");
     notice.hidden = !data.notice;
     notice.textContent = data.notice || "";
+    var auto = document.getElementById("auto");
+    auto.setAttribute("aria-pressed", data.automatic ? "true" : "false");
+    auto.disabled = false;
+    document.getElementById("auto-state").textContent = data.automatic ? "On" : "Off";
     list.replaceChildren();
     var onCount = data.displays.filter(function (d) { return d.on; }).length;
     data.displays.forEach(function (d) {
@@ -114,6 +142,7 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
       name.id = "name-" + d.id;
       text.append(name);
       var detail = d.width ? d.width + " × " + d.height : "";
+      if (d.primary) detail += (detail ? " · " : "") + "primary";
       if (d.remembered) detail += (detail ? " · " : "") + "remembered";
       text.append(el("span", "muted mono", detail));
       // Warum der Schalter gesperrt ist, steht am Schalter und nicht nur unten auf der Seite
@@ -152,8 +181,36 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
       .then(function () { setTimeout(load, 600); });
   }
 
+  var autoButton = document.getElementById("auto");
+  autoButton.addEventListener("click", function () {
+    var on = autoButton.getAttribute("aria-pressed") !== "true";
+    autoButton.disabled = true;
+    error.textContent = "";
+    fetch("api/automatic?on=" + on, { method: "POST" })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (answer) { if (!answer.ok) error.textContent = answer.message || "That did not work."; })
+      .then(function () { lastText = ""; return load(); })
+      .then(function () { autoButton.disabled = false; });
+  });
+
+  // Ereignisse: die letzten Zeilen von display.log, die neueste oben; offen alle 5 s neu.
+  var events = document.getElementById("events"), eventsButton = document.getElementById("events-btn");
+  function loadEvents() {
+    if (events.hidden) return;
+    fetch("api/events", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (data) { events.textContent = data.lines.length ? data.lines.slice().reverse().join("\n") : "No events yet."; })
+      .catch(function () { events.textContent = "The hub does not answer."; });
+  }
+  eventsButton.addEventListener("click", function () {
+    events.hidden = !events.hidden;
+    eventsButton.setAttribute("aria-expanded", events.hidden ? "false" : "true");
+    eventsButton.textContent = events.hidden ? "Show events" : "Hide events";
+    loadEvents();
+  });
+
   load();
-  setInterval(load, 5000);
+  setInterval(function () { load(); loadEvents(); }, 5000);
   // Größe geändert: nur die Karte neu, ohne neue Abfrage
   addEventListener("resize", function () { if (last) drawMap(last.displays); });
 })();
