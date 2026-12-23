@@ -115,6 +115,9 @@ public interface IPlatform : IDisposable
     string? GpuDriver => null;
     // größte VRAM-Belegungen je Prozess (teuer: höchstens alle paar Sekunden)
     IReadOnlyList<(string Name, double Gb)>? ReadGpuTop(int count);
+    // Grafikspeicher und Auslastung je PID aus der letzten Lesung von ReadGpuTop/ReadGpuUtilTop (fragt die Zähler nicht noch
+    // einmal ab). null = nicht verfügbar (Standard).
+    IReadOnlyList<GpuProcessRow>? ReadGpuProcesses() => null;
     // größte RAM-Belegungen (Working Set) je Programm, gleichnamige Prozesse zusammengefasst. Standard: nicht verfügbar.
     IReadOnlyList<(string Name, double Gb)>? ReadRamTop(int count) => null;
     // GPU-Auslastung je Prozess in Prozent (über alle Engines summiert), größte zuerst. Standard: nicht verfügbar.

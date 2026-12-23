@@ -297,9 +297,24 @@ public sealed class WindowsPlatform : IPlatform
         {
             if (_disposed) return null;
             var rows = _gpuProcs.Read(_vramTotalMb);
+            _lastGpuMem = rows;
             if (rows == null) return null;
             return rows.Where(r => r.Value > 0).OrderByDescending(r => r.Value).Take(count)
                        .Select(r => (_procNames.NameOf(r.Pid), r.Value / 1024.0)).ToList();
+        }
+    }
+
+    // Letzte Lesungen je PID für ReadGpuProcesses: die Auslastung ist eine Rate, eine zweite Abfrage im selben Takt ergäbe 0
+    private IReadOnlyList<Stykker.Shared.Gpu.GpuProcRow>? _lastGpuMem, _lastGpuUtil;
+
+    public IReadOnlyList<GpuProcessRow>? ReadGpuProcesses()
+    {
+        lock (_gpuLock)
+        {
+            if (_disposed || _lastGpuMem == null) return null;
+            var util = _lastGpuUtil?.ToDictionary(r => r.Pid, r => r.Value);
+            return _lastGpuMem.Where(r => r.Value > 0)
+                .Select(r => new GpuProcessRow(r.Pid, _procNames.NameOf(r.Pid), r.Value / 1024.0, util == null ? null : util.GetValueOrDefault(r.Pid))).ToList();
         }
     }
 
@@ -310,6 +325,7 @@ public sealed class WindowsPlatform : IPlatform
         {
             if (_disposed) return Array.Empty<(string, double)>();
             var sample = _gpuUtil.Read();
+            _lastGpuUtil = sample?.Processes;
             if (sample == null) return new List<(string Name, double Percent)>();
             return sample.Processes.OrderByDescending(r => r.Value).Take(count)
                          .Select(r => (_procNames.NameOf(r.Pid), r.Value)).ToList();

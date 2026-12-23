@@ -490,7 +490,7 @@ public sealed class SimWorld
 
     public double TotalVramGb()
     {
-        lock (Gate) return _servers.Where(s => s.Spec.Kind != BackendKind.Ollama || s.Loaded).Sum(ServerVramGb) + 1.1;
+        lock (Gate) return _servers.Where(s => s.Spec.Kind != BackendKind.Ollama || s.Loaded).Sum(ServerVramGb) + 1.4;
     }
 
     public double TotalLoad()

@@ -1,0 +1,25 @@
+@* Modelle auf der Karte ohne Server-API (Core/GpuModels.cs), z. B. eine Sprachausgabe als Python-Skript: nur ansehen *@
+@if (Items.Count > 0)
+{
+    <h3 class="sec" title="@Strings.GpuModelsHint">@Strings.SectionGpuModels</h3>
+    @foreach (var m in Items)
+    {
+        <article @key="(m.Pid, m.StartTicks)" class="card srv gpumodel @(m.GpuPercent is > 5 ? "busy" : "")" title="@Strings.GpuModelsHint">
+            <div class="hd5">
+                <span class="bk"><Icon Name="gpu" /></span>
+                <span class="ttl" title="@m.Title"><span class="name">@m.Title</span><span class="sub">@m.Detail</span></span>
+                <span class="chipi engine">@Strings.GpuModelKindText(m.Kind)</span>
+                @if (m.Port is int port) { <span class="mc port" title="@Strings.CardPort(port)"><Icon Name="port" /><b>@port</b></span> }
+                <span class="gm-vals">
+                    <span class="mc" title="@Strings.GpuModelVramTip(m.MaxVramGb)"><Icon Name="vram" Title="@Strings.GpuModelVram" /><b>@m.VramGb.ToString("0.0", CultureInfo.InvariantCulture)</b><small>GB</small></span>
+                    @if (m.GpuPercent is double pct) { <span class="mc" title="@Strings.GpuModelLoad"><Icon Name="gpu" Title="@Strings.GpuModelLoad" /><b>@pct.ToString("0", CultureInfo.InvariantCulture)</b><small>%</small></span> }
+                    @if (m.StartedAt is DateTime at) { <span class="mc" title="@Strings.GpuModelSince · @Strings.GpuModelPid(m.Pid)"><Icon Name="timer" Title="@Strings.GpuModelSince" /><b>@Strings.GpuModelAge(DateTime.Now - at)</b></span> }
+                </span>
+            </div>
+        </article>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<GpuModel> Items { get; set; } = Array.Empty<GpuModel>();
+}

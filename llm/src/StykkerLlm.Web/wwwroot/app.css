@@ -726,6 +726,9 @@ html.shell .sb-track .g,html.shell .mb-track .w,html.shell .sbar.near .sb-track{
   .mod{grid-template-columns:minmax(0,1fr) 64px 54px 30px}.mod>:nth-child(3),.mod>:nth-child(4){display:none}
 }
 .card.hostidle .hd5{gap:10px}
+/* Modelle auf der Karte ohne Server-API (GpuModels.razor): eine Zeile, Werte rechts */
+.gpumodel{--b:var(--second)}
+.gm-vals{display:inline-flex;flex-wrap:wrap;gap:4px 18px;margin-left:auto}
 /* Fenster ohne GPU: keine Dauerbewegung, keine weichen Lichthöfe */
 html.shell .card.srv.busy{animation:none;box-shadow:inset 0 1px 0 var(--top-line),0 0 0 1px color-mix(in srgb,var(--b) 45%,transparent)}
 html.shell .st,html.shell .slot>i{box-shadow:none}

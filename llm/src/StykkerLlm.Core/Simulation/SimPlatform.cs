@@ -11,6 +11,10 @@ public sealed class SimPlatform : IPlatform
     private readonly DateTime _t0 = DateTime.Now;
     private readonly Random _noise = new(7);
 
+    // Eine Sprachausgabe als Python-Skript ohne Port (GpuModels.cs): Starter der venv und der Prozess, der rechnet
+    private const int TtsLauncherPid = 40050, TtsPid = 40051;
+    private const double TtsGb = 0.9;
+
     private const int ExplorerPid = 40001, ClientBase = 40100;
     private static readonly (string Exe, string Cmd)[] Clients =
     {
@@ -71,6 +75,7 @@ public sealed class SimPlatform : IPlatform
     public long? ProcessStartTicks(int pid)
     {
         if (pid is ExplorerPid) return 500;
+        if (pid is TtsLauncherPid or TtsPid) return _t0.ToFileTime();
         if (pid >= ClientBase && pid < ClientBase + Clients.Length) return 600 + pid;
         var s = ByPid(pid, out bool eng);
         return s == null ? null : eng ? s.StartTicks + 1 : s.StartTicks;
@@ -84,6 +89,10 @@ public sealed class SimPlatform : IPlatform
         if (pid == ExplorerPid) return new ProcessDetails(pid, 500, 4, @"C:\Windows\explorer.exe", null, null, new Dictionary<string, string>());
         if (pid >= ClientBase && pid < ClientBase + Clients.Length)
             return new ProcessDetails(pid, 600 + pid, ExplorerPid, Clients[pid - ClientBase].Exe, "\"" + Clients[pid - ClientBase].Exe + "\"", @"C:\sim", new Dictionary<string, string>());
+        if (pid is TtsLauncherPid or TtsPid)
+            return new ProcessDetails(pid, _t0.ToFileTime(), pid == TtsPid ? TtsLauncherPid : ExplorerPid,
+                pid == TtsPid ? @"C:\sim\python312\python.exe" : @"C:\sim\demo-tts\venv\Scripts\python.exe",
+                "\"C:\\sim\\demo-tts\\venv\\Scripts\\python.exe\" speak.py", @"C:\sim\demo-tts", new Dictionary<string, string>());
         var s = ByPid(pid, out bool eng);
         if (s == null) return null;
         var spec = s.Spec;
@@ -286,8 +295,12 @@ public sealed class SimPlatform : IPlatform
             .Select(s => ((s.Spec.Kind == BackendKind.Ollama ? "ollama" : s.Spec.Strata ? "strata" : "llama-server") + $" ({(s.Spec.Kind == BackendKind.LmStudio || s.Spec.Strata ? s.EnginePid : s.Pid)})", _w.ServerVramGb(s)))
             .ToList();
         list.Add(("dwm (900)", 0.4));
+        list.Add(("python", TtsGb));
         return list.OrderByDescending(x => x.Item2).Take(count).ToList();
     }
+
+    public IReadOnlyList<GpuProcessRow>? ReadGpuProcesses() =>
+        _w.ShowGpu ? new[] { new GpuProcessRow(TtsPid, "python", TtsGb, 14 + _noise.NextDouble() * 6) } : null;
 
     // Auslastung je Prozess und Engine: die Server teilen die Last der GPU, 3D trägt den Großteil
     public GpuUtilReading? ReadGpuUtil()

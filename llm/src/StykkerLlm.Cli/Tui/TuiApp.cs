@@ -263,6 +263,7 @@ public sealed class TuiApp
                 Title(o, w, Strings.TuiMemoryTitle);
                 Top(o, "VRAM", st.VramTop);
                 Top(o, "RAM ", st.RamTop);
+                if (st.GpuModels.Count > 0) Top(o, Strings.TuiGpuModels, st.GpuModels);
                 break;
             case Panel.Details:
                 if (st.Servers.Count == 0) { Title(o, w, Strings.TuiDetailsTitle); o.Add("  " + _p.Muted(Strings.RunningEmpty)); break; }
