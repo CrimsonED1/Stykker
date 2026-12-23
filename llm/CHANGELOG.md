@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 ### Added
+- **Version and commit in view:** the commit the program was built from stands beside the name, with version and date at the
+  end of ☰, in Settings, in the log and in bug reports. A `+` marks a build with changes that are not committed.
 - **Effects** (switch in ☰, off in the app window and with reduced motion): moving background, a light running around busy
   server cards at the pace of the t/s, a sweep over the chart, gloss on live requests and hardware bars.
 - **Calmer server cards:** idle servers shrink to one row and open when work arrives; the main figures come first,

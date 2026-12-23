@@ -27,6 +27,7 @@
 </head>
 <body>
     <DynamicComponent Type="Page" />
+    <p class="sys-ver" title="@Build.Tip">StykkerSYS @Build.Text</p>
     <script src="/ds/components/bundle.js"></script>
     <script src="/ds/components/edges.js"></script>
     <script src="sys.js"></script>
@@ -38,5 +39,6 @@
 @code {
     // Die Seite in der Hülle (Processes, Overview, Disks). Gerendert über SysWeb.RenderAsync, ohne Router: so läuft
     // dieselbe Seite in StykkerSYS-Server (unter /) und als Modul in der Zentrale (unter /sys/).
+    private static readonly Stykker.Shared.BuildInfo Build = Stykker.Shared.BuildInfo.Of(typeof(SysWeb).Assembly);
     [Parameter] public Type Page { get; set; } = default!;
 }

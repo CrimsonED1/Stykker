@@ -29,6 +29,9 @@
     <nav id="nav" aria-label="Modules" data-edges></nav>
     <div class="tools">
       <span class="offline" id="offline" role="status" hidden title="The hub does not answer. The page shows the last state and tries again.">Not connected</span>
+      <!-- Der laufende Stand (Commit). Wurde der Hub ausgetauscht, während diese Seite offen war, steht stattdessen der Knopf da. -->
+      <span class="ver" id="build" hidden></span>
+      <button type="button" class="btn ver-new" id="build-new" title="The hub was updated while this page was open. Reload to see the new version." hidden>New version, reload</button>
       <!-- Nur an der Maschine selbst: Netz, Geräte und Dienste. Die Zahl zeigt Geräte, die auf eine Freigabe warten. -->
       <button type="button" class="btn" id="devices-open" data-id="devices" title="Devices, network access and services" hidden><span class="ico" data-icon="devices"></span><span class="t">Devices</span><span class="count" id="devices-count" hidden></span></button>
       <button type="button" class="btn" id="theme"><span class="ico" data-icon="theme"></span><span class="t" id="theme-name"></span></button>
@@ -69,6 +72,7 @@
   </button>
 
   <div id="tiles"></div>
+  <p class="ver ver-foot" id="build-foot"></p>
 </main>
 
 <!-- Geräte, Netz und Dienste: eine eigene Seite (#devices). Nur an der Maschine selbst; ein Gerät im Netz bekommt sie nicht. -->

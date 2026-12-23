@@ -388,6 +388,20 @@
       document.getElementById("summary").textContent = "The hub does not answer. Trying again …";
     }
   }
+  // Der laufende Stand. Der erste gilt für diese Seite; meldet die Zentrale später einen anderen, ist die Seite veraltet.
+  var pageBuild = null;
+  function drawBuild(build) {
+    if (!build) return;
+    if (pageBuild === null) pageBuild = build.text;
+    var label = document.getElementById("build"), stale = build.text !== pageBuild;
+    label.textContent = build.label;
+    label.title = build.tip;
+    label.hidden = stale;
+    document.getElementById("build-new").hidden = !stale;
+    document.getElementById("build-foot").textContent = "StykkerHub " + build.text;
+    document.getElementById("build-foot").title = build.tip;
+  }
+  document.getElementById("build-new").addEventListener("click", function () { location.reload(); });
   function load() {
     // Kacheln gleich mit anfragen; beim ersten Mal erst zeichnen, wenn beide da sind (sonst stehen kurz leere Kacheln da)
     var tiles = loadTiles();
@@ -399,6 +413,7 @@
         firstLoad = false;
         modules = data.modules || [];
         setOffline(false);
+        drawBuild(data.build);
         show();
         return loadAccess();
       })

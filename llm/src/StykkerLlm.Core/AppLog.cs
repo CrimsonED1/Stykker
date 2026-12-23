@@ -24,7 +24,7 @@ public static class AppLog
     {
         App = app;
         lock (Gate) _file = PickFile(app, paths, appDir ?? paths.AppDir);
-        Write($"── {app} {Version()} · {Environment.OSVersion.VersionString} · .NET {Environment.Version} · data {paths.Root}");
+        Write($"── {app} {Build.Text} · {Environment.OSVersion.VersionString} · .NET {Environment.Version} · data {paths.Root}");
         return _file;
     }
 
@@ -74,6 +74,9 @@ public static class AppLog
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) Error("unhandled", ex); };
         TaskScheduler.UnobservedTaskException += (_, e) => { Error("unobserved task", e.Exception); e.SetObserved(); };
     }
+
+    // Version und Commit dieses Builds, für Oberfläche, Protokoll und Fehlerbericht. Version() bleibt die reine Nummer (Schnittstellen).
+    public static Stykker.Shared.BuildInfo Build { get; } = Stykker.Shared.BuildInfo.Of(typeof(AppLog).Assembly);
 
     public static string Version() =>
         typeof(AppLog).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)

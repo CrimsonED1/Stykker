@@ -1052,6 +1052,11 @@ html.shell .big,html.shell .kpi,html.shell .kpi>div,html.shell .brand .logo,html
 .end-lost{color:var(--bad)}
 /* Im Frame der Zentrale (?embed=1, Klasse embed am html): die Marke steht schon in deren Leiste. Navigation und Status bleiben. */
 .embed .top .brand{display:none}
+/* Der laufende Stand: neben der Marke, wo Platz ist, und immer am Ende des ☰ */
+.ver{font:400 11px var(--font-mono);letter-spacing:0;color:var(--muted);white-space:nowrap}
+.brand .ver{margin-left:10px}
+details.menu>div>.ver{padding:6px 8px 2px}
+@media (max-width:1700px){.brand .ver{display:none}}
 /* Eingebettete Fenster (Dialoge, Menüs, Befehlsfeld, Meldungen) decken ab: die Kartenfarbe liegt über dem vollen
    Hintergrund statt durchscheinend, in allen Themen */
 html:root .modal.modal{background:linear-gradient(180deg,var(--card-top),var(--card-bottom)),var(--bg)}
