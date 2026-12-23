@@ -343,6 +343,17 @@ public static class LlmServer
             }
         });
 
+        // Eine stehengebliebene Seite meldet Grund und letzten Fehler (stale.js), sonst stünde beides nur in der Konsole des Browsers
+        var pageLog = new PageLog();
+        app.MapPost("/api/pagelog", async (HttpContext ctx) =>
+        {
+            var buf = new char[PageLog.MaxChars * 2];
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
+            int n = await reader.ReadBlockAsync(buf.AsMemory(), ctx.RequestAborted);
+            if (pageLog.Line(new string(buf, 0, n), DateTime.UtcNow) is { } line) AppLog.Write(line);
+            return Results.NoContent();
+        });
+
         app.MapPost("/api/action", async (HttpContext ctx, ActionContext actions) =>
         {
             string body;

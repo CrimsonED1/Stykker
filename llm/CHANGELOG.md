@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 ### Added
+- **A frozen page notices it and recovers:** when no new values arrive for about 10 seconds, the page says *Display is out of
+  date* and reloads itself, also inside the hub. It waits while the server is away, stops after three reloads in five
+  minutes, and never reloads over text you typed, an open dialog or a chat (there is a button instead). The reason goes to the
+  server log.
 - **Models without a server:** a Python program that holds a model on the graphics card (speech output, speech recognition,
   images, training) now shows up under *Also on the GPU* with name, script, graphics memory, GPU load and running time.
 - **Version and commit in view:** the commit the program was built from stands beside the name, with version and date at the

@@ -485,6 +485,11 @@ html[data-theme=titan] .st{transition:background-color var(--t-afterglow) ease-o
 html[data-theme=titan] .st:is([data-s=gen],[data-s=read],[data-s=idle],[data-s=load]){background:color-mix(in srgb,var(--sc) 28%,var(--card-2));box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--border),0 0 7px color-mix(in srgb,var(--sc) calc(var(--glow)*80%),transparent);transition:background-color var(--t-lamp) cubic-bezier(.3,1.8,.5,1),box-shadow var(--t-lamp) cubic-bezier(.3,1.8,.5,1),color var(--t-lamp) ease-out}
 html[data-theme=titan] .card.srv.off,html[data-theme=titan] .card.srv.off .st{transition:none;filter:grayscale(1)}
 html.shell[data-theme=titan] .st{transition:none}
+/* Stehengebliebene Seite (stale.js): fester Hinweis oben, über allem außer dem Wiederverbinden von Blazor */
+#stale-bar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:900;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:9px 14px;background:var(--card);border:1px solid rgb(var(--warn-rgb)/.7);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0/.4);font-size:14px}
+#stale-bar[hidden],#stale-bar button[hidden],#blazor-error-ui{display:none!important}
+#stale-bar button{flex:none}
+html[data-theme=titan] #stale-bar{border-radius:0}
 .brand .conn-word{display:none;margin-left:8px;font:600 11px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--bad)}
 html.conn-off .brand .conn-word{display:inline}
 html.conn-off .brand .logo{color:transparent!important;-webkit-text-stroke:1px var(--muted);text-shadow:none!important;animation:none;opacity:.6}

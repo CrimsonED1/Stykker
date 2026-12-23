@@ -15,10 +15,17 @@
     <link rel="icon" href="/ds/assets/Logos/app-icon.png" />
     @* Ansicht und Hüllen-Erkennung: im Kopf, damit die Ansicht (kompakt/voll) steht, bevor die Seite gezeichnet wird *@
     <script src="@Assets["_content/StykkerLlm.Web/ui.js"]"></script>
+    @* Wächter gegen eine eingefrorene Seite; vor Blazor, damit auch dessen Fehler im Protokoll landen *@
+    <script src="@Assets["_content/StykkerLlm.Web/stale.js"]"></script>
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 <body>
     <Routes @rendermode="InteractiveServer" />
+    @* Außerhalb von Blazor: der Hinweis muss auch erscheinen, wenn Blazor steht. blazor-error-ui bleibt unsichtbar, Blazor
+       schaltet es bei einem Abbruch auf display:block – daran erkennt stale.js ihn. *@
+    <div id="stale-bar" role="status" hidden data-reload="@Strings.StaleReload" data-input="@Strings.StaleInput" data-limit="@Strings.StaleLimit"
+         data-gone="@Strings.StaleGone" data-engine="@Strings.StaleEngine"><span></span><button type="button">@Strings.StaleBtn</button></div>
+    <div id="blazor-error-ui" aria-hidden="true"></div>
     <script src="@Assets["_content/StykkerLlm.Web/role.js"]"></script>
     <script src="/ds/components/edges.js"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>

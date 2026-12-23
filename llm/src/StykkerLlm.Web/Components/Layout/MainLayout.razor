@@ -25,7 +25,8 @@
 </HeadContent>
 
 <IconSprite />
-<div class="page">
+@* Lebenszeichen für stale.js: data-beat zählt jedes Zeichnen, data-tick die Messungen *@
+<div class="page" data-beat="@(++_beat)" data-tick="@Host.Engine.Ticks">
 @* Hintergrund in Bewegung (nur Dark, nur im Browser, Schalter „Effects“ im ☰): er wird heller, solange ein Server arbeitet *@
 <div class="fx-sky @(Host.Engine.Servers.Any(x => x.Current > 0) ? "busy" : "")" aria-hidden="true"><i></i><i></i><i></i></div>
 @* Kopfzeile: wenige Hauptpunkte stehen sichtbar, alles andere liegt gruppiert im ☰ (wie das ☰-Panel des Fensters).
@@ -238,6 +239,7 @@ else if (Viewer.Known && Viewer.IsViewer)
 @code {
     private const string DensityAuto = "auto", DensitySmall = "small", DensityFull = "full";
     private Timer? _t;
+    private int _beat;                   // Lebenszeichen der Seite (stale.js)
     private bool _confirm;
     private bool _shell;                 // in der Fenster-Hülle: dort die Zurück/Vor-Knöpfe zeigen
     private string _density = DensityAuto;   // auto = nach Fensterbreite (der Umschalter im ☰ überstimmt sie)

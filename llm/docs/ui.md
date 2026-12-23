@@ -88,6 +88,11 @@ feed it from the simulator (`SimSource`).
 - Every form field has a name: a label connected with `for`/`id`, an enclosing label or `aria-label` (test N111). An empty page says what will appear there and the next step (`EmptyState`).
 - No logic in pages: actions (`ActionApi`) and state (`StateJson`) only. A new function goes into the web UI; the terminal
   display only gets it if it is something to *look at*.
+- A frozen page must not pass for a live one (`wwwroot/stale.js`): the layout counts up `.page[data-beat]` with every drawing.
+  If it stands still for 10 s on a visible page, or Blazor gives up (`#blazor-error-ui`), the page shows *Display is out of
+  date* and reloads: only when `/api/ping` answers, at most three times in five minutes, never over typed text, an open
+  dialog or a chat. If only the measurements stand still (`data-tick`), it says so and does not reload. If the browser stops
+  drawing pictures, it reloads once. Reason and last page error go to the server log through `POST /api/pagelog`.
 - Themes: *Dark* and *Spacepunk Titan* in `Core/ThemeCatalog.cs` (the terminal's colors and the window's login and dialog pages),
   plus *System* (`ui.js` picks by `prefers-color-scheme`). The web UI reads its colors, radius and glow from the design system's
   `shared/design-system/tokens.css` under `html[data-theme]` (one source, see `shared/design-system/README.md`); the terminal
