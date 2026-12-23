@@ -141,15 +141,18 @@ public sealed class ServerWatcher : IDisposable
     internal void MarkBusy(DateTime now) => LastBusyAt = now;
 
     // Speicher, der im Windows-Shared-Memory liegt (also im RAM und damit langsam) statt im Speicher der Karte:
-    // Ollama meldet es direkt (size_vram kleiner als size), sonst zählt die gemessene Shared-GPU-Belegung des Prozesses.
-    public static double? SpillGb(IReadOnlyList<LoadedModel> models, double? sharedGb)
+    // Ollama meldet es direkt (size_vram kleiner als size). Sonst zählt die gemessene Shared-GPU-Belegung des Prozesses, aber
+    // nur bei voller Karte: Windows zählt dort auch normale Übergabepuffer mit (live 0,2 bis 0,4 GB bei 0,7 bis 4,3 GB frei,
+    // ohne Tempoverlust). cardFreeGb = freier Speicher der ganzen Karte; unbekannt = keine Warnung.
+    public const double CardFullFreeGb = 0.5;
+    public static double? SpillGb(IReadOnlyList<LoadedModel> models, double? sharedGb, double? cardFreeGb)
     {
         double byModel = 0;
         foreach (var m in models)
             if (m.SizeBytes > 0 && m.VramBytes > 0 && m.SizeBytes > m.VramBytes)
                 byModel = Math.Max(byModel, (m.SizeBytes - m.VramBytes) / 1073741824.0);
         if (byModel > 0) return byModel;
-        return sharedGb is double g && g >= 0.25 ? g : null;
+        return sharedGb is double g && g >= 0.25 && cardFreeGb is < CardFullFreeGb ? g : null;
     }
 
     // nur vom Hintergrund-Task benutzt (unter _memLock)

@@ -143,7 +143,7 @@ public sealed class ServerCardModel
             Clients = s.Clients, Slots = slots, Models = s.Models.ToList(), History = hist,
             ReadPhases = s.ReadPhases(), Requests = s.RequestSpans(),
             Recording = rec != null, RecordingSince = rec?.Started,
-            SpillGb = ServerWatcher.SpillGb(s.Models, s.SharedGb),
+            SpillGb = ServerWatcher.SpillGb(s.Models, s.SharedGb, freeGpuGb),
             SlowerPct = usual == null ? null : SpeedHint.SlowerPercent(s.AverageActive(), hist.Count(v => v > 0), usual.MeanTps, usual.TpsCount),
             Latency = latency,
             Idle = IdleUnload.Idle(profile, s, DateTime.Now),

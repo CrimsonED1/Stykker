@@ -43,6 +43,8 @@ public sealed record GpuSample(string Name, double Util, double MemUsedGb, doubl
     double MemUtil, double GfxMhz, double GfxMaxMhz, double MemMhz, double MemMaxMhz, ulong ThrottleBits, PcieInfo? Pcie = null)
 {
     public double MemFreeGb => MemTotalGb - MemUsedGb;
+    // Freier Speicher der ganzen Karte; null, wenn die Karte ihn nicht meldet
+    public double? FreeGb => MemTotalGb > 0 ? Math.Max(0, MemFreeGb) : null;
 
     // Drosselgründe als Text (Leerlauf und Anzeigetakt zählen nicht als Drosselung)
     public string ThrottleText()

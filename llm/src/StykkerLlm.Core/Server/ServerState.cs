@@ -656,7 +656,7 @@ public static class StateJson
         NumN(w, "commitGb", s.CommitGb);
         NumN(w, "cpu", s.CpuPercent);
         NumN(w, "modelFileGb", s.ModelFileGb);
-        NumN(w, "spillGb", ServerWatcher.SpillGb(s.Models, s.SharedGb));
+        NumN(w, "spillGb", ServerWatcher.SpillGb(s.Models, s.SharedGb, e.Gpu?.FreeGb));
         w.WriteNumber("queue", s.QueueCount ?? 0);
         // Spekulatives Decoding: nur wenn der Server überhaupt Entwürfe zählt (sonst 0/0, und die Oberflächen zeigen nichts)
         NumN(w, "specDrafted", s.SpecActive ? s.Spec.Drafted : null);

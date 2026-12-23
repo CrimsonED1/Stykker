@@ -38,23 +38,34 @@ public class QueueSpillTests
     {
         var m = new LoadedModel(Name: "llama3.2:3b", SizeBytes: 4_000_000_000, VramBytes: 1_000_000_000,
             ExpiresAt: null, ContextLength: null, Detail: "", State: "loaded");
-        Assert.AreEqual(3_000_000_000 / 1073741824.0, ServerWatcher.SpillGb(new[] { m }, null)!.Value, 1e-6);
+        Assert.AreEqual(3_000_000_000 / 1073741824.0, ServerWatcher.SpillGb(new[] { m }, null, 10)!.Value, 1e-6);
     }
 
     [TestMethod]
     public void Spill_UsesMeasuredShared_AndIgnoresNoise()
     {
-        Assert.IsNull(ServerWatcher.SpillGb(Array.Empty<LoadedModel>(), null));
-        Assert.IsNull(ServerWatcher.SpillGb(Array.Empty<LoadedModel>(), 0.1));       // kleine Anzeigen sind normal
-        Assert.AreEqual(1.5, ServerWatcher.SpillGb(Array.Empty<LoadedModel>(), 1.5)!.Value, 1e-6);
+        Assert.IsNull(ServerWatcher.SpillGb(Array.Empty<LoadedModel>(), null, 0.1));
+        Assert.IsNull(ServerWatcher.SpillGb(Array.Empty<LoadedModel>(), 0.1, 0.1));       // kleine Anzeigen sind normal
+        Assert.AreEqual(1.5, ServerWatcher.SpillGb(Array.Empty<LoadedModel>(), 1.5, 0.1)!.Value, 1e-6);
         // Vollständig auf der Karte: keine Meldung
         var ok = new LoadedModel(Name: "m", SizeBytes: 3_000_000_000, VramBytes: 3_000_000_000,
             ExpiresAt: null, ContextLength: null, Detail: "", State: "loaded");
-        Assert.IsNull(ServerWatcher.SpillGb(new[] { ok }, 0.0));
+        Assert.IsNull(ServerWatcher.SpillGb(new[] { ok }, 0.0, 0.1));
         // Ollama-Meldung hat Vorrang vor der gemessenen Zahl
         var m = new LoadedModel(Name: "m", SizeBytes: 3_000_000_000, VramBytes: 1_000_000_000,
             ExpiresAt: null, ContextLength: null, Detail: "", State: "loaded");
-        Assert.AreEqual(2_000_000_000 / 1073741824.0, ServerWatcher.SpillGb(new[] { m }, 9.0)!.Value, 1e-6);
+        Assert.AreEqual(2_000_000_000 / 1073741824.0, ServerWatcher.SpillGb(new[] { m }, 9.0, 0.1)!.Value, 1e-6);
+    }
+
+    // Live am 2026-12-23: 398 MiB geteilt bei 692 MiB freier Karte, ohne Tempoverlust – das sind Puffer, keine Auslagerung
+    [TestMethod]
+    public void Spill_MeasuredShared_CountsOnlyWhenTheCardIsFull()
+    {
+        var none = Array.Empty<LoadedModel>();
+        Assert.IsNull(ServerWatcher.SpillGb(none, 398 / 1024.0, 692 / 1024.0));
+        Assert.IsNull(ServerWatcher.SpillGb(none, 1.5, null), "freier Speicher unbekannt");
+        Assert.AreEqual(0.4, ServerWatcher.SpillGb(none, 0.4, 0.2)!.Value, 1e-6);
+        Assert.IsNull(new GpuSample("x", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0).FreeGb);
     }
 
     // ── Entlade-Countdown (ein Text für Fenster, Web und TUI) ──

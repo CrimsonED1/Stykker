@@ -1024,7 +1024,7 @@
             var worst = CtxPressure.Worst(s.Slots);
             return new HealthServer(s.Key, s.Name, s.Kind, s.Online,
                 usual == null ? null : SpeedHint.SlowerPercent(s.AverageActive(), n, usual.MeanTps, usual.TpsCount),
-                ServerWatcher.SpillGb(s.Models, s.SharedGb), s.Kind == BackendKind.LlamaCpp && s.Paging.PagingNow(DateTime.Now),
+                ServerWatcher.SpillGb(s.Models, s.SharedGb, e.Gpu?.FreeGb), s.Kind == BackendKind.LlamaCpp && s.Paging.PagingNow(DateTime.Now),
                 worst != null ? CtxPressure.Fraction(worst) : 0, worst?.Id, s.Models, s.Current > 0);
         }).ToList();
         var g = e.Gpu;

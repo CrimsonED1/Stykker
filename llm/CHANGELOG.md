@@ -160,6 +160,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   (name of the target, host `cloud`), which the monitor did not list before.
 
 ### Changed
+- **Spill warning only on a full card:** *spills … into shared memory* now needs less than 0.5 GB free on the whole card.
+  Windows counts ordinary transfer buffers as shared memory too, which used to raise the warning without any slowdown.
 - **Benchmark page.** A result shows **Read t/s** and **Write t/s** (were "Best prompt t/s" and "Chat t/s"; the Markdown and
   CSV exports use the same names, the CSV columns are now `ReadTokensPerSec` and `WriteTokensPerSec`). A column **vs last**
   compares each test with the last earlier run of the same target: green from +5 %, red from -5 %, grey otherwise. While a
