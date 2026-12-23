@@ -111,7 +111,7 @@ h1{font-size:20px;margin:0 0 4px;font-weight:600}
     placed.forEach(function (d) {
       var s = el("div", "screen " + (d.on ? "on" : "off"));
       s.append(el("b", null, d.name), el("span", "mono", d.on ? d.width + " × " + d.height : "off"));
-      if (d.primary) s.append(el("span", "sub", "primary"));
+      if (d.primary && d.height * scale >= 76) s.append(el("span", "sub", "primary"));   // kleines Feld: steht auch in der Liste
       s.style.left = (offset + (d.x - minX) * scale) + "px";
       s.style.top = ((d.y - minY) * scale) + "px";
       s.style.width = (d.width * scale - 4) + "px";
