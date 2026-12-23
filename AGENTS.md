@@ -39,7 +39,9 @@ Inside the repository:
 4. **No new dependencies** (NuGet, npm) without asking the owner.
 5. **Build and test before a commit.** Each tool has its own solution, listed in [`README.md`](README.md). A build
    ends with 0 warnings.
-6. **Shared code** goes to `shared/` only when two tools need it.
+6. **`shared/` holds only common parts:** code that at least two tools use now, and the design system. A new tool, or
+   code that only one tool needs, never goes there: a tool gets its own folder at the top of the repository. What
+   belongs in and what does not is listed in [`shared/README.md`](shared/README.md).
 7. Code comments may be German or English. Text in the user interface is English.
 
 A tool's own `AGENTS.md` adds to these rules for its folder.

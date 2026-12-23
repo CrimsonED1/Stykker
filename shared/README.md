@@ -2,7 +2,18 @@
 
 Code that the Stykker tools share. It is a library, not a program: nothing in it starts by itself. Each tool references it as a project, so a change here reaches every tool when that tool is built.
 
-The rule for what belongs here: code that two tools use, or that would otherwise be copied between them. Anything that only one tool needs stays in that tool.
+## What belongs here and what does not
+
+Only common parts belong in `shared/`.
+
+| Belongs here | Does not belong here |
+|---|---|
+| Code that at least two tools use now | Code that only one tool uses; it stays in that tool's folder |
+| Code that would otherwise be copied from one tool to another | Code that a second tool might need one day; it moves here when that tool really uses it |
+| The design system the tools are styled with | A whole tool, a server or an app; it gets its own folder at the top of the repository, next to `shared/` |
+| Tests for the shared code | Plans, notes, experiments and test data of a single tool |
+
+Before adding something, name the two tools that use it, and enter them in the table below. If there is only one, it does not go in.
 
 ## What is in it
 
