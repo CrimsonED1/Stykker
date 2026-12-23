@@ -20,9 +20,16 @@ public static class ProfileDiff
         ["--parallel"] = "-np", ["-np"] = "-np", ["--cache-type-k"] = "-ctk", ["-ctk"] = "-ctk", ["--cache-type-v"] = "-ctv", ["-ctv"] = "-ctv",
         ["--model"] = "-m", ["-m"] = "-m", ["--threads"] = "-t", ["-t"] = "-t", ["--flash-attn"] = "-fa", ["-fa"] = "-fa",
         ["--batch-size"] = "-b", ["-b"] = "-b", ["--ubatch-size"] = "-ub", ["-ub"] = "-ub",
+        ["--override-tensor"] = "-ot", ["-ot"] = "-ot",
     };
 
-    // Schalter → Wert (null bei reinem Schalter); Reihenfolge bleibt
+    // Dürfen mehrfach vorkommen und gelten dann alle; sonst gewinnt der letzte Wert
+    private static readonly HashSet<string> Repeatable = new(StringComparer.Ordinal)
+    {
+        "--lora", "--lora-scaled", "--control-vector", "--control-vector-scaled", "--override-kv", "-ot",
+    };
+
+    // Schalter → Wert (null bei reinem Schalter); Reihenfolge bleibt. „--flag=wert“ gilt wie „--flag wert“
     public static List<(string Flag, string? Value)> Options(IReadOnlyList<string> args)
     {
         var list = new List<(string, string?)>();
@@ -30,8 +37,11 @@ public static class ProfileDiff
         {
             var a = args[i];
             if (!a.StartsWith('-') || IsNumber(a)) continue;
-            string flag = Alias.TryGetValue(a, out var al) ? al : a;
-            string? val = i + 1 < args.Count && (!args[i + 1].StartsWith('-') || IsNumber(args[i + 1])) ? args[++i] : null;
+            int eq = a.StartsWith("--", StringComparison.Ordinal) ? a.IndexOf('=') : -1;
+            string name = eq > 0 ? a[..eq] : a;
+            string flag = Alias.TryGetValue(name, out var al) ? al : name;
+            string? val = eq > 0 ? a[(eq + 1)..] : i + 1 < args.Count && (!args[i + 1].StartsWith('-') || IsNumber(args[i + 1])) ? args[++i] : null;
+            if (Repeatable.Contains(flag) && list.FirstOrDefault(o => o.Item1 == flag) is { Item1: not null } earlier) val = earlier.Item2 + ", " + val;
             list.RemoveAll(o => o.Item1 == flag);
             list.Add((flag, val));
         }
@@ -88,6 +98,23 @@ public static class ProfileDiff
     {
         var root = Variants.Aggregate(baseName, (n, v) => n.EndsWith(" · " + v, StringComparison.Ordinal) ? n[..^(v.Length + 3)] : n);
         return $"{root} · {variant}";
+    }
+
+    // Varianten direkt unter ihrem Profil, auch Varianten von Varianten; sonst die gespeicherte Reihenfolge. Jedes Profil genau einmal
+    public static List<Profile> Grouped(IReadOnlyList<Profile> all)
+    {
+        var ids = all.Select(p => p.Id).ToHashSet();
+        var res = new List<Profile>();
+        var done = new HashSet<Guid>();
+        void Add(Profile p)
+        {
+            if (!done.Add(p.Id)) return;
+            res.Add(p);
+            foreach (var v in all.Where(v => v.VariantOf == p.Id)) Add(v);
+        }
+        foreach (var p in all.Where(p => p.VariantOf is not Guid g || !ids.Contains(g))) Add(p);
+        foreach (var p in all) Add(p);   // im Kreis verwiesen (nur in einer bearbeiteten Datei): trotzdem zeigen
+        return res;
     }
 
     public const int MaxFavorites = 9;

@@ -14,7 +14,7 @@
     int layers = _g?.BlockCount ?? 0;
 }
 <div class="modal-back" @onclick="Close">
-    <div class="modal fitd" role="dialog" aria-modal="true" aria-labelledby="fitd-title" tabindex="-1"
+    <div class="modal fitd" role="dialog" aria-modal="true" aria-labelledby="fitd-title" tabindex="-1" @ref="_box"
          @onclick:stopPropagation="true" @onkeydown='k => { if (k.Key == "Escape") Close(); }'>
         <div class="cdlg-hd">
             <h2 id="fitd-title">@Strings.FitTitle <span class="muted">@Profile.Name</span></h2>
@@ -52,7 +52,7 @@
                         @foreach (var t in FitCalc.KvTypes)
                         {
                             var kt = t;
-                            <button class="@(_in.KvType.Equals(kt, StringComparison.OrdinalIgnoreCase) ? "on" : "")" aria-pressed="@(_in.KvType.Equals(kt, StringComparison.OrdinalIgnoreCase) ? "true" : "false")" @onclick="() => Set(_in with { KvType = kt })">@kt</button>
+                            <button class="@(_in.KvType.Equals(kt, StringComparison.OrdinalIgnoreCase) ? "on" : "")" aria-pressed="@(_in.KvType.Equals(kt, StringComparison.OrdinalIgnoreCase) ? "true" : "false")" @onclick="() => Set(_in with { KvType = kt, KvTypeV = null })">@kt</button>
                         }
                     </div>
                 </div>
@@ -113,6 +113,8 @@
     private bool _loading = true;
     private double _expertShare;
     private FitInput _in = new(4096, 99, 0, "f16");
+    private int? _keepNgl;   // -ngl steht als Wort im Profil („auto“): bleibt so, solange der Regler unberührt ist
+    private ElementReference _box;
     private int? _port;
     private int? _nextPort;
     private List<LaunchIssue> _issues = new();
@@ -134,15 +136,23 @@
         if (_g != null)
         {
             _in = FitCalc.From(a, _g);
+            if (a.Ngl == null && ProfileDiff.Options(Profile.Args).Any(o => o.Flag == "-ngl")) _keepNgl = _in.Ngl;
             var anat = ModelAnatomyBuilder.Build(_g, a);
             _expertShare = anat.IsMoe && anat.Parameters > 0 ? (double)anat.ExpertParameters / anat.Parameters : 0;
         }
         await CheckAsync();
     }
 
+    // Der Fokus muss im Dialog liegen, sonst kommt Escape nicht an
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { await _box.FocusAsync(); } catch (Exception ex) when (ex is InvalidOperationException or Microsoft.JSInterop.JSException) { }
+    }
+
     private List<string> CurrentArgs()
     {
-        var args = _g != null ? FitCalc.Args(Profile.Args, _in) : Profile.Args.ToList();
+        var args = _g != null ? FitCalc.Args(Profile.Args, _in, _keepNgl) : Profile.Args.ToList();
         if (_port is int p) args = LlamaServerArgs.WithValue(args, "port", p.ToString(CultureInfo.InvariantCulture), "--port");
         return args;
     }

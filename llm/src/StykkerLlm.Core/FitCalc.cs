@@ -4,7 +4,11 @@ namespace StykkerLlm.Core;
 // Experten auf der CPU (--n-cpu-moe) und KV-Cache-Typ der VRAM-Bedarf als Stapel (Gewichte, KV-Cache, Puffer) gegen den
 // freien Grafikspeicher, der CPU-seitige RAM, der größte Kontext, der passt, und die Kommandozeile mit den Werten.
 // Nur Schätzung (VramEstimate): die Oberfläche nennt sie so.
-public sealed record FitInput(int Ctx, int Ngl, int NCpuMoe, string KvType);
+// KvTypeV: Typ der V-Hälfte, wenn das Profil dort einen anderen setzt als bei K; null = wie KvType
+public sealed record FitInput(int Ctx, int Ngl, int NCpuMoe, string KvType, string? KvTypeV = null)
+{
+    public string TypeV => KvTypeV ?? KvType;
+}
 
 public sealed record FitResult(double WeightsGb, double KvGb, double BufGb, double CpuRamGb, double? FreeVramGb, double? FreeRamGb, int? MaxCtx)
 {
@@ -40,23 +44,26 @@ public static class FitCalc
         int ctx = a.Ctx is > 0 ? a.Ctx.Value : (int)Math.Min(g.ContextLength ?? 4096, 32768);
         int ngl = a.Ngl is int n ? Math.Clamp(n, 0, layers + 1) : layers + 1;
         int cpuMoe = a.CpuMoe ? layers : a.NCpuMoe ?? 0;
-        return new FitInput(ctx, ngl, Math.Clamp(cpuMoe, 0, layers), a.CacheTypeK ?? "f16");
+        return new FitInput(ctx, ngl, Math.Clamp(cpuMoe, 0, layers), a.CacheTypeK ?? "f16",
+            (a.CacheTypeV ?? "f16").Equals(a.CacheTypeK ?? "f16", StringComparison.OrdinalIgnoreCase) ? null : a.CacheTypeV ?? "f16");
     }
 
     // expertShare: Anteil der Expertengewichte an allen Parametern (ModelAnatomy), 0 bei dichten Modellen
     public static FitResult Of(GgufInfo g, FitInput i, double? freeVramGb, double? freeRamGb, double expertShare = 0)
     {
         int layers = Math.Max(1, g.BlockCount ?? 1);
-        var est = VramEstimate.Estimate(g, i.Ctx, i.KvType, i.KvType, i.Ngl);
+        var est = VramEstimate.Estimate(g, i.Ctx, i.KvType, i.TypeV, i.Ngl);
         double fileGb = g.FileSize / 1073741824.0;
-        // Experten der ersten n Schichten (auf der GPU) liegen im RAM: ihr Anteil an den Gewichten verlässt die GPU
+        // --n-cpu-moe meint die ersten n Schichten, -ngl legt die letzten auf die GPU: die GPU verlassen nur die Experten der
+        // Schichten, die sonst dort lägen
         double gpuLayers = Math.Clamp(i.Ngl, 0, layers + 1);
-        double movedLayers = Math.Min(i.NCpuMoe, gpuLayers);
+        double movedLayers = Math.Max(0, i.NCpuMoe - (layers + 1 - gpuLayers));
         double moved = expertShare > 0 ? fileGb * expertShare * movedLayers / (layers + 1) : 0;
         double weights = Math.Max(0, est.ModelGb - moved);
-        double cpu = VramEstimate.CpuRamGb(g, i.Ctx, i.KvType, i.KvType, i.Ngl) + moved;
+        double cpu = VramEstimate.CpuRamGb(g, i.Ctx, i.KvType, i.TypeV, i.Ngl) + moved;
         int? maxCtx = freeVramGb is double f ? MaxCtx(g, i, f, expertShare) : null;
-        return new FitResult(weights, est.KvCacheGb, est.ComputeGb, cpu, freeVramGb, freeRamGb, maxCtx);
+        // Der KV-Cache liegt je Schicht dort, wo die Schicht liegt (wie MaxCtx und CpuRamGb)
+        return new FitResult(weights, est.KvCacheGb * gpuLayers / (layers + 1), est.ComputeGb, cpu, freeVramGb, freeRamGb, maxCtx);
     }
 
     // Größter Kontext (auf 1k abgerundet, höchstens das Modellmaximum), bei dem der Rest der Einstellung passt; 0 = keiner
@@ -64,7 +71,7 @@ public static class FitCalc
     {
         var without = Of(g, i with { Ctx = 0 }, null, null, expertShare);
         double room = freeVramGb - without.WeightsGb - without.BufGb;
-        var perToken = ContextFit.KvBytesPerToken(g, i.KvType, i.KvType);
+        var perToken = ContextFit.KvBytesPerToken(g, i.KvType, i.TypeV);
         if (room <= 0 || perToken is not > 0) return 0;
         int layers = Math.Max(1, g.BlockCount ?? 1);
         double gpuShare = Math.Clamp((double)i.Ngl / (layers + 1), 0, 1);
@@ -74,16 +81,17 @@ public static class FitCalc
         return (int)(Math.Floor(Math.Min(tokens, 10_000_000) / ContextFit.Step) * ContextFit.Step);
     }
 
-    // Die Argumente des Profils mit den Reglerwerten (-c, -ngl, --n-cpu-moe, -ctk/-ctv); andere Optionen bleiben, wie sie sind
-    public static List<string> Args(IReadOnlyList<string> args, FitInput i)
+    // Die Argumente des Profils mit den Reglerwerten (-c, -ngl, --n-cpu-moe, -ctk/-ctv); andere Optionen bleiben, wie sie sind.
+    // keepNgl: Startwert des Reglers, wenn das Profil -ngl als Wort setzt („auto“, „all“); unverändert bleibt das Wort stehen
+    public static List<string> Args(IReadOnlyList<string> args, FitInput i, int? keepNgl = null)
     {
         var a = LlamaServerArgs.WithValue(args, "ctx", i.Ctx.ToString(System.Globalization.CultureInfo.InvariantCulture), "-c");
-        a = LlamaServerArgs.WithValue(a, "ngl", i.Ngl.ToString(System.Globalization.CultureInfo.InvariantCulture), "-ngl");
+        if (keepNgl != i.Ngl) a = LlamaServerArgs.WithValue(a, "ngl", i.Ngl.ToString(System.Globalization.CultureInfo.InvariantCulture), "-ngl");
         a = LlamaServerArgs.Without(a, "cpu-moe");
         a = LlamaServerArgs.WithValue(a, "n-cpu-moe", i.NCpuMoe > 0 ? i.NCpuMoe.ToString(System.Globalization.CultureInfo.InvariantCulture) : null, "--n-cpu-moe");
-        bool f16 = i.KvType.Equals("f16", StringComparison.OrdinalIgnoreCase);
-        a = LlamaServerArgs.WithValue(a, "ctk", f16 ? null : i.KvType, "-ctk");
-        a = LlamaServerArgs.WithValue(a, "ctv", f16 ? null : i.KvType, "-ctv");
+        static string? Kv(string t) => t.Equals("f16", StringComparison.OrdinalIgnoreCase) ? null : t;
+        a = LlamaServerArgs.WithValue(a, "ctk", Kv(i.KvType), "-ctk");
+        a = LlamaServerArgs.WithValue(a, "ctv", Kv(i.TypeV), "-ctv");
         return a;
     }
 }

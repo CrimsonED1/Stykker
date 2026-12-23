@@ -64,9 +64,11 @@ public static partial class CrashFix
                     list.Add(new(Strings.CrashRetryCtx(FitCalc.CtxText(smaller)),
                         LlamaServerArgs.WithValue(args, "ctx", smaller.ToString(CultureInfo.InvariantCulture), "-c"), "ctx"));
                 // Mixture of Experts: Experten auf die CPU; dicht: weniger GPU-Schichten
-                if (expertShare > 0 && !a.CpuMoe && layers > 0)
+                // Schichten, die ohnehin auf der CPU liegen, zählen als schon verschoben; liegen alle dort, bleibt nur -ngl
+                int onCpu = Math.Max(a.NCpuMoe ?? 0, a.Ngl is int set ? layers + 1 - Math.Clamp(set, 0, layers + 1) : 0);
+                if (expertShare > 0 && !a.CpuMoe && layers > 0 && onCpu < layers)
                 {
-                    int n = Math.Clamp((a.NCpuMoe ?? 0) + Math.Max(4, layers / 4), 1, layers);
+                    int n = Math.Clamp(onCpu + Math.Max(4, layers / 4), 1, layers);
                     list.Add(new(Strings.CrashRetryMoe(n), LlamaServerArgs.WithValue(args, "n-cpu-moe", n.ToString(CultureInfo.InvariantCulture), "--n-cpu-moe"), "layers"));
                 }
                 else if (layers > 0)

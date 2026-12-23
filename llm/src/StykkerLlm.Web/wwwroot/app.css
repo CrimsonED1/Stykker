@@ -68,6 +68,7 @@ details.menu>div>a,details.menu>div>button{text-align:center}
 input,select,textarea{background:var(--card-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit}
 input:focus,select:focus,textarea:focus{outline:1px solid rgb(var(--acc-rgb)/.6)}
 textarea{width:100%;min-height:90px;font-family:var(--font-mono);font-size:13px}
+.card{overflow-wrap:break-word}.kvals td:last-child{overflow-wrap:anywhere}   /* lange Pfade brechen um statt aus der Karte zu laufen */
 table{width:100%;border-collapse:collapse}th{color:var(--muted);font-weight:400;text-align:left;font-size:12px;background:rgb(var(--ink-rgb)/.05)}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}tr:nth-child(even) td{background:rgb(var(--ink-rgb)/.025)}
 .num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--font-mono)}
@@ -964,6 +965,8 @@ html[data-theme=titan] .hdot{border-radius:0}
 .lost-bar{border-color:rgb(var(--bad-rgb)/.6);background:rgb(var(--bad-rgb)/.08);align-items:flex-start}
 .lost-bar>.ic{color:var(--bad);margin-top:2px}.lost-txt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .lost-txt .log{max-height:160px}
+/* Schmal: Text über die ganze Breite, Knöpfe darunter (nebeneinander blieb dem Text eine Wortbreite) */
+@media(max-width:640px){.lost-bar{flex-wrap:wrap}.lost-bar>.lost-txt{flex:1 1 calc(100% - 40px)}}
 :focus-visible{outline:2px solid rgb(var(--acc-rgb)/.85);outline-offset:2px}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
 html.shell .cmdk{animation:none;box-shadow:none}
@@ -1475,7 +1478,7 @@ html[data-theme=titan] .mdl-verdict{border-radius:0;font-family:var(--font-mono)
 }
 html[data-theme=titan] .dt-be,html[data-theme=titan] .dt-chip,html[data-theme=titan] .dt-opt,html[data-theme=titan] .dt-st i{border-radius:0}
 html[data-theme=titan] .dt-kl{font-family:var(--font-mono)}
-html[data-theme=titan] .dt-kpi .spark{background:none;border:0}html[data-theme=titan] .dt-kpi .spark polyline.line{stroke:var(--acc)}html[data-theme=titan] .dt-kpi .spark .area{fill:rgb(var(--acc-rgb)/.1)}
+html[data-theme=titan] .dt-kpi .spark{background:none;border:0;box-shadow:none;opacity:.3}html[data-theme=titan] .dt-kpi .spark polyline.line{stroke:var(--acc)}html[data-theme=titan] .dt-kpi .spark .area{fill:rgb(var(--acc-rgb)/.1)}
 /* Aufnahme-Detailseite (/recording): Diagramme untereinander in voller Breite, Abschnitte als Bänder (abwechselnd getönt),
    Markierungen als gestrichelte Linien; die Einschätzung trägt ihre Art im Text, die Farbe ist nur Beiwerk */
 .rec-charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:12px 24px;margin-bottom:6px}
@@ -1587,6 +1590,10 @@ html[data-theme=titan] .spark-wrap .lbl{background:var(--disp)}
 }
 /* Rangliste: Platz und Modell bleiben beim waagerechten Scrollen stehen */
 .eval-rank th.eval-pos,.eval-rank td.eval-pos,.eval-rank th.eval-model,.eval-rank td.eval-model{position:sticky;z-index:1;background:linear-gradient(var(--card),var(--card)),var(--bg-bottom)}
+/* Titan: seine Zeilenstreifen sind spezifischer und durchscheinend, die Zahlen liefen durch den Namen. Hier über deckendem Grund */
+html[data-theme=titan] .eval-rank tr td.eval-pos,html[data-theme=titan] .eval-rank tr td.eval-model{--stripe:transparent;background:linear-gradient(var(--stripe),var(--stripe)),linear-gradient(var(--card),var(--card)),var(--bg-bottom)}
+html[data-theme=titan] .eval-rank tr:nth-child(even) td.eval-pos,html[data-theme=titan] .eval-rank tr:nth-child(even) td.eval-model{--stripe:rgb(var(--ink-rgb)/.03)}
+html[data-theme=titan] .eval-rank tr:hover td.eval-pos,html[data-theme=titan] .eval-rank tr:hover td.eval-model{--stripe:rgb(var(--ink-rgb)/.06)}
 .eval-rank .eval-pos{left:0;width:34px;min-width:34px;max-width:34px}
 .eval-rank .eval-model{left:34px;border-right:1px solid var(--line)}
 @media(max-width:640px){.eval-rank td.eval-model{min-width:12ch}.eval-rank td.eval-model .clip{max-width:16ch}}

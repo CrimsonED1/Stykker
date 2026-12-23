@@ -57,6 +57,9 @@ public sealed class ServerWatcher : IDisposable
     // Startsequenz (Platz 4): seit wann der Server lädt, wann er bereit wurde, wann das erste Token kam; ReadySeconds = Dauer
     // vom Prozessstart bis bereit (nur, wenn das Laden beobachtet wurde)
     public DateTime? LoadingSince { get; private set; }
+    private DateTime? _reloadAt;
+    // Beginn der laufenden Startsequenz: Prozessstart, sonst der erste Blick auf das Laden
+    public DateTime? StartedAt => _reloadAt ?? (Info.StartTicks > 0 ? DateTime.FromFileTime(Info.StartTicks) : LoadingSince);
     public DateTime? ReadyAt { get; private set; }
     public DateTime? FirstTokenAt { get; private set; }
     public double? ReadySeconds { get; private set; }
@@ -196,12 +199,20 @@ public sealed class ServerWatcher : IDisposable
     }
 
     // Neue Beschreibung vom Erkennungsdurchlauf (gleicher Host:Port). Wechselt der Prozess, beginnt die Messung neu.
-    public void UpdateInfo(ServerInfo info)
+    // true = ein anderer Prozess als vorher.
+    public bool UpdateInfo(ServerInfo info)
     {
         bool newProcess = info.Pid != Info.Pid || info.StartTicks != Info.StartTicks;
-        if (newProcess) { _memReset = true; IsStrata = null; _strataLast = -1; }
+        if (newProcess)
+        {
+            _memReset = true; IsStrata = null; _strataLast = -1;
+            // Startsequenz von vorn, und nicht mehr online, bis der neue Prozess selbst antwortet
+            Online = false; Loading = false; _fails = 0;
+            LoadingSince = null; _reloadAt = null; ReadyAt = null; FirstTokenAt = null; ReadySeconds = null; ReadyRecorded = false;
+        }
         Info = info;
         SyncChildren(info.Children);
+        return newProcess;
     }
 
     // ── Engines, die LM Studio selbst startet ──
@@ -390,6 +401,7 @@ public sealed class ServerWatcher : IDisposable
         if (loading)
         {
             _fails = 0;
+            if (Online) _reloadAt = LoadingSince = now;   // war bereit und lädt wieder: der nächste Prozess, bevor die Erkennung ihn meldet
             LoadingSince ??= now;
             GoOffline(true);
             return;

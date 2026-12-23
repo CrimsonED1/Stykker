@@ -151,7 +151,7 @@
 @foreach (var s in e.Registry.Servers)
 {
     var sv = s;
-    <ServerCard Model="ServerCardModel.From(sv, e.Recorder.Sessions.FirstOrDefault(r => r.Target == sv.Key), UsualFor(sv), e.Library.FindProfile(sv.Info), recentProxy, e.Sys, gpuFree)" CanWrite="CanWrite && !ro" Flagged="flagged.Contains(sv.Key)"
+    <ServerCard @key="sv" Model="ServerCardModel.From(sv, e.Recorder.Sessions.FirstOrDefault(r => r.Target == sv.Key), UsualFor(sv), e.Library.FindProfile(sv.Info), recentProxy, e.Sys, gpuFree)" CanWrite="CanWrite && !ro" Flagged="flagged.Contains(sv.Key)"
                 Served="px.IsServed(sv.Key)" ProxyRunning="px.Running" SparkAgo="@SparkAgo"
                 OnServe="() => Serve(sv)" OnSave="() => SaveCard(sv)"
                 OnRecord='() => Act(e.Recorder.Sessions.Any(r => r.Target == sv.Key) ? "record.stop" : "record.start", sv.Key)'
@@ -183,7 +183,7 @@
         @foreach (var rs in h.State.Servers)
         {
             var r = rs;
-            <ServerCard Model="ServerCardModel.From(r, hid, hn, h.State.Sys)" CanWrite="CanWrite && !ro" SparkAgo="@SparkAgo"
+            <ServerCard @key="(hid, r.Key)" Model="ServerCardModel.From(r, hid, hn, h.State.Sys)" CanWrite="CanWrite && !ro" SparkAgo="@SparkAgo"
                         OnStop="() => HostStop(hid, r.Key)" OnUnload="m => HostUnload(hid, r.Key, m)" />
         }
     }
@@ -198,7 +198,7 @@
 <div class="card pf-card">
     @if (e.Library.Profiles.Count == 0) { <span class="muted small">@Strings.SavedEmpty</span> }
     <div class="pfs">
-        @foreach (var p in Grouped(e.Library.Profiles))
+        @foreach (var p in ProfileDiff.Grouped(e.Library.Profiles))
         {
             var pr = p;
             var a = LlamaServerArgs.Parse(p.Args);
@@ -1004,6 +1004,7 @@
     // „Start…“ an einer Datei: ein Profil für sie merken und den Passt-Rechner öffnen
     private void StartFromFile(GgufInfo g, string program)
     {
+        if (!CanWrite) return;
         var p = Host.Engine.Library.AddProfile(new HistoryEntry { Program = program, Args = ["-m", g.Path], Name = ServerInfo.ModelName(g.Path), ModelPath = g.Path }, null, DateTime.Now);
         if (p == null) return;
         Host.Engine.Library.Save();
@@ -1053,17 +1054,6 @@
     {
         if (Launcher.RunningFor(p) is { } run) { await JS.InvokeVoidAsync("stykkerScrollTo", "srv-" + run.Info.Port); return; }
         await Start(p);
-    }
-
-    // Varianten direkt unter ihrem Profil, sonst die gespeicherte Reihenfolge
-    private static IEnumerable<Profile> Grouped(IReadOnlyList<Profile> all)
-    {
-        var ids = all.Select(p => p.Id).ToHashSet();
-        foreach (var p in all.Where(p => p.VariantOf is not Guid g || !ids.Contains(g)))
-        {
-            yield return p;
-            foreach (var v in all.Where(v => v.VariantOf == p.Id)) yield return v;
-        }
     }
 
     // Platz 5: Neustart aus dem Kartenmenü (eine Rückfrage im Core) und die Profile für „Swap model…“
