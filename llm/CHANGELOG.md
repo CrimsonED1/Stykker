@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 ### Added
+- **Models without a server:** a Python program that holds a model on the graphics card (speech output, speech recognition,
+  images, training) now shows up under *Also on the GPU* with name, script, graphics memory, GPU load and running time.
 - **Version and commit in view:** the commit the program was built from stands beside the name, with version and date at the
   end of ☰, in Settings, in the log and in bug reports. A `+` marks a build with changes that are not committed.
 - **Effects** (switch in ☰, off in the app window and with reduced motion): moving background, a light running around busy
@@ -158,6 +160,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   (name of the target, host `cloud`), which the monitor did not list before.
 
 ### Changed
+- **Spill warning only on a full card:** *spills … into shared memory* now needs less than 0.5 GB free on the whole card.
+  Windows counts ordinary transfer buffers as shared memory too, which used to raise the warning without any slowdown.
 - **Benchmark page.** A result shows **Read t/s** and **Write t/s** (were "Best prompt t/s" and "Chat t/s"; the Markdown and
   CSV exports use the same names, the CSV columns are now `ReadTokensPerSec` and `WriteTokensPerSec`). A column **vs last**
   compares each test with the last earlier run of the same target: green from +5 %, red from -5 %, grey otherwise. While a

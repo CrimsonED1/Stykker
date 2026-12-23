@@ -91,6 +91,7 @@ public static class StateJson
             WriteTop(w, "vramTop", e.VramTop);
             WriteTop(w, "ramTop", e.RamTop);
             WriteUtilTop(w, e.GpuUtilTop);
+            WriteGpuModels(w, e.GpuModels);
 
             w.WriteStartArray("servers");
             foreach (var sv in e.Servers) WriteServer(w, e, sv, withHistory);
@@ -480,6 +481,26 @@ public static class StateJson
         lock (Notices) Notices.Add(text);
     }
 
+    // Modelle auf der Karte ohne Server-API (GpuModels.cs)
+    private static void WriteGpuModels(Utf8JsonWriter w, IReadOnlyList<GpuModel> models)
+    {
+        w.WriteStartArray("gpuModels");
+        foreach (var m in models)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("pid", m.Pid);
+            w.WriteString("title", m.Title);
+            w.WriteString("detail", m.Detail);
+            w.WriteString("kind", m.Kind.ToString().ToLowerInvariant());
+            Num(w, "vramGb", R2(m.VramGb));
+            Num(w, "maxVramGb", R2(m.MaxVramGb));
+            if (m.GpuPercent is double p) Num(w, "gpuPct", R2(p)); else w.WriteNull("gpuPct");
+            if (m.Port is int port) w.WriteNumber("port", port); else w.WriteNull("port");
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+    }
+
     private static void WriteTop(Utf8JsonWriter w, string name, IReadOnlyList<(string Name, double Gb)> top)
     {
         w.WriteStartArray(name);
@@ -635,7 +656,7 @@ public static class StateJson
         NumN(w, "commitGb", s.CommitGb);
         NumN(w, "cpu", s.CpuPercent);
         NumN(w, "modelFileGb", s.ModelFileGb);
-        NumN(w, "spillGb", ServerWatcher.SpillGb(s.Models, s.SharedGb));
+        NumN(w, "spillGb", ServerWatcher.SpillGb(s.Models, s.SharedGb, e.Gpu?.FreeGb));
         w.WriteNumber("queue", s.QueueCount ?? 0);
         // Spekulatives Decoding: nur wenn der Server überhaupt Entwürfe zählt (sonst 0/0, und die Oberflächen zeigen nichts)
         NumN(w, "specDrafted", s.SpecActive ? s.Spec.Drafted : null);
@@ -831,6 +852,8 @@ public sealed class StateSnapshot
     public List<(string Name, double Gb)> VramTop { get; init; } = new();
     public List<(string Name, double Gb)> RamTop { get; init; } = new();
     public List<(string Name, double Percent)> GpuUtilTop { get; init; } = new();
+    // Modelle auf der Karte ohne Server-API: Name und Grafikspeicher
+    public List<(string Name, double Gb)> GpuModels { get; init; } = new();
     // Laufwerke (wie in StateJson.WriteDisks); null, wenn der Server keine lesen kann. Die Verlaufspunkte nur mit Verlauf.
     public DiskSample? Disks { get; set; }
     public List<ProcessIoRow> DiskProcesses { get; set; } = new();
@@ -880,6 +903,7 @@ public sealed class StateSnapshot
             VramTop = Top(r, "vramTop"),
             RamTop = Top(r, "ramTop"),
             GpuUtilTop = UtilTop(r, "gpuUtilTop"),
+            GpuModels = J.Arr(r, "gpuModels").Select(m => (J.Str(m, "title") ?? "", J.Dbl(m, "vramGb"))).ToList(),
             Proxy = ReadProxy(J.Obj(r, "proxy")),
             Recording = ReadRecording(J.Obj(r, "recording")),
             Access = ReadAccess(J.Obj(r, "access")),

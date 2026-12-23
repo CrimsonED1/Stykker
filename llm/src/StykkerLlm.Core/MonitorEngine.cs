@@ -60,6 +60,10 @@ public sealed class MonitorEngine : IDisposable
     // GPU-Auslastung je Prozess in Prozent (alle 5 s, Hintergrund-Task) – für die Liste in den GPU-Details
     private volatile List<(string Name, double Percent)> _gpuUtilTop = new();
     public IReadOnlyList<(string Name, double Percent)> GpuUtilTop => _gpuUtilTop;
+    // Modelle auf der Karte ohne Server-API, z. B. eine Sprachausgabe als Python-Skript (alle 5 s, Hintergrund-Task)
+    private readonly GpuModelWatch _gpuModelWatch;
+    private volatile IReadOnlyList<GpuModel> _gpuModels = Array.Empty<GpuModel>();
+    public IReadOnlyList<GpuModel> GpuModels => _gpuModels;
     // Laufwerke (jede Sekunde; die Raten brauchen zwei Abtastungen) und die Prozesse mit dem meisten Platten-E/A (alle 5 s)
     public DiskSample? Disks { get; private set; }
     // Netzwerk-Durchsatz aller Adapter (mit den Laufwerken jede Sekunde; der erste Wert kommt mit der zweiten Messung)
@@ -130,6 +134,7 @@ public sealed class MonitorEngine : IDisposable
         SimWorld? simulation = null, Func<int, RouterProxy>? proxyFactory = null, bool readOnly = false)
     {
         Platform = platform; Paths = paths; Settings = settings; Simulation = simulation; ReadOnly = readOnly;
+        _gpuModelWatch = new GpuModelWatch(platform);
         _now = now ?? (() => DateTime.Now);
         _ownsHttp = http == null;
         _http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
@@ -444,12 +449,16 @@ public sealed class MonitorEngine : IDisposable
             if (!_procBusy && (now - _lastProcQuery).TotalSeconds >= 5)
             {
                 _lastProcQuery = now;
+                var serverPids = servers.SelectMany(s => s.Info.Children.Select(c => c.Pid).Append(s.Info.Pid ?? 0))
+                    .Concat(Registry.Launches.Select(l => l.Pid)).Where(p => p > 0).ToHashSet();
                 _procBusy = true;   // Platzhalter-Abfrage (PDH) nicht auf dem UI-Thread
                 _ = Task.Run(() =>
                 {
                     try { if (Platform.ReadGpuTop(Math.Clamp(Settings.GpuTopCount > 0 ? Settings.GpuTopCount : 8, 3, 32)) is { } top) _vramTop = top.ToList(); }
                     catch { }
                     try { _gpuUtilTop = Platform.ReadGpuUtilTop(64)?.ToList() ?? new(); }
+                    catch { }
+                    try { _gpuModels = _gpuModelWatch.Update(Platform.ReadGpuProcesses(), serverPids); }
                     catch { }
                     try { _ramTop = Platform.ReadRamTop(12)?.ToList() ?? new(); }
                     catch { }

@@ -43,6 +43,8 @@ public sealed record GpuSample(string Name, double Util, double MemUsedGb, doubl
     double MemUtil, double GfxMhz, double GfxMaxMhz, double MemMhz, double MemMaxMhz, ulong ThrottleBits, PcieInfo? Pcie = null)
 {
     public double MemFreeGb => MemTotalGb - MemUsedGb;
+    // Freier Speicher der ganzen Karte; null, wenn die Karte ihn nicht meldet
+    public double? FreeGb => MemTotalGb > 0 ? Math.Max(0, MemFreeGb) : null;
 
     // Drosselgründe als Text (Leerlauf und Anzeigetakt zählen nicht als Drosselung)
     public string ThrottleText()
@@ -115,6 +117,9 @@ public interface IPlatform : IDisposable
     string? GpuDriver => null;
     // größte VRAM-Belegungen je Prozess (teuer: höchstens alle paar Sekunden)
     IReadOnlyList<(string Name, double Gb)>? ReadGpuTop(int count);
+    // Grafikspeicher und Auslastung je PID aus der letzten Lesung von ReadGpuTop/ReadGpuUtilTop (fragt die Zähler nicht noch
+    // einmal ab). null = nicht verfügbar (Standard).
+    IReadOnlyList<GpuProcessRow>? ReadGpuProcesses() => null;
     // größte RAM-Belegungen (Working Set) je Programm, gleichnamige Prozesse zusammengefasst. Standard: nicht verfügbar.
     IReadOnlyList<(string Name, double Gb)>? ReadRamTop(int count) => null;
     // GPU-Auslastung je Prozess in Prozent (über alle Engines summiert), größte zuerst. Standard: nicht verfügbar.

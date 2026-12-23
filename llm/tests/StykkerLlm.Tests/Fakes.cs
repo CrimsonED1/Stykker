@@ -56,6 +56,8 @@ internal sealed class FakePlatform : IPlatform
     public SystemSample? SystemValues { get; set; }   // Systemwerte (RAM frei) für die Vorprüfung; null = nicht gemessen
     public SystemSample? ReadSystem() => SystemValues;
     public IReadOnlyList<(string Name, double Gb)>? ReadGpuTop(int count) => null;
+    public List<GpuProcessRow>? GpuProcesses { get; set; }
+    public IReadOnlyList<GpuProcessRow>? ReadGpuProcesses() => GpuProcesses?.ToList();
     // GPU-Auslastung je Prozess (S4: die Liste im GPU-Details kommt aus dem Zustand, nicht aus einer eigenen Messung)
     public IReadOnlyList<(string Name, double Percent)> GpuUtilTop { get; set; } = Array.Empty<(string, double)>();
     public IReadOnlyList<(string Name, double Percent)> ReadGpuUtilTop(int count) => GpuUtilTop;
