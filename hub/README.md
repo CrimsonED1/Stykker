@@ -28,6 +28,7 @@ The hub is the single address for the Stykker tools of this machine: `/hub` on t
 - **Colours.** Each module has its own symbol and colour (`--m-…` in `wwwroot/hub.css`), the same in the bar and on its tile.
 - **Devices.** Network access, the code and QR code, waiting devices, the device list and the services are a page of their own, `#devices`, behind the button "Devices" in the bar. The button is there only on this PC. A waiting device shows as a number on the button and as a line on the overview.
 - **Frame.** A chosen module opens in a frame below the bar. The choice is kept in the address (`#sys`), so a reload stays on the same module. A service that does not answer is not put in the frame: the hub says so in its place, with "Try again", and shows the service once it answers.
+- **Which version runs.** The bar shows the commit the hub was built from and its date (`4f7da3a · 23 Dec`), the line under the overview adds the version and the time. A `+` after the commit means the build contains changes that were not committed. If the hub is replaced while the page is open, the bar offers "New version, reload". SYS shows the same at the end of each page, StykkerLLM at the end of ☰ and in its settings.
 - **No connection.** When the hub itself does not answer, the page keeps the last state, the bar shows "Not connected", and the page asks again every 3 seconds. A page in the background asks nothing.
 - **Modules** come from `%APPDATA%\Stykker\stykker.json`:
 

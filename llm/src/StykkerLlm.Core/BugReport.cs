@@ -63,7 +63,7 @@ public static partial class BugReport
     public static string Environment(string? gpu = null)
     {
         var sb = new StringBuilder();
-        sb.Append("StykkerLLM ").Append(AppLog.Version()).Append('\n');
+        sb.Append("StykkerLLM ").Append(AppLog.Build.Text).Append('\n');
         sb.Append("OS ").Append(System.Runtime.InteropServices.RuntimeInformation.OSDescription)
           .Append(' ').Append(System.Runtime.InteropServices.RuntimeInformation.OSArchitecture).Append('\n');
         sb.Append(".NET ").Append(System.Environment.Version).Append(" · ").Append(System.Environment.ProcessorCount).Append(" threads\n");

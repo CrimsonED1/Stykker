@@ -203,6 +203,8 @@ app.MapGet("/hub/window", (HttpContext context) =>
     return Results.Redirect(target);
 });
 app.MapGet("/manifest.webmanifest", () => WebFile("manifest.webmanifest", "application/manifest+json"));
+// Welcher Stand läuft (Leiste und Übersicht); die Module im Prozess kommen aus demselben Build
+var build = Stykker.Shared.BuildInfo.Of(typeof(HudService).Assembly);
 app.MapGet("/api/hub", async (HttpContext context) =>
 {
     var host = context.Request.Host.Host;
@@ -232,7 +234,7 @@ app.MapGet("/api/hub", async (HttpContext context) =>
     var list = answers.Where(a => a.id == HubModules.MonitorId)
         .Concat(inProcess)
         .Concat(answers.Where(a => a.id != HubModules.MonitorId && modules.All.All(m => m.Info.Id != a.id)));
-    return Results.Json(new { modules = list });
+    return Results.Json(new { modules = list, build = new { label = build.Label, text = build.Text, tip = build.Tip } });
 });
 
 // ── Zugang verwalten: Netzschalter, Code, Geräte. Nur an dieser Maschine und nur von der eigenen Seite. ──

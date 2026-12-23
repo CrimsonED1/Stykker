@@ -19,4 +19,28 @@
     <ProjectReference Include="..\Stykker.Pairing\Stykker.Pairing.csproj" />
   </ItemGroup>
 
+  <!-- Der Commit dieses Builds als Assembly-Metadaten (gelesen von BuildInfo.cs). Nur hier: jedes Werkzeug bringt diese
+       Datei mit, und ein neuer Commit übersetzt so nur dieses Projekt neu. Ohne git (Quellen als ZIP) fehlen die Angaben,
+       der Build läuft trotzdem. Das %-Zeichen des Formats muss in einer .cmd-Datei doppelt stehen, in sh nicht. -->
+  <Target Name="StykkerBuildCommit" BeforeTargets="GetAssemblyAttributes">
+    <PropertyGroup>
+      <_StykkerPct>%25</_StykkerPct>
+      <_StykkerPct Condition="'$(OS)' == 'Windows_NT'">%25%25</_StykkerPct>
+    </PropertyGroup>
+    <Exec Command="git log -1 &quot;--format=$(_StykkerPct)h $(_StykkerPct)cI&quot;" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_StykkerCommit" />
+      <Output TaskParameter="ExitCode" PropertyName="_StykkerGitExit" />
+    </Exec>
+    <!-- Geänderte Dateien ohne Commit; neue, unbekannte Dateien zählen nicht. Ohne Sperre, damit es keinem git in die Quere kommt. -->
+    <Exec Condition="'$(_StykkerGitExit)' == '0'" Command="git --no-optional-locks status --porcelain --untracked-files=no" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_StykkerChanges" />
+    </Exec>
+    <ItemGroup Condition="'$(_StykkerGitExit)' == '0'">
+      <AssemblyMetadata Include="StykkerCommit" Value="$(_StykkerCommit)" />
+      <AssemblyMetadata Include="StykkerChanges" Value="true" Condition="'$(_StykkerChanges)' != ''" />
+    </ItemGroup>
+  </Target>
+
 </Project>

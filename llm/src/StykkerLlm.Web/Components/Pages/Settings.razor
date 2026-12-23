@@ -112,7 +112,7 @@
 <div class="card">
     <h2>@Strings.AboutTitle</h2>
     <table>
-        <tr><th>@Strings.AboutVersion</th><td>@Version</td></tr>
+        <tr><th>@Strings.AboutVersion</th><td title="@AppLog.Build.Tip">@AppLog.Build.Text</td></tr>
         <tr><th>@Strings.AboutDataDir</th><td class="muted">@Paths.Root</td></tr>
         <tr><th>@Strings.AboutLogsDir</th><td class="muted">@Paths.LogsDir</td></tr>
         <tr><th>@Strings.AboutServer</th><td>StykkerLLM-Server · http://127.0.0.1:@Actions.ServerPort</td></tr>
@@ -157,9 +157,6 @@
     }
 
     public void Dispose() => _t?.Dispose();
-
-    private static string Version =>
-        typeof(EngineHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "?";
 
     private static string Key(string url)
     {

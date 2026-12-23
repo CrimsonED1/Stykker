@@ -8,6 +8,8 @@
 /* Keine Antwort (sys.js, SysStale): ein schmaler Streifen über der Seite */
 .sys-stale{margin:0 0 10px;padding:8px 12px;border:1px solid var(--warn);border-radius:var(--radius);color:var(--ink);background:color-mix(in srgb,var(--warn) 12%,transparent);font-size:var(--t-sm)}
 .sys-note .more{display:none}
+/* Der laufende Stand (Version und Commit) am Ende jeder Seite */
+.sys-ver{margin:0;padding:0 18px 12px;text-align:right;font-family:var(--font-mono);font-size:var(--t-xs);color:var(--muted)}
 
 /* Die Liste hat zehn Spalten: Zeichen, Name, PID, CPU, Speicher, GPU, VRAM und Threads, Zustand, CPU-Zeit, Aktionen.
    Die Aktionen sind die zehnte Spalte; die Priorität steht als kleines Zeichen neben dem Namen, wenn sie nicht Normal ist. */

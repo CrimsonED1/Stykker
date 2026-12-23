@@ -39,7 +39,7 @@
             <button class="icon" title="@Strings.BtnForward" aria-label="@Strings.BtnForward" @onclick="GoForward">→</button>
         </div>
     }
-    <div class="brand"><span class="logo" title="@Strings.ConnOnTip">◆</span> STYKKER <span class="acc">LLM</span><span class="conn-word" role="status">@Strings.ConnOff</span></div>
+    <div class="brand"><span class="logo" title="@Strings.ConnOnTip">◆</span> STYKKER <span class="acc">LLM</span><span class="conn-word" role="status">@Strings.ConnOff</span><span class="ver" title="@AppLog.Build.Tip">@AppLog.Build.Label</span></div>
     @if (InMore)
     {
         <span class="here muted">@PageName()</span>
@@ -141,6 +141,7 @@
                             aria-pressed="@(_notify == "on" ? "true" : "false")" disabled="@(_notify == "unsupported")" @onclick="ToggleNotify"><Icon Name="e-crash" Class="sm" /> @Strings.NotifyLabel</button>
                 }
             </div>
+            <span class="ver" title="@AppLog.Build.Tip">@Strings.AboutVersion @AppLog.Build.Text</span>
         </div>
     </details>
 </header>
