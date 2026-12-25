@@ -27,6 +27,7 @@ Die Zentrale ist die eine Adresse für die Stykker-Werkzeuge dieser Maschine: `/
 - **Übersicht.** Ohne gewähltes Modul zeigt die Zentrale diesen PC live (Prozessor, Grafik, Speicher mit Kurve, Netz und Datenträger; ein Klick öffnet den Monitor) und darunter je Modul eine Kachel mit seinen Werten und Aktionen (etwa ein Schalter je Monitor). Module laufen immer; ein Zustand erscheint nur, wenn etwas nicht stimmt.
 - **Frame.** Ein gewähltes Modul öffnet sich im Frame unter der Leiste. Die Wahl steht in der Adresse (`#sys`); ein Neuladen bleibt also beim selben Modul. Ein Dienst, der nicht antwortet, kommt nicht in den Frame: an seiner Stelle steht ein Hinweis mit „Try again“, und sobald er antwortet, erscheint er.
 - **Keine Verbindung.** Antwortet die Zentrale selbst nicht, bleibt der letzte Stand stehen, die Leiste zeigt „Not connected“, und die Seite fragt alle 3 Sekunden nach. Eine Seite im Hintergrund fragt nichts.
+- **MiniApps öffnen sich in Edge.** Das Fenster zeichnet ohne Grafikkarte; für Spiele ist das zu langsam. Ein fremder Dienst mit der Id `miniapps` oder einer Adresse unter `/miniapps` öffnet sich darum in Microsoft Edge, wenn man ihn im Fenster wählt (ohne Edge im Standardbrowser). Im Browser, am Handy und in einem Fenster mit `--gpu` gilt sein `kind` wie bei jedem anderen Dienst.
 - **Module** kommen aus `%APPDATA%\Stykker\stykker.json`:
 
   ```json

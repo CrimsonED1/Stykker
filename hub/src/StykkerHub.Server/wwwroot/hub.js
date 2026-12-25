@@ -54,6 +54,18 @@
     return modules.some(function (m) { return m.id === id; }) ? id : "";
   }
 
+  // Das Fenster StykkerHub zeichnet ohne Grafikkarte (?shell=1), die Spiele der MiniApps ruckeln darin. Dort öffnet sie
+  // deshalb Edge ("window:edge <Adresse>" an StykkerHub.UI). Im Browser, am Handy und mit --gpu bleiben sie im Frame.
+  var params = new URLSearchParams(location.search);
+  var noGpuWindow = params.has("window") && params.has("shell")
+    && !!window.external && typeof window.external.sendMessage === "function";
+  function opensInEdge(m) {
+    if (!noGpuWindow || !m || !m.external) return false;
+    try { return m.id === "miniapps" || /^\/miniapps(\/|$)/i.test(new URL(m.url, location.href).pathname); }
+    catch (e) { return false; }
+  }
+  function openInEdge(m) { window.external.sendMessage("window:edge " + m.url); }
+
   // Eigene Module zeigen sich im Frame ohne eigene Marke und im Thema der Zentrale; ein fremder Dienst bleibt, wie er ist.
   function frameAddress(module) {
     if (module.external) return module.url;
@@ -82,7 +94,7 @@
       var box = iconBox(m.id in ICONS ? m.id : "ext");
       if (trouble) box.append(el("i", { class: "flag " + trouble }));   // nur, wenn etwas ist: grüne Punkte überall sagten nichts
       button.append(box, el("span", { class: "t" }, m.name));
-      button.title = !m.up ? m.name + " does not answer" : trouble ? m.name + ": " + tileOf[m.id].tile.headline : m.kind === "link" ? m.name + " (opens in a new tab)" : m.name;
+      button.title = !m.up ? m.name + " does not answer" : trouble ? m.name + ": " + tileOf[m.id].tile.headline : opensInEdge(m) ? m.name + " (opens in Edge)" : m.kind === "link" ? m.name + " (opens in a new tab)" : m.name;
       if (m.id === id) button.setAttribute("aria-current", "page");
       nav.append(button);
     });
@@ -119,7 +131,9 @@
       top.append(pill);
     }
     if (canOpen) {
-      var tab = el("a", { class: "tab", href: m.url, target: "_blank", rel: "noopener", title: "Open " + m.name + " in a new tab", "aria-label": "Open " + m.name + " in a new tab" });
+      var where = opensInEdge(m) ? " in Edge" : " in a new tab";
+      var tab = el("a", { class: "tab", href: m.url, target: "_blank", rel: "noopener", title: "Open " + m.name + where, "aria-label": "Open " + m.name + where });
+      if (opensInEdge(m)) tab.addEventListener("click", function (e) { e.preventDefault(); openInEdge(m); });
       tab.append(icon("out"));
       top.append(tab);
     }
@@ -349,6 +363,11 @@
 
   function show() {
     var id = selected();
+    // Eine gemerkte Adresse (#miniapps) lädt im Fenster nicht doch den Frame: dann die Übersicht
+    if (id && opensInEdge(modules.filter(function (m) { return m.id === id && m.up; })[0])) {
+      history.replaceState(null, "", location.pathname + location.search);
+      id = "";
+    }
     var module = modules.filter(function (m) { return m.id === id; })[0];
     // Ein Dienst, der nicht antwortet, kommt nicht in den Frame (dort stünde nur die Fehlerseite des Browsers), sondern
     // ein Hinweis mit "Try again". Sobald er antwortet (Abruf alle 15 s), erscheint er von selbst.
@@ -797,9 +816,10 @@
     if (!button) return;
     // Ein Dienst der Art "link" verbietet das Einbetten: er öffnet sich in einem neuen Tab, die Zentrale bleibt, wo sie ist
     var target = modules.filter(function (m) { return m.id === button.dataset.id; })[0];
+    if (target && target.up && opensInEdge(target)) { openInEdge(target); return; }
     if (target && target.kind === "link") { window.open(target.url, "_blank", "noopener"); return; }
     location.hash = button.dataset.id;
-    if (!button.dataset.id) history.replaceState(null, "", location.pathname);
+    if (!button.dataset.id) history.replaceState(null, "", location.pathname + location.search);   // ?window und ?shell überstehen so ein Neuladen
     show();
   });
   window.addEventListener("hashchange", show);

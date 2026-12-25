@@ -191,6 +191,9 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
                         SendMessage(window.WindowHandle, WM_NCLBUTTONDOWN, HTCAPTION, IntPtr.Zero);
                     }
                     return;
+                case var m when m.StartsWith("window:edge ", StringComparison.Ordinal):
+                    OpenInEdge(m["window:edge ".Length..]);
+                    return;
                 case var m when m.StartsWith("window:resize ", StringComparison.Ordinal):
                     // Rand des randlosen Fensters: Windows vergrößert selbst (WM_NCLBUTTONDOWN mit HTLEFT … HTBOTTOMRIGHT)
                     if (OperatingSystem.IsWindows() && !window.Maximized && ResizeHit(m["window:resize ".Length..]) is { } hit)
@@ -208,6 +211,24 @@ internal sealed class HubWindow(Options opt, EventWaitHandle openSignal)
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { }
+    }
+
+    // Eine Seite, die die Grafikkarte braucht (MiniApps), in Edge statt in diesem Fenster. Nur http und https: die Adresse
+    // kommt aus der Seite. Ohne Edge öffnet sie der Standardbrowser.
+    private static void OpenInEdge(string address)
+    {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
+        try
+        {
+            // Über die Shell: sie findet msedge.exe in den „App Paths“, auch ohne Eintrag im PATH
+            if (OperatingSystem.IsWindows())
+            {
+                using var edge = Process.Start(new ProcessStartInfo("msedge.exe", uri.AbsoluteUri) { UseShellExecute = true });
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or FileNotFoundException) { }
+        ToolHost.OpenBrowser(uri.AbsoluteUri);
     }
 
     private void Quit()
