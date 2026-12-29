@@ -102,15 +102,21 @@ public sealed class MediaRequest
     public string Image { get; set; } = "";
     public string EndImage { get; set; } = "";
     public string RefAudio { get; set; } = "";
+    public string VoiceId { get; set; } = "";     // gespeicherte Stimme statt RefAudio und RefText
+    public bool Loop { get; set; }                // Video: das Startbild ist auch das Endbild
+    public int Count { get; set; } = 1;           // Geräusche: so viele Fassungen, das Modell lädt nur einmal
     public bool IgnoreMemory { get; set; }
 
     public MediaRequest Copy() => (MediaRequest)MemberwiseClone();
 }
 
+public sealed record MediaVersion(string File, long Seed, long Bytes);
+
 // Ein Ergebnis im Datenordner: media\<Id>\result.json und daneben die Datei
 public sealed class MediaResult
 {
     public string Id { get; set; } = "";
+    public string Name { get; set; } = "";        // vom Nutzer, sonst leer
     public string ModelName { get; set; } = "";
     public string Family { get; set; } = "";
     public MediaRequest Request { get; set; } = new();
@@ -120,11 +126,15 @@ public sealed class MediaResult
     public string Error { get; set; } = "";
     public string File { get; set; } = "";
     public long Bytes { get; set; }
+    // Nur bei mehreren Fassungen; File ist dann die erste
+    public List<MediaVersion> Versions { get; set; } = new();
     // Die Hinweisdatei, die dieser Auftrag angelegt hat: nach einem Absturz räumt der nächste Start sie weg
     public string BusyFile { get; set; } = "";
 
     [JsonIgnore] public MediaKind Kind => MediaFamily.KindOf(Family);
-    [JsonIgnore] public string Url => $"/media/{Id}/{File}";
+    [JsonIgnore] public IReadOnlyList<MediaVersion> Files =>
+        Versions.Count > 0 ? Versions : File.Length > 0 ? new[] { new MediaVersion(File, Request.Seed, Bytes) } : Array.Empty<MediaVersion>();
+    public string UrlOf(MediaVersion v) => $"/media/{Id}/{v.File}";
 }
 
 internal static class MediaJson

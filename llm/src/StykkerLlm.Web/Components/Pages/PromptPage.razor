@@ -21,7 +21,7 @@ else if (!Viewer.CanWrite)
 }
 else if (Media is { } media)
 {
-    <MediaPanel Model="media" Target="TargetSelect" />
+    <MediaPanel Model="media" Target="TargetSelect" OnModel="@(id => ServerKey = MediaStudio.TargetPrefix + id)" />
 }
 else
 {

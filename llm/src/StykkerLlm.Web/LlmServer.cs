@@ -171,6 +171,7 @@ public static class LlmServer
         // der globale Launcher (ohne Browser-Sitzung); der Launcher je Sitzung ist scoped und darf hier nicht geholt werden
         var launcher = app.Services.GetRequiredService<ActionContext>().Launcher;
         var media = app.Services.GetRequiredService<MediaStudio>();
+        media.Finished += r => engineHost.Done.Media(r, DateTime.Now);
         engineHost.StartProfile = launcher.StartProfileAsync;
         engineHost.UnloadServer = launcher.UnloadIfIdleAsync;   // Leerlauf-Entladen
         var gate = new AccessGate(engineHost.Access, engineHost.Key, port, () => ThemeCatalog.Find(engineHost.Engine.Settings.Theme), hostRule,
@@ -467,7 +468,7 @@ public static class LlmServer
         {
             if (media.FileOf(id, file) is not { } path) return Results.NotFound();
             ctx.Response.Headers.XContentTypeOptions = "nosniff";
-            return Results.File(path, MediaStudio.ContentType(file), dl == null ? null : $"{id}{Path.GetExtension(file)}", enableRangeProcessing: true);
+            return Results.File(path, MediaStudio.ContentType(file), dl == null ? null : media.DownloadName(id, file), enableRangeProcessing: true);
         });
 
         // Das gemeinsame Design-System unter /ds (wie in StykkerSYS): die Hardware-Bausteine und ihre Stile kommen von dort.

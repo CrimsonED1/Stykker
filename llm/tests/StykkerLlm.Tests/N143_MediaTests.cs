@@ -212,6 +212,124 @@ public class N143_MediaTests
         Assert.IsFalse(File.Exists(own));
     }
 
+    // Rechnet so viele Fassungen, wie der Auftrag will, höchstens max; danach Fehler
+    private static MediaStudio.Runner Versions(int max = 9) => async (_, _, dir, _, onLine, ct) =>
+    {
+        var q = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "job.json"))).RootElement.GetProperty("request");
+        int count = q.GetProperty("count").GetInt32();
+        long seed = q.GetProperty("seed").GetInt64();
+        for (int i = 1; i <= Math.Min(count, max); i++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(dir, $"result-{i}.wav"), "RIFF" + i, ct);
+            onLine($"{{\"file\":\"result-{i}.wav\",\"seed\":{seed + i - 1}}}");
+        }
+        return new AgentProcessOutcome(count > max ? 1 : 0, false, false, "");
+    };
+
+    [TestMethod]
+    public async Task Versions_AreAllSaved_AndOneCanBeKept()
+    {
+        var s = Studio(Versions());
+        var m = Sound();
+        s.SaveModel(m);
+        var r = await Finish(s, new MediaRequest { ModelId = m.Id, Text = "x", Seed = 7, Count = 9 });
+        Assert.AreEqual((4, "result-1.wav", "done"), (r.Files.Count, r.File, r.Status));
+        CollectionAssert.AreEqual(new long[] { 7, 8, 9, 10 }, r.Files.Select(v => v.Seed).ToArray());
+        Assert.IsTrue(s.Rename(r.Id, "  Tür:  auf "));
+        Assert.AreEqual("Tür- auf-3.wav", s.DownloadName(r.Id, "result-3.wav"));
+
+        Assert.IsFalse(s.KeepOnly(r.Id, "job.json"));
+        Assert.IsTrue(s.KeepOnly(r.Id, "result-3.wav"));
+        var again = Studio(Versions());
+        var kept = again.Results.Single();
+        Assert.AreEqual((1, "result-3.wav", 9L, "Tür: auf"), (kept.Files.Count, kept.File, kept.Request.Seed, kept.Name));
+        Assert.IsNotNull(again.FileOf(r.Id, "result-3.wav"));
+        Assert.IsNull(again.FileOf(r.Id, "result-1.wav"));
+        Assert.AreEqual("Tür- auf.wav", again.DownloadName(r.Id, "result-3.wav"));
+        Assert.AreEqual(1, Directory.GetFiles(Path.Combine(_dir, "data", "media", r.Id), "*.wav").Length);
+    }
+
+    [TestMethod]
+    public async Task Versions_FinishedBeforeAnError_Stay()
+    {
+        var s = Studio(Versions(max: 2));
+        var m = Sound();
+        s.SaveModel(m);
+        var r = await Finish(s, new MediaRequest { ModelId = m.Id, Text = "x", Count = 3 });
+        Assert.AreEqual(("done", 2), (r.Status, r.Files.Count));
+        Assert.IsTrue(r.Error.Length > 0, "der Grund steht dabei");
+    }
+
+    [TestMethod]
+    public async Task Voice_FromAResult_SpeaksWithACopyingModel()
+    {
+        var s = Studio(Makes());
+        var design = Sound();
+        design.Family = MediaFamily.QwenDesign;
+        var clone = Sound();
+        clone.Family = MediaFamily.QwenClone;
+        s.SaveModel(design);
+        s.SaveModel(clone);
+        var r = await Finish(s, new MediaRequest { ModelId = design.Id, Text = "Guten Morgen", Voice = "warm" });
+        Assert.IsNull(s.SaveVoiceFrom(r.Id, "  ").Id);
+        var (id, message) = s.SaveVoiceFrom(r.Id, "Anna");
+        Assert.IsNotNull(id, message);
+        Assert.IsNull(s.SaveVoiceFrom(r.Id, "anna").Id, "der Name ist vergeben");
+        s.Delete(r.Id);
+
+        var again = Studio(Makes());
+        var v = again.Voices.Single();
+        Assert.AreEqual(("Anna", "Guten Morgen"), (v.Name, v.Text));
+        Assert.IsNotNull(again.FileOf(MediaStudio.VoicesDir, v.File));
+        Assert.IsNull(again.FileOf(MediaStudio.VoicesDir, "voices.json"));
+        var spoken = await Finish(again, new MediaRequest { ModelId = clone.Id, Text = "Gute Nacht", VoiceId = v.Id });
+        Assert.AreEqual(("done", "voice.wav", "Guten Morgen"), (spoken.Status, spoken.Request.RefAudio, spoken.Request.RefText));
+        Assert.IsTrue(again.RemoveVoice(v.Id));
+        Assert.AreEqual(Strings.MediaVoiceGone, again.Start(new MediaRequest { ModelId = clone.Id, Text = "x", VoiceId = v.Id }).Message);
+    }
+
+    [TestMethod]
+    public async Task Voice_FromAnUpload_NeedsItsWords()
+    {
+        var s = Studio(Makes());
+        var up = (await s.SaveUploadAsync(new MemoryStream(new byte[] { 1 }), "me.mp3", audio: true))!;
+        Assert.IsNull(s.SaveVoiceUpload(up, "Me", " ").Id);
+        Assert.IsNull(s.SaveVoiceUpload("../../m", "Me", "hi").Id);
+        Assert.IsNotNull(s.SaveVoiceUpload(up, "Me", "hi").Id);
+        Assert.IsTrue(s.Voices.Single().File.EndsWith(".mp3"));
+    }
+
+    [TestMethod]
+    public async Task Loop_EndsOnTheStartImage()
+    {
+        string[] f = { "low", "te", "vae" };
+        var m = new MediaModel { Name = "Wan", Family = MediaFamily.WanImage, Python = Touch("py.exe"), ModelPath = Touch("high"), LowNoise = Touch(f[0]), TextEncoder = Touch(f[1]), Vae = Touch(f[2]) };
+        Touch("comfy", "main.py");
+        m.ComfyDir = Path.Combine(_dir, "comfy");
+        var s = Studio(Makes());
+        s.SaveModel(m);
+        MediaResult? told = null;
+        s.Finished += r => told = r;
+        var up = (await s.SaveUploadAsync(new MemoryStream(new byte[] { 1 }), "a.png", audio: false))!;
+        var r = await Finish(s, new MediaRequest { ModelId = m.Id, Text = "x", Image = up, Loop = true });
+        Assert.AreEqual(("start.png", "start.png"), (r.Request.Image, r.Request.EndImage));
+        for (int i = 0; i < 50 && told == null; i++) await Task.Delay(20);
+        Assert.AreSame(r, told);
+    }
+
+    [TestMethod]
+    public void DoneMessage_OnlyForVideosAndLongJobs()
+    {
+        var done = new DoneEvents();
+        var now = new DateTime(2026, 1, 1);
+        done.Media(new MediaResult { Family = MediaFamily.MossSound, Status = "done", TookSeconds = 20 }, now);
+        Assert.IsNull(done.Last);
+        done.Media(new MediaResult { Family = MediaFamily.WanImage, Status = "done", TookSeconds = 354, Request = new() { Text = "A cat" } }, now);
+        Assert.AreEqual(("Stykker LLM: video finished", "A cat · took 5 min 54 s"), (done.Last!.Title, done.Last.Body));
+        done.Media(new MediaResult { Family = MediaFamily.WanImage, Status = "error", Error = "out of memory", TookSeconds = 9 }, now);
+        Assert.AreEqual("Stykker LLM: video failed", done.Last.Title);
+    }
+
     [TestMethod]
     public async Task ServerEnd_StopsTheJob_AndRemovesTheBusyFile()
     {

@@ -2,7 +2,7 @@ using StykkerLlm.Core.Eval;
 
 namespace StykkerLlm.Core;
 
-// Lange Läufe, die fertig geworden sind (Testwarteschlange, Benchmark): der neueste als Meldung für den Browser-Tab
+// Lange Läufe, die fertig geworden sind (Testwarteschlange, Benchmark, Video): der neueste als Meldung für den Browser-Tab
 // (TabStatus.Alert). Wer eine Stunde Modelltests startet, schaut nicht die ganze Zeit hin.
 public sealed record DoneEvent(string Kind, string Title, string Body, DateTime When);
 
@@ -43,6 +43,14 @@ public sealed class DoneEvents
         if (done + failed == 0) return;
         var scores = finished.Where(j => j.State == EvalJobState.Done).Select(j => j.Score).Where(s => s > 0).ToList();
         Set(new DoneEvent("tests", Strings.DoneTestsTitle, Strings.DoneTestsBody(done, failed, scores.Count > 0 ? scores.Average() : null), now));
+    }
+
+    // Ton oder Video fertig oder gescheitert. Nur was dauert: auf ein kurzes Geräusch wartet man ohnehin davor.
+    public void Media(MediaResult r, DateTime now)
+    {
+        if (r.Kind != MediaKind.Video && r.TookSeconds < 60) return;
+        bool ok = r.Status == "done";
+        Set(new DoneEvent("media", Strings.DoneMediaTitle(r.Kind, ok), Strings.DoneMediaBody(ok ? r.Name.Length > 0 ? r.Name : r.Request.Text : r.Error, r.TookSeconds), now));
     }
 
     // Jeder neue fertige Lauf (für die Ereignisliste ActivityLog)

@@ -42,8 +42,19 @@ public static partial class Strings
     public const string MediaInterrupted = "The server ended before this was finished.";
     public static string MediaFailed(int? code) => $"The model's program ended with an error (code {code?.ToString(CultureInfo.InvariantCulture) ?? "?"}). Details are in error.log next to the result.";
 
+    public const string MediaCount = "Versions", MediaCountTip = "Makes several versions of the same sound to choose from. The model loads only once.", MediaKeep = "Keep only this";
+    public const string MediaKeepAsk = "Keep only this version? The other ones are deleted.";
+    public const string MediaLoop = "End on the start image (loops smoothly)";
+    public const string MediaVoicePick = "Saved voice", MediaVoiceUpload = "Upload a sample", MediaVoiceSave = "Save voice", MediaVoiceGone = "This voice is no longer saved.";
+    public const string MediaVoiceSaveTip = "Save this voice under a name. A model that copies voices then speaks any text with it.";
+    public static string MediaVoiceSaved(string name) => $"Voice “{name}” saved. Pick it with a model that copies voices (Qwen3-TTS Base).";
+    public static string MediaVoiceExists(string name) => $"There is already a voice called “{name}”.";
+    public static string MediaVoiceRemoveAsk(string name) => $"Delete the voice “{name}”? Results made with it stay.";
+    public const string MediaName = "Name", MediaNameMissing = "Enter a name.", MediaRename = "Rename", MediaRenameTip = "The name is also used for the downloaded file";
+    public const string MediaAll = "All", MediaSearch = "Search results", MediaNoMatch = "No result matches.";
+    public static string MediaVersion(int n) => $"Version {n}";
     public const string MediaCreate = "Create", MediaStop = "Stop", MediaAnyway = "Start anyway", MediaDownload = "Download", MediaReuse = "Use again";
-    public const string MediaReuseTip = "Put the text and the settings back into the form", MediaDeleteAsk = "Delete this result and its file?";
+    public const string MediaReuseTip = "Put the text, the settings and the model back into the form", MediaDeleteAsk = "Delete this result and its file?";
     public const string MediaEmpty = "Describe a sound, a sentence or a scene. Results appear here, can be played and stay saved.";
     public const string MediaInputSound = "Describe the sound, in English works best … (Ctrl+Enter starts)";
     public const string MediaInputSpeech = "The text to speak … (Ctrl+Enter starts)", MediaInputVideo = "What happens in the video … (Ctrl+Enter starts)";
@@ -60,5 +71,5 @@ public static partial class Strings
     public static string MediaTime(double seconds) => seconds < 90
         ? $"{seconds.ToString("0", CultureInfo.InvariantCulture)} s" : $"{(int)(seconds / 60)} min {(int)(seconds % 60)} s";
     public static string MediaStats(MediaResult r) =>
-        $"{r.ModelName} · {r.Created.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} · made in {MediaTime(r.TookSeconds)} · {(r.Bytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture)} MB · seed {r.Request.Seed}";
+        $"{r.ModelName} · {r.Created.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} · made in {MediaTime(r.TookSeconds)} · {(r.Files.Sum(v => v.Bytes) / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture)} MB" + (r.Files.Count > 1 ? "" : $" · seed {r.Request.Seed}");
 }

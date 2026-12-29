@@ -739,6 +739,20 @@ public static class ActionApi
                     var (id, message) = ctx.Media.Start(q);
                     return id == null ? ActionResult.Fail(message) : Ok("ok", id);
                 }
+                case "media.rename":
+                    return ctx.Media?.Rename(req.Arg ?? "", req.Get("name") ?? "") == true ? Ok() : ActionResult.Fail("result not found");
+                case "media.keep":
+                    return ctx.Media?.KeepOnly(req.Arg ?? "", req.Get("file") ?? "") == true ? Ok() : ActionResult.Fail("result not found");
+                // Arg = Id eines Sprachergebnisses, oder ohne Arg „upload“ und „text“ einer hochgeladenen Probe
+                case "media.voice.save":
+                {
+                    if (ctx.Media == null) return ActionResult.Fail("not available");
+                    var name = req.Get("name") ?? "";
+                    var (id, message) = req.Arg is { Length: > 0 } from ? ctx.Media.SaveVoiceFrom(from, name) : ctx.Media.SaveVoiceUpload(req.Get("upload") ?? "", name, req.Get("text") ?? "");
+                    return id == null ? ActionResult.Fail(message) : Ok(message, id);
+                }
+                case "media.voice.remove":
+                    return ctx.Media?.RemoveVoice(req.Arg ?? "") == true ? Ok() : ActionResult.Fail(Strings.MediaVoiceGone);
                 case "media.stop":
                     return ctx.Media?.Stop() == true ? Ok() : ActionResult.Fail("nothing is running");
                 case "media.delete":

@@ -20,7 +20,7 @@ def say(**kw):
     print(json.dumps(kw), flush=True)
 
 
-def write_wav(samples, rate):
+def write_wav(samples, rate, name="result.wav", seed=SEED):
     import wave
     import numpy as np
     x = np.asarray(samples, dtype="float64")
@@ -32,12 +32,12 @@ def write_wav(samples, rate):
         raise RuntimeError("The model returned silence.")
     if peak > 1.0:
         x = x / peak
-    with wave.open(os.path.join(WORK, "result.wav"), "wb") as w:
+    with wave.open(os.path.join(WORK, name), "wb") as w:
         w.setnchannels(x.shape[0])
         w.setsampwidth(2)
         w.setframerate(int(rate))
         w.writeframes((x.T * 32767).round().astype("<i2").tobytes())
-    say(file="result.wav")
+    say(file=name, seed=seed)
 
 
 def moss():
@@ -47,16 +47,17 @@ def moss():
     pipe = MossSoundEffectPipeline.from_pretrained(MODEL["modelPath"], torch_dtype=torch.bfloat16, device="cuda")
     save_memory(pipe, torch)
     say(stage="generating")
+    count = max(1, int(REQ.get("count", 1)))
+    for n in range(count):  # several versions of the same sound, the model loads only once
+        def progress(steps):
+            steps = list(steps)
+            for i, step in enumerate(steps):
+                say(percent=100 * (n * len(steps) + i) // (count * len(steps)))
+                yield step
 
-    def progress(steps):
-        steps = list(steps)
-        for i, step in enumerate(steps):
-            say(percent=100 * i // len(steps))
-            yield step
-
-    audio = pipe(prompt=REQ["text"], seconds=REQ["seconds"], num_inference_steps=REQ["steps"], cfg_scale=REQ["cfg"], seed=SEED,
-                 max_inference_seconds=30, progress_bar_cmd=progress)
-    write_wav(audio[0].detach().float().cpu().numpy(), 48000)
+        audio = pipe(prompt=REQ["text"], seconds=REQ["seconds"], num_inference_steps=REQ["steps"], cfg_scale=REQ["cfg"], seed=SEED + n,
+                     max_inference_seconds=30, progress_bar_cmd=progress)
+        write_wav(audio[0].detach().float().cpu().numpy(), 48000, "result.wav" if count == 1 else f"result-{n + 1}.wav", SEED + n)
 
 
 def save_memory(pipe, torch):

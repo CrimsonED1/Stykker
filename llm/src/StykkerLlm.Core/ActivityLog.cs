@@ -3,7 +3,7 @@ namespace StykkerLlm.Core;
 // Was passiert ist, während niemand hinsah (Karte „Activity“ im Monitor): Abstürze, Neustarts, Leerlauf-Entladen, fertige
 // Modelltests und Benchmarks – mit Uhrzeit und Ursache. Das Banner zeigt nur den letzten verlorenen Server, die Hinweise
 // der Oberflächen haben keine Zeit; hier bleiben die letzten Ereignisse stehen (nur im Speicher, ein Neustart leert sie).
-public enum ActivityKind { Crash, Restart, RestartFailed, Unload, Tests, Bench }
+public enum ActivityKind { Crash, Restart, RestartFailed, Unload, Tests, Bench, Media }
 
 public sealed record ActivityEvent(DateTime When, ActivityKind Kind, string Text, string? Detail = null)
 {
@@ -21,6 +21,7 @@ public sealed record ActivityEvent(DateTime When, ActivityKind Kind, string Text
         ActivityKind.RestartFailed => "r-err",
         ActivityKind.Unload => "eject",
         ActivityKind.Tests => "r-ok",
+        ActivityKind.Media => "play",
         _ => "avg",
     };
 }
@@ -71,7 +72,7 @@ public sealed class ActivityLog
 
     // Ein fertiger Lauf (DoneEvents) als Eintrag
     public void Add(DoneEvent done) =>
-        Add(new ActivityEvent(done.When, done.Kind == "tests" ? ActivityKind.Tests : ActivityKind.Bench, Strip(done.Title), done.Body));
+        Add(new ActivityEvent(done.When, done.Kind switch { "tests" => ActivityKind.Tests, "media" => ActivityKind.Media, _ => ActivityKind.Bench }, Strip(done.Title), done.Body));
 
     // „Stykker LLM: …“ ist für die Browser-Meldung gedacht; in der Liste steht die Marke schon darüber
     private static string Strip(string title) => title.StartsWith("Stykker LLM: ", StringComparison.Ordinal) ? title["Stykker LLM: ".Length..] : title;

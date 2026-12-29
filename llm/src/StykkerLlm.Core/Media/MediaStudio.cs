@@ -17,7 +17,7 @@ public sealed class MediaLive
 public sealed partial class MediaStudio
 {
     public const long MaxUploadBytes = 30 * 1024 * 1024;
-    public const int MaxText = 4000;
+    public const int MaxText = 4000, MaxCount = 4;
     // Präfix der Auswahlwerte auf der Prompt-Seite (wie PromptTargets.ViaPrefix)
     public const string TargetPrefix = "media:";
 
@@ -39,8 +39,9 @@ public sealed partial class MediaStudio
     private Task _job = Task.CompletedTask;
     internal TimeSpan SearchTime { get; init; } = TimeSpan.FromMinutes(2);
 
-    // Kommt aus Hintergrundthreads
+    // Kommen aus Hintergrundthreads
     public event Action? Changed;
+    public event Action<MediaResult>? Finished;   // fertig oder gescheitert, nicht wenn jemand abbricht
 
     public MediaStudio(AppPaths paths, Func<(double? Vram, double? Ram)> free) : this(paths, free, RunPythonAsync) { }
 
@@ -52,6 +53,7 @@ public sealed partial class MediaStudio
         _run = run;
         _models = LoadModels();
         _results = LoadResults();
+        _voices = LoadVoices();
     }
 
     public MediaLive? Current { get { lock (_gate) return _live; } }
@@ -147,7 +149,7 @@ public sealed partial class MediaStudio
                 if (r == null || r.Id != Path.GetFileName(dir)) continue;
                 if (r.Status == "running")   // der Server endete mittendrin
                 {
-                    r.Status = "stopped";
+                    r.Status = r.Files.Count > 0 ? "done" : "stopped";   // fertige Fassungen bleiben
                     r.Error = Strings.MediaInterrupted;
                     ReleaseBusy(r);
                 }
@@ -161,15 +163,21 @@ public sealed partial class MediaStudio
     public string? FileOf(string? id, string? file)
     {
         MediaResult? r;
-        lock (_gate) r = _results.FirstOrDefault(x => x.Id == id);
-        if (r == null || r.File.Length == 0 || r.File != file) return null;
-        var path = Path.Combine(_root, r.Id, r.File);
+        MediaVoice? v;
+        lock (_gate)
+        {
+            r = _results.FirstOrDefault(x => x.Id == id);
+            v = id == VoicesDir ? _voices.FirstOrDefault(x => x.File == file) : null;
+        }
+        if (v != null) return File.Exists(VoicePath(v)) ? VoicePath(v) : null;
+        if (r == null || string.IsNullOrEmpty(file) || r.Files.All(x => x.File != file)) return null;
+        var path = Path.Combine(_root, r.Id, file);
         return File.Exists(path) ? path : null;
     }
 
     public static string ContentType(string file) => Path.GetExtension(file).ToLowerInvariant() switch
     {
-        ".wav" => "audio/wav", ".mp4" => "video/mp4", _ => "application/octet-stream",
+        ".wav" => "audio/wav", ".mp3" => "audio/mpeg", ".flac" => "audio/flac", ".ogg" => "audio/ogg", ".mp4" => "video/mp4", _ => "application/octet-stream",
     };
 
     public bool Delete(string id)
@@ -192,10 +200,10 @@ public sealed partial class MediaStudio
     }
 
     // Wie lange die letzten fertigen Aufträge dieses Modells brauchten (Median), null ohne Erfahrung
-    public double? TypicalSeconds(string modelId)
+    public double? TypicalSeconds(string modelId, int count = 1)
     {
         double[] t;
-        lock (_gate) t = _results.Where(r => r.Status == "done" && r.Request.ModelId == modelId).Take(5).Select(r => r.TookSeconds).Order().ToArray();
+        lock (_gate) t = _results.Where(r => r.Status == "done" && r.Request.ModelId == modelId && r.Request.Count == count).Take(5).Select(r => r.TookSeconds).Order().ToArray();
         return t.Length == 0 ? null : t[t.Length / 2];
     }
 
@@ -235,7 +243,8 @@ public sealed partial class MediaStudio
         if (q.Text.Length > MaxText) return Strings.MediaTextTooLong(MaxText);
         if (m.NeedsImage && Upload(q.Image) == null) return Strings.MediaNoImage;
         if (m.Family == MediaFamily.QwenDesign && q.Voice.Trim().Length == 0) return Strings.MediaNoVoice;
-        if (m.NeedsVoice && (Upload(q.RefAudio) == null || q.RefText.Trim().Length == 0)) return Strings.MediaNoRef;
+        if (m.NeedsVoice && q.VoiceId.Length > 0 && VoiceOf(q.VoiceId) == null) return Strings.MediaVoiceGone;
+        if (m.NeedsVoice && q.VoiceId.Length == 0 && (Upload(q.RefAudio) == null || q.RefText.Trim().Length == 0)) return Strings.MediaNoRef;
         if (m.BusyFiles().FirstOrDefault(File.Exists) is { } busy) return Strings.MediaOtherProgram(busy);
         if (q.IgnoreMemory) return null;
         var (vram, ram) = _free();
@@ -287,7 +296,9 @@ public sealed partial class MediaStudio
 
             var q = request.Copy();
             q.Text = q.Text.Trim();
-            if (q.Seed < 0) q.Seed = Random.Shared.Next(1, int.MaxValue);
+            q.Count = m.Kind == MediaKind.Sound ? Math.Clamp(q.Count, 1, MaxCount) : 1;
+            q.Loop &= m.NeedsImage;
+            if (q.Seed < 0) q.Seed = Random.Shared.Next(1, int.MaxValue - MaxCount);
             q.Seconds = Math.Clamp(q.Seconds, 1, m.Kind == MediaKind.Video ? 5 : 30);
             q.Steps = Math.Clamp(q.Steps, 1, 200);
             q.Cfg = Math.Clamp(q.Cfg, 0, 20);
@@ -299,8 +310,14 @@ public sealed partial class MediaStudio
             dir = Path.Combine(_root, r.Id);
             Directory.CreateDirectory(dir);
             q.Image = m.NeedsImage ? Take(q.Image, dir, "start") : "";
-            q.EndImage = m.NeedsImage && Upload(q.EndImage) != null ? Take(q.EndImage, dir, "end") : "";
-            q.RefAudio = m.NeedsVoice ? Take(q.RefAudio, dir, "voice") : "";
+            q.EndImage = q.Loop ? q.Image : m.NeedsImage && Upload(q.EndImage) != null ? Take(q.EndImage, dir, "end") : "";
+            if (m.NeedsVoice && VoiceOf(q.VoiceId) is { } voice)
+            {
+                q.RefText = voice.Text;
+                q.RefAudio = "voice" + Path.GetExtension(voice.File);
+                File.Copy(VoicePath(voice), Path.Combine(dir, q.RefAudio));
+            }
+            else (q.RefAudio, q.VoiceId) = (m.NeedsVoice ? Take(q.RefAudio, dir, "voice") : "", "");
             MediaJson.Write(Path.Combine(dir, "result.json"), r);
             _results.Insert(0, r);
             _live = live = new MediaLive { Result = r, Stage = "starting" };
@@ -362,7 +379,7 @@ public sealed partial class MediaStudio
             var script = Path.Combine(dir, "media_run.py");
             await File.WriteAllTextAsync(script, Script()).ConfigureAwait(false);
 
-            string file = "", error = "";
+            string error = "";
             AppLog.Write($"media job started: {m.Name} ({r.Id})");
             var outcome = await _run(m, script, dir, TimeSpan.FromMinutes(m.Kind == MediaKind.Video ? 45 : 15), line =>
             {
@@ -373,25 +390,21 @@ public sealed partial class MediaStudio
                     using var doc = JsonDocument.Parse(line);
                     if (J.Str(doc.RootElement, "stage") is { } stage) { live.Stage = stage; live.Percent = null; Changed?.Invoke(); }
                     if (doc.RootElement.TryGetProperty("percent", out var pct) && pct.TryGetInt32(out var p) && p != live.Percent) { live.Percent = p; Changed?.Invoke(); }
-                    if (J.Str(doc.RootElement, "file") is { } f) file = Path.GetFileName(f);
+                    if (J.Str(doc.RootElement, "file") is { } f) AddFile(r, dir, Path.GetFileName(f), doc.RootElement.TryGetProperty("seed", out var sd) && sd.TryGetInt64(out var seed) ? seed : r.Request.Seed);
                     if (J.Str(doc.RootElement, "error") is { } err) error = err;
                 }
                 catch (JsonException) { }
             }, live.Cts.Token).ConfigureAwait(false);
 
-            var info = file.Length > 0 ? new FileInfo(Path.Combine(dir, file)) : null;
-            if (live.Cts.IsCancellationRequested) r.Status = "stopped";
-            else if (outcome is { TimedOut: false, StartFailed: false, ExitCode: 0 } && info is { Exists: true, Length: > 0 })
-            {
-                r.File = file;
-                r.Bytes = info.Length;
-                r.Status = "done";
-            }
+            if (live.Cts.IsCancellationRequested) { r.Status = "stopped"; r.Error = r.Files.Count > 0 ? Strings.MediaStopped : ""; }
+            else if (outcome is { TimedOut: false, StartFailed: false, ExitCode: 0 } && r.Files.Count > 0) r.Status = "done";
             else
             {
                 r.Status = "error";
                 r.Error = outcome.Problem.Length > 0 ? outcome.Problem : error.Length > 0 ? error : Strings.MediaFailed(outcome.ExitCode);
             }
+            // Mehrere Fassungen: was vor dem Abbruch oder Fehler fertig war, bleibt brauchbar, der Grund steht daneben
+            if (r.Versions.Count > 0) r.Status = "done";
         }
         catch (Exception ex)
         {
@@ -406,10 +419,24 @@ public sealed partial class MediaStudio
             AppLog.Write($"media job {r.Status}: {m.Name} ({r.Id}) {r.TookSeconds:0} s {r.Error}");
             try { MediaJson.Write(Path.Combine(dir, "result.json"), r); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Write($"media result not saved: {ex.Message}"); }
+            bool stopped = live.Cts.IsCancellationRequested;
             lock (_gate) _live = null;
             live.Cts.Dispose();
             Changed?.Invoke();
+            if (!stopped) Finished?.Invoke(r);
         }
+    }
+
+    // Eine fertige Datei gleich festhalten: bei mehreren Fassungen übersteht sie so auch einen Absturz
+    private static void AddFile(MediaResult r, string dir, string file, long seed)
+    {
+        var info = new FileInfo(Path.Combine(dir, file));
+        if (info is not { Exists: true, Length: > 0 }) return;
+        if (r.File.Length == 0) (r.File, r.Bytes) = (file, info.Length);
+        if (r.Request.Count < 2) return;
+        r.Versions = r.Versions.Append(new MediaVersion(file, seed, info.Length)).ToList();
+        try { MediaJson.Write(Path.Combine(dir, "result.json"), r); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Write($"media result not saved: {ex.Message}"); }
     }
 
     private static bool Marked(MediaResult r)

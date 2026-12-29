@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   video) on the drives and saves them. On the *Prompt* page they stand in the same list as the language models; results play
   right there, stay saved, can be downloaded or used again. One job at a time, with progress, *Stop* and a check of the free
   memory. The model's own Python runs only during the job. On the GPU list they are named *Sound* and *Video*.
+  Up to four versions of a sound in one go, voices saved under a name, videos that end on their start image, names and a
+  filter for the results, and a browser alert when a video or a long job is finished.
 - **Load times:** the server card, the profile and the history show how long a model took to load, last start and longest of
   the last ten. While it loads, the estimate names both. Servers that only answer once the model is loaded are measured too.
 - **A frozen page notices it and recovers:** when no new values arrive for about 10 seconds, the page says *Display is out of

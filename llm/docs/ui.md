@@ -29,7 +29,7 @@ only**: it shows the state and sends the user to the web UI for anything that ch
 | 11 | Phone access: Home/VPN switch, six-digit code + QR, approve a device that shows a code, devices and roles | `/phone`, `/approve` |
 | 12 | Model hosts: pairing code, per-host cards (GPU, servers, model files, start/stop), host servers on the monitor | `/hosts`, Monitor |
 | 13 | Prompt tester with tools (read, list, write, edit, cmd/PowerShell; approve per call); answers as Markdown with copy, figures per answer, compare two models side by side | `/prompt` |
-| 13b | Sound, speech and video models: found and saved under Models (`MediaModels.razor`), used on the Prompt page (`MediaPanel.razor`) with uploads, progress, players and saved results (`media/` in the data folder) | `/models`, `/prompt?server=media:{id}` |
+| 13b | Sound, speech and video models: found and saved under Models (`MediaModels.razor`), used on the Prompt page (`MediaPanel.razor`) with uploads, progress, players and saved results (`media/` in the data folder), several versions of a sound, saved voices, looping videos, names and a filter for results | `/models`, `/prompt?server=media:{id}` |
 | 14 | Settings: theme, limits, *Keep the server running*, servers by URL, about | `/settings` |
 | 15 | Bug report: zip with logs, settings, state (no secrets) + GitHub issue link | `/bugreport` |
 | 16 | Keyboard shortcuts (`?`), empty pages with the next step | everywhere |
