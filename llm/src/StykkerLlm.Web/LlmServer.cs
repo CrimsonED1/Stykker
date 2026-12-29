@@ -521,6 +521,8 @@ public static class LlmServer
         // Gebunden an Fenster/TUI/Webseite: ist niemand mehr da und läuft keine Arbeit, beendet sich der Server.
         // Ausnahme: --stay oder die Einstellung „Keep the server running“ (ein Node-PC ohne Bildschirm).
         var life = app.Services.GetRequiredService<IHostApplicationLifetime>();
+        // Sofort beim Stoppsignal: WaitForShutdownAsync kehrt erst zurück, wenn alle Verbindungen zu sind
+        life.ApplicationStopping.Register(() => media.Stop());
         using var lifeTimer = new Timer(_ =>
         {
             try
