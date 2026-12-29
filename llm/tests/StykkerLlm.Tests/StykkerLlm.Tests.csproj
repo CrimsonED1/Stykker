@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/StykkerLlm.Core/StykkerLlm.Core.csproj" />
     <ProjectReference Include="../../src/StykkerLlm.Cli/StykkerLlm.Cli.csproj" />
+    <ProjectReference Include="../../src/StykkerLlm.Web/StykkerLlm.Web.csproj" />
   </ItemGroup>
 
 </Project>

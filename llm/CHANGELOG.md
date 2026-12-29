@@ -6,7 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 
-### Added
+#
+
+### Fixed
+- **Hardware bars stood still:** the bar on the right and the narrow one at the top kept the values from the moment the page
+  was opened while everything else went on. They now follow every measurement; the same goes for pending device requests.
+
+## Added
 - **Load times:** the server card, the profile and the history show how long a model took to load, last start and longest of
   the last ten. While it loads, the estimate names both. Servers that only answer once the model is loaded are measured too.
 - **A frozen page notices it and recovers:** when no new values arrive for about 10 seconds, the page says *Display is out of

@@ -5,7 +5,7 @@
    (HwMiniBar) gibt es sie nie doppelt. Eingeklappt (≈ 72 px): je Feld Symbol und Wert bzw. Prozent. Ausgeklappt (≈ 280 px):
    Name, Balken, Verlauf und darunter die Stapel für VRAM und RAM je Programm. Beides steht im Markup; welche Form zu sehen
    ist, entscheidet CSS nach html[data-hw-rail] (ui.js, je Browser gemerkt). Der Anker #hw zeigt auf diese Leiste.
-   Was ein Feld zeigt, kommt aus Core/MiniBar.cs; hier wird nur gezeichnet. Neu gezeichnet wird mit dem Kopf (MainLayout). *@
+   Was ein Feld zeigt, kommt aus Core/MiniBar.cs; hier wird nur gezeichnet. Neu gezeichnet wird je Messung (Tick). *@
 @{ var e = Host.Engine; }
 @if (e.Gpu != null || e.Sys != null || e.Disks != null || e.Net != null)
 {
@@ -71,6 +71,9 @@
 }
 
 @code {
+    // Zähler der Messungen (MainLayout): Blazor zeichnet einen Baustein nur neu, wenn sich ein Parameter ändert. Ohne ihn
+    // bliebe die Leiste auf den Werten vom Öffnen der Seite stehen.
+    [Parameter, EditorRequired] public int Tick { get; set; }
     private bool _open = true;   // Standard: ausgeklappt; der Stand des Browsers kommt aus ui.js (stykkerUi.hwRail)
 
     protected override async Task OnAfterRenderAsync(bool first)

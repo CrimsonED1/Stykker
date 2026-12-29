@@ -88,6 +88,8 @@ feed it from the simulator (`SimSource`).
 - Every form field has a name: a label connected with `for`/`id`, an enclosing label or `aria-label` (test N111). An empty page says what will appear there and the next step (`EmptyState`).
 - No logic in pages: actions (`ActionApi`) and state (`StateJson`) only. A new function goes into the web UI; the terminal
   display only gets it if it is something to *look at*.
+- A component that reads live values from `Host` needs its own timer or gets `Tick="Host.Engine.Ticks"`: Blazor skips a
+  component whose parameters did not change when the page around it is drawn again (test N142).
 - A frozen page must not pass for a live one (`wwwroot/stale.js`): the layout counts up `.page[data-beat]` with every drawing.
   If it stands still for 10 s on a visible page, or Blazor gives up (`#blazor-error-ui`), the page shows *Display is out of
   date* and reloads: only when `/api/ping` answers, at most three times in five minutes, never over typed text, an open

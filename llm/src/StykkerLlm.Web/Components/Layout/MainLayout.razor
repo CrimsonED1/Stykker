@@ -223,10 +223,10 @@ else if (Viewer.Known && Viewer.IsViewer)
 }
 @* Hardware: schmal (≤ 1100 px) oben die Minibar, breit rechts neben dem Inhalt die Leiste (HwRail). Auf jeder Seite,
    auch auf dem Monitor; CSS zeigt immer nur eine der beiden. *@
-<HwMiniBar />
+<HwMiniBar Tick="Host.Engine.Ticks" />
 <div class="hwrow">
 <main>@Body</main>
-<HwRail />
+<HwRail Tick="Host.Engine.Ticks" />
 </div>
 <PromptDialog />
 <ClientDialog />
