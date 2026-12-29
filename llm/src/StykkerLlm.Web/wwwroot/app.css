@@ -1227,6 +1227,12 @@ html[data-theme=titan] .bench-chart .dot{stroke:var(--card)}
 .md-code pre code{background:none;border:0;padding:0;font:inherit}
 .turn-ft{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}.turn-ft .ib{height:24px;font-size:11px;margin-left:auto}
 .chat-empty{margin:4px 0 12px}
+/* Ton- und Videomodelle auf der Prompt-Seite (MediaPanel) */
+.media-live{margin-top:12px;padding:10px 12px;border:1px solid rgb(var(--acc-rgb)/.5);border-radius:var(--radius)}.media-live progress{display:block;width:100%;margin:8px 0;accent-color:var(--acc)}
+.media-res{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.media-text{overflow-wrap:anywhere;white-space:pre-wrap;max-height:7.5em;overflow:auto}
+.media-res audio{display:block;width:100%;margin:8px 0}.media-res video{display:block;max-width:100%;max-height:60vh;margin:8px 0;border-radius:var(--radius);background:#000}
+.media-num{display:inline-flex;align-items:center;gap:8px}.media-num label{margin:0}#media td.actions .btn{margin-right:6px}
+.media-acts{display:inline-flex;gap:8px;flex-wrap:wrap;margin-left:auto}.media-acts .ib{margin-left:0;text-decoration:none}
 /* Leere Seite mit dem nächsten Schritt (EmptyState): Symbol links, Text, nummerierte Schritte und Knöpfe */
 .empty.es{align-items:flex-start}.empty.es>.ic{margin-top:2px;flex:none}
 .es-body{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:68ch}

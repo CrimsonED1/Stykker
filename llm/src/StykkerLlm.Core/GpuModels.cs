@@ -4,7 +4,7 @@ namespace StykkerLlm.Core;
 public sealed record GpuProcessRow(int Pid, string Name, double Gb, double? Percent = null);
 
 // Was ein Python-Programm auf der Karte wohl tut – aus Modellname, Ordner und Skriptname geraten, sonst Unknown
-public enum GpuModelKind { Unknown, Speech, Transcription, Image, Training }
+public enum GpuModelKind { Unknown, Speech, Transcription, Image, Training, Sound, Video }
 
 // Ein Modell, das ohne erkannte Server-API auf der Karte rechnet (z. B. eine Sprachausgabe als Python-Skript).
 // Title = Modell aus der Befehlszeile, sonst der Projektordner oder das Skript; Detail = Skript und Programm.
@@ -129,6 +129,8 @@ public sealed class GpuModelWatch
         var folder = folders.FirstOrDefault(f => KindOf(f) != GpuModelKind.Unknown) ?? folders.FirstOrDefault();
         var title = model ?? module ?? folder ?? file ?? exeName;
         var kind = new[] { model, module, folder, file }.Select(KindOf).FirstOrDefault(k => k != GpuModelKind.Unknown);
+        // ComfyUI rechnet Bilder und Videos: nennt die Befehlszeile ein Videomodell (Ordner, Pfadliste), ist es Video
+        if (kind == GpuModelKind.Image && toks.Skip(1).Any(t => KindOf(t) == GpuModelKind.Video)) kind = GpuModelKind.Video;
         return (title, ServerSubtitle.Of(title, "Python", model != null ? folder : null, file ?? module), kind);
     }
 
@@ -158,6 +160,8 @@ public sealed class GpuModelWatch
         if (words.Any(w => w is "train" or "training" or "finetune" or "lora" or "axolotl" or "unsloth")) return GpuModelKind.Training;
         if (words.Any(w => w is "whisper" or "whisperx" or "asr" or "stt" or "transcribe" or "parakeet")) return GpuModelKind.Transcription;
         if (words.Any(w => w is "tts" or "xtts" or "voice" or "voicedesign" or "speech" or "kokoro" or "piper" or "chatterbox" or "orpheus" or "bark")) return GpuModelKind.Speech;
+        if (words.Any(w => w is "soundeffect" or "sfx" or "audiogen" or "musicgen" or "mmaudio")) return GpuModelKind.Sound;
+        if (words.Any(w => w is "wan" or "ltx" or "ltxv" or "hunyuanvideo" or "cogvideox" or "mochi")) return GpuModelKind.Video;
         if (words.Any(w => w is "comfyui" or "diffusion" or "diffusers" or "flux" or "sdxl")) return GpuModelKind.Image;
         return GpuModelKind.Unknown;
     }

@@ -66,6 +66,8 @@ public sealed class ActionContext
     // Agent-Läufe (externe Agenten), siehe AgentRunQueue
     public AgentRunQueue? AgentRuns { get; init; }
     public BenchmarkService? Benchmarks { get; init; }
+    // Ton- und Videomodelle (Media/)
+    public MediaStudio? Media { get; init; }
     // Model-Hosts, die sich einwählen (docs/plan-hosts-gateway.md)
     public HostHub? Hosts { get; init; }
     // Server beenden (Web-Kopf, „stykker stop --server“)
@@ -712,6 +714,35 @@ public static class ActionApi
                     if (ctx.Shutdown == null) return ActionResult.Fail("not available");
                     _ = Task.Run(async () => { await Task.Delay(200); await ctx.Shutdown(); });
                     return Ok(Strings.ServerStopping);
+                // ── Ton- und Videomodelle (Media/) ──
+                case "media.find":
+                {
+                    if (ctx.Media == null) return ActionResult.Fail("not available");
+                    int n = await ctx.Media.FindAsync(MediaDiscovery.DefaultRoots(ctx.Queue?.Settings.ModelRoots ?? new()), ct);
+                    return Ok(n == 0 ? Strings.MediaNothingNew : Strings.MediaFoundNew(n));
+                }
+                // „json“ = der ganze Eintrag (MediaModel)
+                case "media.save":
+                {
+                    var m = req.Get("json") is { } text ? JsonSerializer.Deserialize<MediaModel>(text, MediaJson.Options) : null;
+                    if (ctx.Media == null || m == null || m.Id.Length == 0) return ActionResult.Fail("model missing");
+                    ctx.Media.SaveModel(m);
+                    return Ok(m.Name);
+                }
+                case "media.remove":
+                    return ctx.Media?.RemoveModel(req.Arg ?? "") == true ? Ok() : ActionResult.Fail(Strings.MediaGone);
+                // „json“ = der Auftrag (MediaRequest); Data = Id des Ergebnisses
+                case "media.run":
+                {
+                    var q = req.Get("json") is { } text ? JsonSerializer.Deserialize<MediaRequest>(text, MediaJson.Options) : null;
+                    if (ctx.Media == null || q == null) return ActionResult.Fail("request missing");
+                    var (id, message) = ctx.Media.Start(q);
+                    return id == null ? ActionResult.Fail(message) : Ok("ok", id);
+                }
+                case "media.stop":
+                    return ctx.Media?.Stop() == true ? Ok() : ActionResult.Fail("nothing is running");
+                case "media.delete":
+                    return ctx.Media?.Delete(req.Arg ?? "") == true ? Ok() : ActionResult.Fail("result not found");
                 case "notice":
                     StateJson.Notice(req.Arg ?? "");
                     return Ok();

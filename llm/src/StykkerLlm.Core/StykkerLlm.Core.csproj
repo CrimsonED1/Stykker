@@ -23,6 +23,8 @@
     <EmbeddedResource Include="Eval\suite-hard.json" LogicalName="StykkerLlm.Core.Eval.suite-hard.json" />
     <EmbeddedResource Include="Eval\suite-creative.json" LogicalName="StykkerLlm.Core.Eval.suite-creative.json" />
     <EmbeddedResource Include="Eval\suite-agent.json" LogicalName="StykkerLlm.Core.Eval.suite-agent.json" />
+    <!-- rechnet einen Auftrag der Ton- und Videomodelle, mit dem Python des Modells -->
+    <EmbeddedResource Include="Media\media_run.py" LogicalName="StykkerLlm.Core.Media.media_run.py" />
   </ItemGroup>
 
 </Project>

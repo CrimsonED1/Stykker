@@ -13,7 +13,7 @@ public static partial class Strings
     public static string GpuModelKindText(GpuModelKind kind) => kind switch
     {
         GpuModelKind.Speech => "Speech output", GpuModelKind.Transcription => "Speech recognition", GpuModelKind.Image => "Images",
-        GpuModelKind.Training => "Training", _ => "Model",
+        GpuModelKind.Training => "Training", GpuModelKind.Sound => "Sounds", GpuModelKind.Video => "Video", _ => "Model",
     };
     public static string GpuModelAge(TimeSpan t) =>
         t.TotalMinutes < 1 ? "<1 min" : t.TotalHours < 1 ? $"{(int)t.TotalMinutes} min" : t.TotalDays < 1 ? $"{(int)t.TotalHours} h {t.Minutes} min" : $"{(int)t.TotalDays} d {t.Hours} h";

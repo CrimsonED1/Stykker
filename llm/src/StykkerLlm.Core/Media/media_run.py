@@ -1,0 +1,214 @@
+"""One job of StykkerLLM's sound and video models. Usage: python media_run.py --model <name> job.json
+Runs with the model's own Python. Prints one JSON object per line ({"stage": ...} or {"file": ...}); errors go to stderr."""
+import json, os, socket, subprocess, sys, time, urllib.error, urllib.request
+
+JOB_FILE = os.path.abspath(sys.argv[-1])
+WORK = os.path.dirname(JOB_FILE)
+with open(JOB_FILE, encoding="utf-8") as fh:
+    JOB = json.load(fh)
+MODEL, REQ = JOB["model"], JOB["request"]
+SEED = int(REQ["seed"])
+os.environ["HF_HUB_OFFLINE"] = "1"  # never download anything on its own
+os.environ["TORCHDYNAMO_DISABLE"] = "1"
+sys.path[:0] = [p for p in MODEL["importPaths"].split(";") if p]
+_cache = os.path.join(os.path.dirname(MODEL["modelPath"]), "cache", "hf")  # a project's own Hugging Face cache
+if os.path.isdir(_cache):
+    os.environ["HF_HOME"] = _cache
+
+
+def say(**kw):
+    print(json.dumps(kw), flush=True)
+
+
+def write_wav(samples, rate):
+    import wave
+    import numpy as np
+    x = np.asarray(samples, dtype="float64")
+    x = np.atleast_2d(x)
+    if x.shape[0] > x.shape[1]:
+        x = x.T  # (time, channels)
+    peak = float(np.abs(x).max()) if x.size else 0.0
+    if peak == 0.0:
+        raise RuntimeError("The model returned silence.")
+    if peak > 1.0:
+        x = x / peak
+    with wave.open(os.path.join(WORK, "result.wav"), "wb") as w:
+        w.setnchannels(x.shape[0])
+        w.setsampwidth(2)
+        w.setframerate(int(rate))
+        w.writeframes((x.T * 32767).round().astype("<i2").tobytes())
+    say(file="result.wav")
+
+
+def moss():
+    say(stage="loading")
+    import torch
+    from moss_soundeffect_v2 import MossSoundEffectPipeline
+    pipe = MossSoundEffectPipeline.from_pretrained(MODEL["modelPath"], torch_dtype=torch.bfloat16, device="cuda")
+    save_memory(pipe, torch)
+    say(stage="generating")
+
+    def progress(steps):
+        steps = list(steps)
+        for i, step in enumerate(steps):
+            say(percent=100 * i // len(steps))
+            yield step
+
+    audio = pipe(prompt=REQ["text"], seconds=REQ["seconds"], num_inference_steps=REQ["steps"], cfg_scale=REQ["cfg"], seed=SEED,
+                 max_inference_seconds=30, progress_bar_cmd=progress)
+    write_wav(audio[0].detach().float().cpu().numpy(), 48000)
+
+
+def save_memory(pipe, torch):
+    """Encode the prompt first, then drop the text encoder (4 GB), and decode only the part that is used."""
+    import gc
+    engine, secs = pipe.engine, float(REQ["seconds"])
+    decode, encode, known = engine.vae.decode, engine.prompter.encode_prompt, {}
+    engine.vae.decode = lambda z: decode(z[:, :, :int(secs * 50) + 12].float())
+    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+        known[""] = encode("", positive=False, device=engine.device)
+        full = f"{REQ['text'].strip()} duration: {round(secs, 1):.1f}s"
+        known[full] = encode(full, positive=True, device=engine.device)
+    engine.prompter.encode_prompt = lambda text, positive=True, device=None: known[text]
+    engine.text_encoder = None
+    engine.prompter.text_encoder = None
+    gc.collect()
+    torch.cuda.empty_cache()
+
+
+def qwen():
+    say(stage="loading")
+    import torch
+    from qwen_tts import Qwen3TTSModel
+    model = Qwen3TTSModel.from_pretrained(MODEL["modelPath"], device_map="cuda:0", dtype=torch.bfloat16, attn_implementation="sdpa")
+    say(stage="generating")
+    torch.manual_seed(SEED)
+    if MODEL["family"] == "qwen-voice-design":
+        wavs, rate = model.generate_voice_design(text=REQ["text"], language=REQ["language"], instruct=REQ["voice"])
+    else:
+        voice = model.create_voice_clone_prompt(ref_audio=os.path.join(WORK, REQ["refAudio"]), ref_text=REQ["refText"])
+        wavs, rate = model.generate_voice_clone(text=REQ["text"], language=REQ["language"], voice_clone_prompt=voice)
+    write_wav(wavs[0], rate)
+
+
+NEGATIVE = "blurry, distorted, deformed, extra limbs, text, watermark, subtitles, static image, low quality"
+
+
+def wan_graph(name):
+    """The ComfyUI workflow in API form: first half high noise, second half low noise."""
+    def n(kind, **inputs):
+        return {"class_type": kind, "inputs": inputs}
+    fast = bool(MODEL["loraHigh"])
+    steps, cfg = (4, 1.0) if fast else (20, 3.5)
+    half = steps // 2
+    g = {
+        "high": n("UNETLoader", unet_name=os.path.basename(MODEL["modelPath"]), weight_dtype="default"),
+        "low": n("UNETLoader", unet_name=os.path.basename(MODEL["lowNoise"]), weight_dtype="default"),
+        "clip": n("CLIPLoader", clip_name=os.path.basename(MODEL["textEncoder"]), type="wan", device="default"),
+        "vae": n("VAELoader", vae_name=os.path.basename(MODEL["vae"])),
+        "pos": n("CLIPTextEncode", clip=["clip", 0], text=REQ["text"]),
+        "neg": n("CLIPTextEncode", clip=["clip", 0], text=NEGATIVE),
+        "start": n("LoadImage", image=REQ["image"]),
+    }
+    high, low = ["high", 0], ["low", 0]
+    if fast:
+        g["lora_high"] = n("LoraLoaderModelOnly", model=high, lora_name=os.path.basename(MODEL["loraHigh"]), strength_model=1.0)
+        g["lora_low"] = n("LoraLoaderModelOnly", model=low, lora_name=os.path.basename(MODEL["loraLow"]), strength_model=1.0)
+        high, low = ["lora_high", 0], ["lora_low", 0]
+    g["shift_high"] = n("ModelSamplingSD3", model=high, shift=5.0)
+    g["shift_low"] = n("ModelSamplingSD3", model=low, shift=5.0)
+    frames = max(1, round(REQ["seconds"] * 16 / 4)) * 4 + 1  # Wan wants 4n+1 frames at 16 fps
+    video = dict(positive=["pos", 0], negative=["neg", 0], vae=["vae", 0], width=REQ["width"], height=REQ["height"], length=frames,
+                 batch_size=1, start_image=["start", 0])
+    if REQ["endImage"]:
+        g["end"] = n("LoadImage", image=REQ["endImage"])
+        g["cond"] = n("WanFirstLastFrameToVideo", end_image=["end", 0], **video)
+    else:
+        g["cond"] = n("WanImageToVideo", **video)
+    common = dict(noise_seed=SEED, steps=steps, cfg=cfg, sampler_name="euler", scheduler="simple", positive=["cond", 0], negative=["cond", 1])
+    g["first"] = n("KSamplerAdvanced", model=["shift_high", 0], add_noise="enable", latent_image=["cond", 2], start_at_step=0,
+                   end_at_step=half, return_with_leftover_noise="enable", **common)
+    g["second"] = n("KSamplerAdvanced", model=["shift_low", 0], add_noise="disable", latent_image=["first", 0], start_at_step=half,
+                    end_at_step=steps, return_with_leftover_noise="disable", **common)
+    g["images"] = n("VAEDecodeTiled", samples=["second", 0], vae=["vae", 0], tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
+    g["movie"] = n("CreateVideo", images=["images", 0], fps=16.0)
+    g["save"] = n("SaveVideo", video=["movie", 0], filename_prefix=name, format="mp4", codec="h264", **{"format.codec": "h264"})
+    return g
+
+
+def wan():
+    say(stage="starting")
+    # ComfyUI learns the folders of the files from here, so they may lie anywhere
+    folders = {"diffusion_models": ["modelPath", "lowNoise"], "loras": ["loraHigh", "loraLow"], "text_encoders": ["textEncoder"], "vae": ["vae"]}
+    lines = ["stykker:"]
+    for kind, keys in folders.items():
+        dirs = sorted({os.path.dirname(MODEL[k]).replace("\\", "/") for k in keys if MODEL[k]})
+        if dirs:
+            lines.append(f"  {kind}: |")
+            lines += ["    " + d for d in dirs]
+    paths = os.path.join(WORK, "wan-paths.yaml")
+    with open(paths, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    log = open(os.path.join(WORK, "comfyui.log"), "w", encoding="utf-8")
+    comfy = subprocess.Popen([sys.executable, "main.py", "--listen", "127.0.0.1", "--port", str(port), "--disable-auto-launch",
+                              "--disable-api-nodes", "--extra-model-paths-config", paths, "--input-directory", WORK,
+                              "--output-directory", WORK, "--temp-directory", WORK], cwd=MODEL["comfyDir"], stdout=log, stderr=log)
+
+    def call(path, data=None):
+        body = json.dumps(data).encode() if data is not None else None
+        with urllib.request.urlopen(urllib.request.Request(url + path, body, {"Content-Type": "application/json"}), timeout=30) as r:
+            return json.load(r)
+
+    def alive():
+        if comfy.poll() is not None:
+            raise RuntimeError("ComfyUI ended early. See comfyui.log.")
+
+    try:
+        for _ in range(180):
+            alive()
+            try:
+                call("/system_stats")
+                break
+            except (OSError, ValueError):
+                time.sleep(1)
+        else:
+            raise RuntimeError("ComfyUI did not answer within 3 minutes.")
+        say(stage="generating")
+        try:
+            job = call("/prompt", {"prompt": wan_graph("clip")})["prompt_id"]
+        except urllib.error.HTTPError as e:
+            raise RuntimeError("ComfyUI refused the job: " + e.read().decode("utf-8", "replace")[:1200])
+        while True:
+            alive()
+            try:
+                done = call("/history/" + job).get(job)
+            except (OSError, ValueError):  # busy with the card, ask again
+                done = None
+            status = (done or {}).get("status", {})
+            if status.get("status_str") == "error":
+                why = [m[1].get("exception_message", "") for m in status.get("messages", []) if m[0] == "execution_error"]
+                raise RuntimeError("ComfyUI: " + ("; ".join(why).strip() or "the job failed. See comfyui.log."))
+            if status.get("completed"):
+                break
+            time.sleep(2)
+        clips = sorted(f for f in os.listdir(WORK) if f.startswith("clip") and f.endswith(".mp4"))
+        if not clips:
+            raise RuntimeError("ComfyUI finished without a video file.")
+        os.replace(os.path.join(WORK, clips[-1]), os.path.join(WORK, "result.mp4"))
+        say(file="result.mp4")
+    finally:
+        comfy.kill()
+        log.close()
+
+
+try:
+    {"moss-sound": moss, "qwen-voice-design": qwen, "qwen-voice-clone": qwen, "wan-i2v": wan}[MODEL["family"]]()
+except Exception as e:
+    import traceback
+    traceback.print_exc()
+    say(error=f"{type(e).__name__}: {e}" if not isinstance(e, RuntimeError) else str(e))
+    sys.exit(1)

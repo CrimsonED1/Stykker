@@ -134,6 +134,11 @@ public static class LlmServer
         // Agent-Läufe (Pi und andere): nur einer gleichzeitig, nicht während Modelltests (siehe AgentRunQueue)
         builder.Services.AddSingleton(sp => new AgentRunQueue(paths, sp.GetRequiredService<EngineHost>().Engine,
             () => sp.GetRequiredService<EvalQueue>().Running));
+        builder.Services.AddSingleton(sp =>
+        {
+            var engine = sp.GetRequiredService<EngineHost>().Engine;
+            return new MediaStudio(paths, () => (engine.Gpu?.FreeGb, engine.Sys is { } s ? s.RamTotalGb - s.RamUsedGb : null));
+        });
         builder.Services.AddSingleton(sp => new ActionContext
         {
             Engine = sp.GetRequiredService<EngineHost>().Engine,
@@ -142,6 +147,7 @@ public static class LlmServer
             Queue = sp.GetRequiredService<EvalQueue>(),
             AgentRuns = sp.GetRequiredService<AgentRunQueue>(),
             Benchmarks = sp.GetRequiredService<EngineHost>().Benchmarks,
+            Media = sp.GetRequiredService<MediaStudio>(),
             Hosts = sp.GetRequiredService<EngineHost>().Hosts,
             Shutdown = () => { sp.GetRequiredService<IHostApplicationLifetime>().StopApplication(); return Task.CompletedTask; },
             ServerPort = port,
@@ -164,6 +170,7 @@ public static class LlmServer
         // Neustart nach einem Absturz: der Server kann starten, also hängt er die Regel hier an
         // der globale Launcher (ohne Browser-Sitzung); der Launcher je Sitzung ist scoped und darf hier nicht geholt werden
         var launcher = app.Services.GetRequiredService<ActionContext>().Launcher;
+        var media = app.Services.GetRequiredService<MediaStudio>();
         engineHost.StartProfile = launcher.StartProfileAsync;
         engineHost.UnloadServer = launcher.UnloadIfIdleAsync;   // Leerlauf-Entladen
         var gate = new AccessGate(engineHost.Access, engineHost.Key, port, () => ThemeCatalog.Find(engineHost.Engine.Settings.Theme), hostRule,
@@ -268,7 +275,7 @@ public static class LlmServer
         {
             var shutdown = engineHost.Holds.Outlook(DateTime.Now, leaving ?? "", ownPages ?? 0,
                 keepRunning: stayArg || engineHost.Engine.Settings.KeepServerRunning,
-                busy: engineHost.Queue?.Running == true || engineHost.Benchmarks.Running,
+                busy: engineHost.Queue?.Running == true || engineHost.Benchmarks.Running || media.Running,
                 proxyActive: engineHost.Engine.Proxies.All.Sum(proxy => proxy.ActiveRequests));
             var hint = shutdown.Hint();
             return Results.Json(new { wouldStop = shutdown.WouldStop, note = hint.Note, warning = hint.Warning, proxyActive = shutdown.ProxyActive });
@@ -455,6 +462,14 @@ public static class LlmServer
             return Results.File(path, type, file);
         });
 
+        // Töne und Videos abspielen und herunterladen (?dl=1). Mit Teilabrufen (Range): ohne sie spielt Safari nichts ab.
+        app.MapGet("/media/{id}/{file}", (string id, string file, string? dl, HttpContext ctx) =>
+        {
+            if (media.FileOf(id, file) is not { } path) return Results.NotFound();
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(path, MediaStudio.ContentType(file), dl == null ? null : $"{id}{Path.GetExtension(file)}", enableRangeProcessing: true);
+        });
+
         // Das gemeinsame Design-System unter /ds (wie in StykkerSYS): die Hardware-Bausteine und ihre Stile kommen von dort.
         DesignSystemHost.Map(app, DesignSystemHost.Resolve(args, "STYKKERLLM_DESIGN_SYSTEM"));
 
@@ -512,7 +527,7 @@ public static class LlmServer
             {
                 if (stayArg || engineHost.Engine.Settings.KeepServerRunning) return;
                 var now = DateTime.Now;
-                bool busy = engineHost.Queue?.Running == true || engineHost.Benchmarks.Running;
+                bool busy = engineHost.Queue?.Running == true || engineHost.Benchmarks.Running || media.Running;
                 if (engineHost.Holds.ShouldStop(now, busy))
                 {
                     AppLog.Write(Strings.ServerAutoStop(engineHost.Holds.Describe(now)));

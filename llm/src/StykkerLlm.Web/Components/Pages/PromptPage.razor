@@ -3,6 +3,7 @@
 @inject EngineHost Host
 @inject ViewerSession Viewer
 @inject IJSRuntime JS
+@inject MediaStudio Studio
 @implements IDisposable
 
 @* Mini-Harness: ein geladenes Modell direkt anprompten (Knopf „Prompt“ an der Serverkarte). Das Gespräch gehört
@@ -17,6 +18,10 @@
 else if (!Viewer.CanWrite)
 {
     <div class="card"><p class="muted small">@Strings.ViewerOnly</p></div>
+}
+else if (Media is { } media)
+{
+    <MediaPanel Model="media" Target="TargetSelect" />
 }
 else
 {
@@ -60,13 +65,7 @@ else
         </div>
 
         <div class="card opts">
-            <label for="pr-server">@Strings.ColServer</label>
-            <select id="pr-server" @bind="ServerKey">
-                @foreach (var s in Servers) { <option value="@s.Key">@s.Name · @s.Url.Replace("http://", "")</option> }
-                <optgroup label="@Strings.PromptViaGroup">
-                    @foreach (var o in ProxyOptions) { <option value="@o.Value">@o.Label</option> }
-                </optgroup>
-            </select>
+            @TargetSelect
             @if (IsVia) { <p class="muted small">@Strings.PromptViaHint</p> }
             @if (Servers.Count == 0 && !IsVia) { <p class="small warn">@Strings.PromptNoServer</p> }
             <label for="pr-model">@Strings.PromptModel</label>
@@ -152,6 +151,28 @@ else
 
     // Im Simulator (nur Debug) antworten die Server über dessen eigenen Weg statt über das Netz – so lässt sich die Seite dort ausprobieren
     private HttpClient Client => Host.Sim?.Http ?? Http;
+
+    // Die Auswahl: laufende Server, der Proxy, gespeicherte Ton- und Videomodelle
+    private RenderFragment TargetSelect => __builder =>
+    {
+        <label for="pr-server">@(Media == null ? Strings.ColServer : Strings.PromptModel)</label>
+        <select id="pr-server" @bind="ServerKey" disabled="@Busy">
+            @foreach (var s in Servers) { <option value="@s.Key">@s.Name · @s.Url.Replace("http://", "")</option> }
+            <optgroup label="@Strings.PromptViaGroup">
+                @foreach (var o in ProxyOptions) { <option value="@o.Value">@o.Label</option> }
+            </optgroup>
+            @if (Studio.Models.Count > 0)
+            {
+                <optgroup label="@Strings.MediaGroup">
+                    @foreach (var m in Studio.Models) { <option value="@(MediaStudio.TargetPrefix + m.Id)">@m.Name · @Strings.MediaKindText(m.Kind)</option> }
+                </optgroup>
+            }
+        </select>
+        @if (Studio.Models.Count == 0) { <p class="small"><a href="/models#media">@Strings.MediaFind</a></p> }
+    };
+
+    private MediaModel? Media => _serverKey.StartsWith(MediaStudio.TargetPrefix, StringComparison.Ordinal)
+        ? Studio.Models.FirstOrDefault(m => m.Id == _serverKey[MediaStudio.TargetPrefix.Length..]) : null;
 
     private readonly PromptSession _session = new();
     private readonly PromptSession _sessionB = new();   // zweites Modell im Vergleich
@@ -340,7 +361,7 @@ else
     // Über den Proxy geht kein Schlüssel von dieser Seite hinaus; der Proxy setzt ihn selbst.
     private string ServerKey
     {
-        get => IsVia ? _serverKey : Server?.Key ?? "";
+        get => IsVia || Media != null ? _serverKey : Server?.Key ?? "";
         set
         {
             _serverKey = value;
@@ -359,6 +380,8 @@ else
     protected override void OnInitialized()
     {
         _serverKey = Initial ?? "";
+        // Läuft kein Sprachmodell, ist ein gespeichertes Ton- oder Videomodell das Einzige, was sofort geht
+        if (_serverKey.Length == 0 && Servers.Count == 0 && Studio.Models.Count > 0) _serverKey = MediaStudio.TargetPrefix + Studio.Models[0].Id;
         _tools = Host.Engine.Settings.PromptToolsOn;
         _workdir = Host.Engine.Settings.PromptWorkdir;
         if (IsVia) _session.Options.Model = PromptTargets.ModelOf(_serverKey, ProxyChoices) ?? "";

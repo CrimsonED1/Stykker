@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   was opened while everything else went on. They now follow every measurement; the same goes for pending device requests.
 
 ## Added
+- **Sound and video models:** *Models* finds MOSS-SoundEffect, Qwen3-TTS (describe or copy a voice) and Wan 2.2 (image to
+  video) on the drives and saves them. On the *Prompt* page they stand in the same list as the language models; results play
+  right there, stay saved, can be downloaded or used again. One job at a time, with progress, *Stop* and a check of the free
+  memory. The model's own Python runs only during the job. On the GPU list they are named *Sound* and *Video*.
 - **Load times:** the server card, the profile and the history show how long a model took to load, last start and longest of
   the last ten. While it loads, the estimate names both. Servers that only answer once the model is loaded are measured too.
 - **A frozen page notices it and recovers:** when no new values arrive for about 10 seconds, the page says *Display is out of

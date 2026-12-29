@@ -1,0 +1,123 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace StykkerLlm.Core;
+
+[JsonConverter(typeof(JsonStringEnumConverter<MediaKind>))]
+public enum MediaKind { Sound, Speech, Video }
+
+// Wie ein Modell gerechnet wird (Media/media_run.py kennt genau diese vier Wege)
+public static class MediaFamily
+{
+    public const string MossSound = "moss-sound", QwenDesign = "qwen-voice-design", QwenClone = "qwen-voice-clone", WanImage = "wan-i2v";
+
+    public static MediaKind KindOf(string family) => family switch
+    {
+        MossSound => MediaKind.Sound, WanImage => MediaKind.Video, _ => MediaKind.Speech,
+    };
+
+    // Freier Grafikspeicher (GB), unter dem der Treiber auslagert und das Rechnen quälend langsam wird
+    public static double NeedGb(string family) => family switch { MossSound or WanImage => 11.5, _ => 6 };
+
+    // Freier Arbeitsspeicher (GB): bei Wan liegen die Teile, die gerade nicht rechnen, dort
+    public static double NeedRamGb(string family) => family == WanImage ? 20 : 0;
+}
+
+// Ein gespeichertes Ton- oder Videomodell (media-models.json). Es hat keinen Server: für jeden Auftrag startet StykkerLLM
+// das Python des Modells, danach ist die Karte wieder frei.
+public sealed class MediaModel
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Name { get; set; } = "";
+    public string Family { get; set; } = "";
+    public string Python { get; set; } = "";
+    // Ordner des Modells; bei Wan die Datei des „high noise“-Teils
+    public string ModelPath { get; set; } = "";
+    // Ordner, in denen Python zusätzlich nach Paketen sucht (mit ; getrennt), wenn das Paket nicht installiert ist
+    public string ImportPaths { get; set; } = "";
+    // Nur Wan: der ComfyUI-Ordner und die übrigen Dateien
+    public string ComfyDir { get; set; } = "";
+    public string LowNoise { get; set; } = "";
+    public string LoraHigh { get; set; } = "";
+    public string LoraLow { get; set; } = "";
+    public string TextEncoder { get; set; } = "";
+    public string Vae { get; set; } = "";
+    // Optional, mit ; getrennt: solange eine dieser Dateien da ist, rechnet ein anderes Programm. Die erste legt StykkerLLM
+    // während eines Auftrags selbst an.
+    public string BusyFile { get; set; } = "";
+    public double NeedGb { get; set; }
+
+    internal string[] BusyFiles() => BusyFile.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    [JsonIgnore] public MediaKind Kind => MediaFamily.KindOf(Family);
+    [JsonIgnore] public bool NeedsImage => Family == MediaFamily.WanImage;
+    [JsonIgnore] public bool NeedsVoice => Family == MediaFamily.QwenClone;
+
+    public MediaModel Copy() => (MediaModel)MemberwiseClone();
+
+    // Was zum Rechnen fehlt; null = startklar
+    public string? Problem()
+    {
+        if (!File.Exists(Python)) return Strings.MediaMissing(Strings.MediaPython, Python);
+        if (Family != MediaFamily.WanImage)
+            return Directory.Exists(ModelPath) ? null : Strings.MediaMissing(Strings.MediaModelPath, ModelPath);
+        if (!File.Exists(Path.Combine(ComfyDir, "main.py"))) return Strings.MediaMissing("ComfyUI", ComfyDir);
+        foreach (var (label, file) in new[] { ("high noise", ModelPath), ("low noise", LowNoise), ("text encoder", TextEncoder), ("VAE", Vae) })
+            if (!File.Exists(file)) return Strings.MediaMissing(label, file);
+        return null;
+    }
+}
+
+// Ein Auftrag aus der Prompt-Seite. Dateien (Bilder, Stimmprobe) sind Namen aus MediaStudio.SaveUploadAsync.
+public sealed class MediaRequest
+{
+    public string ModelId { get; set; } = "";
+    public string Text { get; set; } = "";
+    public double Seconds { get; set; } = 4;
+    public int Steps { get; set; } = 100;
+    public double Cfg { get; set; } = 2.5;
+    public long Seed { get; set; } = -1;          // -1 = zufällig
+    public string Language { get; set; } = "German";
+    public string Voice { get; set; } = "";       // Beschreibung der Stimme
+    public string RefText { get; set; } = "";     // was in der Stimmprobe gesagt wird
+    public int Width { get; set; } = 832;
+    public int Height { get; set; } = 480;
+    public string Image { get; set; } = "";
+    public string EndImage { get; set; } = "";
+    public string RefAudio { get; set; } = "";
+    public bool IgnoreMemory { get; set; }
+
+    public MediaRequest Copy() => (MediaRequest)MemberwiseClone();
+}
+
+// Ein Ergebnis im Datenordner: media\<Id>\result.json und daneben die Datei
+public sealed class MediaResult
+{
+    public string Id { get; set; } = "";
+    public string ModelName { get; set; } = "";
+    public string Family { get; set; } = "";
+    public MediaRequest Request { get; set; } = new();
+    public DateTime Created { get; set; }
+    public double TookSeconds { get; set; }
+    public string Status { get; set; } = "running";   // running | done | error | stopped
+    public string Error { get; set; } = "";
+    public string File { get; set; } = "";
+    public long Bytes { get; set; }
+
+    [JsonIgnore] public MediaKind Kind => MediaFamily.KindOf(Family);
+    [JsonIgnore] public string Url => $"/media/{Id}/{File}";
+}
+
+internal static class MediaJson
+{
+    public static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    // Erst daneben schreiben, dann tauschen: ein Absturz hinterlässt nie eine halbe Datei
+    public static void Write<T>(string file, T value)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var tmp = file + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(value, Options));
+        File.Move(tmp, file, overwrite: true);
+    }
+}

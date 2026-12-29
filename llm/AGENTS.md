@@ -70,6 +70,7 @@ dotnet test tests/StykkerLlm.Tests -c Release  # all green (2 tray tests skip wi
 | model hosts (several PCs) | `Core/Host/*.cs`, `src/StykkerLlm.Host`, page `Hosts.razor`, `docs/hosts.md` |
 | model tests (eval) | `Core/Eval/` – suites are JSON (`suite-*.json`, embedded), graders in `EvalGrader.cs`, queue in `EvalQueue.cs` |
 | prompt tester with tools | `Core/PromptHarness.cs`, `Core/PromptTools.cs`, page `PromptPage.razor` |
+| sound, speech and video models | `Core/Media/`: `MediaDiscovery.cs` (search), `MediaStudio.cs` (saved models, jobs, results), `media_run.py` (embedded, runs in the model's own Python); `MediaPanel.razor`, `MediaModels.razor` |
 | proxy (one URL for all models) | `Core/ProxyManager.cs`, `Core/RequestProxy.cs`, `Core/ProxyRouter.cs` |
 | fake servers for tests and screenshots | `Core/Simulation/` (`SimWorld`, `SimHandler`) |
 

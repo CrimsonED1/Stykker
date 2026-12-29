@@ -1,0 +1,99 @@
+@implements IDisposable
+@inject MediaStudio Studio
+@inject WebActions Web
+@inject WebPrompt Ask
+
+@* Gespeicherte Ton- und Videomodelle (Seite Models): suchen, einstellen, vergessen *@
+<div class="card" id="media">
+    <div class="row">
+        <h2 style="margin:0">@Strings.MediaTitle</h2>
+        @if (Web.CanWrite) { <button class="@(Studio.Models.Count == 0 ? "primary" : "")" disabled="@Studio.Finding" @onclick="Find">@Strings.MediaFind</button> }
+        <span class="muted small" style="margin-left:auto" role="status">@(Studio.Finding ? Strings.MediaSearching : _msg)</span>
+    </div>
+    <p class="muted small">@Strings.MediaIntro</p>
+    @if (Studio.Models.Count == 0)
+    {
+        <p class="muted small">@Strings.MediaNoModels</p>
+    }
+    else
+    {
+        <div class="tbl-wrap">
+        <table>
+            <tr><th>@Strings.ColName</th><th>@Strings.MediaKindCol</th><th>@Strings.MediaState</th><th></th></tr>
+            @foreach (var m in Studio.Models)
+            {
+                var problem = m.Problem();
+                <tr @key="m.Id">
+                    <td>@m.Name</td>
+                    <td><span class="chipi">@Strings.MediaKindText(m.Kind)</span></td>
+                    <td class="small @(problem == null ? "muted" : "warn")">@(problem ?? Strings.MediaReady)</td>
+                    <td class="actions">
+                        <a class="btn" href="@($"/prompt?server={MediaStudio.TargetPrefix}{m.Id}")">@Strings.MediaOpenPrompt</a>
+                        @if (Web.CanWrite)
+                        {
+                            <button @onclick="() => Edit(m)">@Strings.BtnEdit</button>
+                            <button class="bad" title="@Strings.BtnRemove" aria-label="@Strings.BtnRemove" @onclick="() => Remove(m)">✕</button>
+                        }
+                    </td>
+                </tr>
+                @if (_edit?.Id == m.Id)
+                {
+                    <tr><td colspan="4" class="opts">
+                        <label for="mm-name">@Strings.ColName</label><input id="mm-name" @bind="_edit.Name" />
+                        <label for="mm-py">@Strings.MediaPython</label><input id="mm-py" @bind="_edit.Python" />
+                        <label for="mm-model">@Strings.MediaModelPath</label><input id="mm-model" @bind="_edit.ModelPath" />
+                        @if (m.Family == MediaFamily.WanImage)
+                        {
+                            <label for="mm-low">Low noise</label><input id="mm-low" @bind="_edit.LowNoise" />
+                            <label for="mm-lh">LoRA high noise</label><input id="mm-lh" @bind="_edit.LoraHigh" />
+                            <label for="mm-ll">LoRA low noise</label><input id="mm-ll" @bind="_edit.LoraLow" />
+                            <label for="mm-te">Text encoder</label><input id="mm-te" @bind="_edit.TextEncoder" />
+                            <label for="mm-vae">VAE</label><input id="mm-vae" @bind="_edit.Vae" />
+                            <label for="mm-comfy">ComfyUI</label><input id="mm-comfy" @bind="_edit.ComfyDir" />
+                        }
+                        else
+                        {
+                            <label for="mm-imp">@Strings.MediaImportPaths</label><input id="mm-imp" @bind="_edit.ImportPaths" />
+                        }
+                        <label for="mm-need">@Strings.MediaNeed</label><input id="mm-need" type="number" step="0.5" min="0" @bind="_edit.NeedGb" />
+                        <label for="mm-busy">@Strings.MediaBusyFile</label><input id="mm-busy" @bind="_edit.BusyFile" />
+                        <p class="muted small">@Strings.MediaBusyFileHint</p>
+                        <div class="row">
+                            <button class="good" @onclick="Save">@Strings.BtnSave</button>
+                            <button @onclick="() => _edit = null">@Strings.Cancel</button>
+                        </div>
+                    </td></tr>
+                }
+            }
+        </table>
+        </div>
+    }
+</div>
+
+@code {
+    private string _msg = "";
+    private MediaModel? _edit;   // eine Kopie: Abbrechen lässt den Eintrag, wie er war
+
+    protected override void OnInitialized() => Studio.Changed += Refresh;
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Studio.Changed -= Refresh;
+
+    private async Task Find() => _msg = (await Web.RunAsync(new ActionRequest { Action = "media.find" })).Message;
+
+    private void Edit(MediaModel m) => _edit = _edit?.Id == m.Id ? null : m.Copy();
+
+    private async Task Save()
+    {
+        if (_edit == null) return;
+        var r = await Web.RunAsync(MediaStudio.SaveAction(_edit));
+        _msg = r.Ok ? "" : r.Message;
+        if (r.Ok) _edit = null;
+    }
+
+    private async Task Remove(MediaModel m)
+    {
+        if (!await Ask.ConfirmAsync(Strings.MediaTitle, Strings.MediaRemoveAsk(m.Name))) return;
+        var r = await Web.RunAsync(new ActionRequest { Action = "media.remove", Arg = m.Id });
+        _msg = r.Ok ? "" : r.Message;
+    }
+}

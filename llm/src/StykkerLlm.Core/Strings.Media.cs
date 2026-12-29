@@ -1,0 +1,52 @@
+using System.Globalization;
+
+namespace StykkerLlm.Core;
+
+// Texte zu Ton- und Videomodellen (Media/)
+public static partial class Strings
+{
+    public const string MediaGroup = "Sound and video", MediaTitle = "Sound and video models", MediaFind = "Find sound and video models";
+    public const string MediaIntro = "Models that make sounds, speech or videos. They have no server: StykkerLLM starts one for each job and frees the graphics card afterwards. Saved models can be picked on the Prompt page.";
+    public const string MediaNoModels = "None saved yet. The search looks for MOSS-SoundEffect, Qwen3-TTS and Wan 2.2 on the drives of this PC and saves what it finds.";
+    public const string MediaSearching = "Searching the drives, up to a minute …", MediaNothingNew = "No new sound or video models found.";
+    public static string MediaFoundNew(int n) => n == 1 ? "1 model found and saved." : $"{n} models found and saved.";
+    public const string MediaReady = "Ready", MediaPython = "Python", MediaModelPath = "Model", MediaImportPaths = "Extra Python folders", MediaState = "State", MediaKindCol = "Makes";
+    public const string MediaBusyFile = "Busy files (optional)";
+    public const string MediaBusyFileHint = "Paths separated by ; – while one of them exists, another program is using the card and jobs don't start. StykkerLLM creates the first one during its own jobs.";
+    public const string MediaNeed = "Free graphics memory needed (GB)", MediaOpenPrompt = "Use in Prompt";
+    public static string MediaRemoveAsk(string name) => $"Remove “{name}” from the list? The model's files stay on the disk.";
+    public static string MediaKindText(MediaKind k) => k switch { MediaKind.Sound => "Sounds", MediaKind.Speech => "Speech", _ => "Video" };
+
+    public static string MediaMissing(string what, string path) => path.Trim().Length == 0 ? $"{what} is not set." : $"{what} not found: {path}";
+    public const string MediaNoText = "Write what the model should make.", MediaNoImage = "This model needs a start image.";
+    public const string MediaNoVoice = "Describe the voice.", MediaNoRef = "This model needs a voice sample and the words spoken in it.";
+    public static string MediaTextTooLong(int max) => $"The text is too long (at most {max} characters).";
+    public static string MediaOtherProgram(string file) => $"Another program is using the graphics card ({file}).";
+    public static string MediaNoMemory(double need, double free) =>
+        $"This model needs about {need.ToString("0.#", CultureInfo.InvariantCulture)} GB of free graphics memory, {free.ToString("0.0", CultureInfo.InvariantCulture)} GB are free. Stop a model server first, or start anyway (slow).";
+    public static string MediaNoRam(double need, double free) =>
+        $"This model needs about {need.ToString("0", CultureInfo.InvariantCulture)} GB of free RAM, {free.ToString("0.0", CultureInfo.InvariantCulture)} GB are free. Close other programs first, or start anyway (slow).";
+    public const string MediaBusy = "Another sound or video is still being made.", MediaGone = "This model is no longer saved.";
+    public const string MediaInterrupted = "The server ended before this was finished.";
+    public static string MediaFailed(int? code) => $"The model's program ended with an error (code {code?.ToString(CultureInfo.InvariantCulture) ?? "?"}). Details are in error.log next to the result.";
+
+    public const string MediaCreate = "Create", MediaStop = "Stop", MediaAnyway = "Start anyway", MediaDownload = "Download", MediaReuse = "Use again";
+    public const string MediaReuseTip = "Put the text and the settings back into the form", MediaDeleteAsk = "Delete this result and its file?";
+    public const string MediaEmpty = "Describe a sound, a sentence or a scene. Results appear here, can be played and stay saved.";
+    public const string MediaInputSound = "Describe the sound, in English works best … (Ctrl+Enter starts)";
+    public const string MediaInputSpeech = "The text to speak … (Ctrl+Enter starts)", MediaInputVideo = "What happens in the video … (Ctrl+Enter starts)";
+    public const string MediaSeconds = "Length (seconds)", MediaSteps = "Steps", MediaCfg = "Guidance", MediaSeed = "Seed (−1 = random)";
+    public const string MediaLanguage = "Language", MediaVoice = "Describe the voice", MediaVoiceExample = "Adult woman, warm and calm, medium pitch, clear pronunciation";
+    public const string MediaRefAudio = "Voice sample", MediaRefText = "Words spoken in the sample", MediaRefHint = "Only use voices you are allowed to copy.";
+    public const string MediaImage = "Start image", MediaEndImage = "End image (optional)", MediaSize = "Size";
+    public const string MediaUploading = "Uploading …", MediaWrongFile = "This file type doesn't work here.", MediaStopped = "Stopped";
+    public static string MediaMore(int n) => $"Show older ({n})";
+    public static string MediaUploadFailed(string why) => $"The upload failed: {why}";
+    public static string MediaStage(string stage) => stage switch { "loading" => "Loading the model", "generating" => "Generating", _ => "Starting" };
+    public static string MediaElapsed(TimeSpan t, double? typical) =>
+        MediaTime(t.TotalSeconds) + (typical is double s ? $" · last ones took about {MediaTime(s)}" : "");
+    public static string MediaTime(double seconds) => seconds < 90
+        ? $"{seconds.ToString("0", CultureInfo.InvariantCulture)} s" : $"{(int)(seconds / 60)} min {(int)(seconds % 60)} s";
+    public static string MediaStats(MediaResult r) =>
+        $"{r.ModelName} · {r.Created.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} · made in {MediaTime(r.TookSeconds)} · {(r.Bytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture)} MB · seed {r.Request.Seed}";
+}

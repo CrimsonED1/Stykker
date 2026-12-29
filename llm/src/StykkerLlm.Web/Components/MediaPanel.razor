@@ -1,0 +1,233 @@
+@implements IDisposable
+@inject MediaStudio Studio
+@inject WebActions Web
+@inject WebPrompt Ask
+
+@* Die Prompt-Seite für ein Ton- oder Videomodell: Text und Einstellungen hinein, Ergebnis zum Abspielen heraus. Ergebnisse
+   bleiben gespeichert (MediaStudio) und stehen für alle Browser gleich da. *@
+<div class="grid2">
+    <div class="card">
+        <textarea class="prompt-in" rows="3" maxlength="@MediaStudio.MaxText" aria-label="@InputHint" placeholder="@InputHint" @bind="_q.Text" @bind:event="oninput" @onkeydown="Key"></textarea>
+        <div class="row" style="margin-top:8px">
+            @if (live != null)
+            {
+                <button class="bad" @onclick="@(() => Run("media.stop"))">@Strings.MediaStop</button>
+            }
+            else
+            {
+                <button class="good" disabled="@(_uploading || _q.Text.Trim().Length == 0)" @onclick="() => Create(false)">@Strings.MediaCreate</button>
+            }
+            @if (_msg.Length > 0 && live == null && _memory) { <button @onclick="() => Create(true)">@Strings.MediaAnyway</button> }
+        </div>
+        @if (_msg.Length > 0) { <p class="small @(_uploading ? "muted" : "warn")" role="@(_uploading ? "status" : "alert")">@_msg</p> }
+        @if (live != null)
+        {
+            <div class="media-live" role="status">
+                <b>@live.Result.ModelName</b> · @Strings.MediaStage(live.Stage)@(live.Percent is int p ? $" {p} %" : "") …
+                <span class="muted small">@Strings.MediaElapsed(DateTime.Now - live.Result.Created, Studio.TypicalSeconds(live.Result.Request.ModelId))</span>
+                <progress max="100" value="@live.Percent" aria-label="@Strings.MediaStage(live.Stage)"></progress>
+                <div class="muted small media-text">@live.Result.Request.Text</div>
+            </div>
+        }
+        @if (done.Count == 0 && live == null) { <p class="muted small chat-empty" style="margin-top:12px">@Strings.MediaEmpty</p> }
+        @foreach (var r in done.Take(_show))
+        {
+            <article class="media-res" @key="r.Id">
+                <div class="media-text">@r.Request.Text</div>
+                @if (r.Status == "done" && r.Kind == MediaKind.Video)
+                {
+                    <video controls loop playsinline preload="metadata" src="@r.Url" aria-label="@r.Request.Text"></video>
+                }
+                else if (r.Status == "done")
+                {
+                    <audio controls preload="metadata" src="@r.Url" aria-label="@r.Request.Text"></audio>
+                }
+                else
+                {
+                    <p class="small warn">@(r.Status == "stopped" && r.Error.Length == 0 ? Strings.MediaStopped : r.Error)</p>
+                }
+                <div class="turn-ft">
+                    <span class="muted small">@(r.Status == "done" ? Strings.MediaStats(r) : r.ModelName)</span>
+                    <span class="media-acts">
+                        <button class="ib quiet txt" title="@Strings.MediaReuseTip" @onclick="() => Reuse(r)"><Icon Name="restart" />@Strings.MediaReuse</button>
+                        @if (r.Status == "done") { <a class="ib quiet txt" href="@(r.Url + "?dl=1")" download><Icon Name="down" />@Strings.MediaDownload</a> }
+                        <button class="ib quiet" title="@Strings.BtnRemove" aria-label="@Strings.BtnRemove" @onclick="() => Delete(r)"><Icon Name="trash" /></button>
+                    </span>
+                </div>
+            </article>
+        }
+        @if (done.Count > _show) { <button @onclick="() => _show += 10">@Strings.MediaMore(done.Count - _show)</button> }
+    </div>
+
+    <div class="card opts">
+        @Target
+        @if (Model.Problem() is { } problem) { <p class="small warn">@problem <a href="/models">@Strings.MediaTitle</a></p> }
+        @if (Model.NeedsImage)
+        {
+            <label for="md-img">@Strings.MediaImage</label>
+            <InputFile id="md-img" accept=".png,.jpg,.jpeg,.webp" OnChange="@(e => Upload(e, "image"))" />
+            @Loaded("image")
+            <label for="md-end">@Strings.MediaEndImage</label>
+            <InputFile id="md-end" accept=".png,.jpg,.jpeg,.webp" OnChange="@(e => Upload(e, "end"))" />
+            @Loaded("end")
+            <label for="md-size">@Strings.MediaSize</label>
+            <select id="md-size" @bind="Size">
+                @foreach (var s in Sizes) { <option value="@s">@s.Replace("x", " × ")</option> }
+            </select>
+        }
+        @if (Model.Kind == MediaKind.Speech)
+        {
+            <label for="md-lang">@Strings.MediaLanguage</label>
+            <select id="md-lang" @bind="_q.Language">
+                @foreach (var l in Languages) { <option>@l</option> }
+            </select>
+        }
+        @if (Model.Family == MediaFamily.QwenDesign)
+        {
+            <label for="md-voice">@Strings.MediaVoice</label>
+            <textarea id="md-voice" rows="3" @bind="_q.Voice"></textarea>
+        }
+        @if (Model.NeedsVoice)
+        {
+            <label for="md-ref">@Strings.MediaRefAudio</label>
+            <InputFile id="md-ref" accept=".wav,.mp3,.flac,.ogg" OnChange="@(e => Upload(e, "ref"))" />
+            @Loaded("ref")
+            <label for="md-reftext">@Strings.MediaRefText</label>
+            <textarea id="md-reftext" rows="2" @bind="_q.RefText"></textarea>
+            <p class="muted small">@Strings.MediaRefHint</p>
+        }
+        <div class="row" style="margin-top:8px">
+            @if (Model.Kind != MediaKind.Speech)
+            {
+                <span class="media-num"><label for="md-sec">@Strings.MediaSeconds</label>
+                <input id="md-sec" type="number" min="1" max="@(Model.Kind == MediaKind.Video ? 5 : 30)" style="width:80px" @bind="_q.Seconds" /></span>
+            }
+            <span class="media-num"><label for="md-seed">@Strings.MediaSeed</label>
+            <input id="md-seed" type="number" min="-1" style="width:130px" @bind="_q.Seed" /></span>
+        </div>
+        @if (Model.Kind == MediaKind.Sound)
+        {
+            <details class="small" style="margin-top:14px">
+                <summary class="muted">@Strings.PromptAdvanced</summary>
+                <div class="row">
+                    <label for="md-steps" style="margin:0">@Strings.MediaSteps</label><input id="md-steps" type="number" min="1" max="200" style="width:80px" @bind="_q.Steps" />
+                    <label for="md-cfg" style="margin:0">@Strings.MediaCfg</label><input id="md-cfg" type="number" step="0.5" min="0" max="20" style="width:80px" @bind="_q.Cfg" />
+                </div>
+            </details>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MediaModel Model { get; set; } = new();
+    // Die Auswahl des Modells, von der Prompt-Seite
+    [Parameter] public RenderFragment? Target { get; set; }
+
+    private static readonly string[] Sizes = { "832x480", "480x832", "640x640", "960x960", "1280x720", "720x1280" };
+    private static readonly string[] Languages = { "German", "English", "French", "Italian", "Spanish", "Portuguese", "Russian", "Chinese", "Japanese", "Korean" };
+
+    private MediaRequest _q = new() { Voice = Strings.MediaVoiceExample };
+    private readonly Dictionary<string, string> _names = new();   // welche Datei in welchem Feld steckt (nur zur Anzeige)
+    private string _msg = "", _modelId = "";
+    private bool _uploading, _memory;
+    private int _show = 10;
+    private Timer? _clock;
+
+    private MediaLive? live => Studio.Current;
+    private IReadOnlyList<MediaResult> done => Studio.Results.Where(r => r.Status != "running").ToList();
+
+    private string InputHint => Model.Kind switch
+    {
+        MediaKind.Sound => Strings.MediaInputSound, MediaKind.Speech => Strings.MediaInputSpeech, _ => Strings.MediaInputVideo,
+    };
+
+    private string Size
+    {
+        get => $"{_q.Width}x{_q.Height}";
+        set { var p = value.Split('x'); _q.Width = int.Parse(p[0], CultureInfo.InvariantCulture); _q.Height = int.Parse(p[1], CultureInfo.InvariantCulture); }
+    }
+
+    protected override void OnInitialized()
+    {
+        Studio.Changed += Refresh;
+        // Die Uhr des laufenden Auftrags
+        _clock = new Timer(_ => { if (Studio.Running) Refresh(); }, null, 1000, 1000);
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_modelId == Model.Id) return;
+        _modelId = Model.Id;
+        _msg = "";
+        _q.ModelId = Model.Id;
+        _q.Seconds = Model.Kind == MediaKind.Video ? 5 : 4;
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private RenderFragment Loaded(string field) => __builder =>
+    {
+        if (_names.TryGetValue(field, out var name)) { <p class="muted small"><Icon Name="r-ok" /> @name</p> }
+    };
+
+    private async Task Key(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && e.CtrlKey && live == null && !_uploading) await Create(false);
+    }
+
+    private Task<ActionResult> Run(string action, string? arg = null) => Web.RunAsync(new ActionRequest { Action = action, Arg = arg });
+
+    private async Task Create(bool ignoreMemory)
+    {
+        var q = _q.Copy();
+        q.IgnoreMemory = ignoreMemory;
+        var r = await Web.RunAsync(MediaStudio.RunAction(q));
+        _msg = r.Ok ? "" : r.Message;
+        _memory = !r.Ok && Studio.OnlyMemoryMissing(q);
+    }
+
+    private async Task Upload(InputFileChangeEventArgs e, string field)
+    {
+        if (!Web.CanWrite) return;
+        _uploading = true;
+        _msg = Strings.MediaUploading;
+        try
+        {
+            await using var data = e.File.OpenReadStream(MediaStudio.MaxUploadBytes);
+            var name = await Studio.SaveUploadAsync(data, e.File.Name, audio: field == "ref");
+            if (name == null) { _msg = Strings.MediaWrongFile; return; }
+            Set(field, name, e.File.Name);
+            _msg = "";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JSException) { _msg = Strings.MediaUploadFailed(ex.Message); }
+        finally { _uploading = false; }
+    }
+
+    private void Set(string field, string file, string shown)
+    {
+        if (field == "image") _q.Image = file; else if (field == "end") _q.EndImage = file; else _q.RefAudio = file;
+        if (file.Length > 0) _names[field] = shown; else _names.Remove(field);
+    }
+
+    // Text, Einstellungen und Dateien zurück ins Formular; das gerade gewählte Modell bleibt
+    private void Reuse(MediaResult r)
+    {
+        _q = r.Request.Copy();
+        _q.ModelId = Model.Id;
+        foreach (var (field, file) in new[] { ("image", r.Request.Image), ("end", r.Request.EndImage), ("ref", r.Request.RefAudio) })
+            Set(field, Studio.TakeBack(r, file), file);
+    }
+
+    private async Task Delete(MediaResult r)
+    {
+        if (!await Ask.ConfirmAsync(Strings.MediaTitle, Strings.MediaDeleteAsk)) return;
+        var result = await Run("media.delete", r.Id);
+        _msg = result.Ok ? "" : result.Message;
+    }
+
+    public void Dispose()
+    {
+        Studio.Changed -= Refresh;
+        _clock?.Dispose();
+    }
+}
