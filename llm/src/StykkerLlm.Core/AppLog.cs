@@ -66,7 +66,7 @@ public static class AppLog
         }
     }
 
-    public static void Error(string what, Exception ex) => Write($"ERROR {what}: {ex.GetType().Name}: {ex.Message}{Environment.NewLine}{ex.StackTrace}");
+    public static void Error(string what, Exception ex) => Write($"ERROR {what}: {ex}");   // samt innerer Ausnahmen: ein vergessener Task hat selbst keine Aufrufliste
 
     // Abstürze und vergessene Task-Fehler landen im Protokoll statt im Nichts
     public static void CatchUnhandled()
