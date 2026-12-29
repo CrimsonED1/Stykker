@@ -83,11 +83,14 @@ def qwen():
     model = Qwen3TTSModel.from_pretrained(MODEL["modelPath"], device_map="cuda:0", dtype=torch.bfloat16, attn_implementation="sdpa")
     say(stage="generating")
     torch.manual_seed(SEED)
+    # About 12.5 tokens are one second: far more than any reading of the text needs, but an end if the model rambles on
+    per_char = 6 if REQ["language"] in ("Chinese", "Japanese", "Korean") else 3
+    limit = min(8192, max(300, per_char * len(REQ["text"])))
     if MODEL["family"] == "qwen-voice-design":
-        wavs, rate = model.generate_voice_design(text=REQ["text"], language=REQ["language"], instruct=REQ["voice"])
+        wavs, rate = model.generate_voice_design(text=REQ["text"], language=REQ["language"], instruct=REQ["voice"], max_new_tokens=limit)
     else:
         voice = model.create_voice_clone_prompt(ref_audio=os.path.join(WORK, REQ["refAudio"]), ref_text=REQ["refText"])
-        wavs, rate = model.generate_voice_clone(text=REQ["text"], language=REQ["language"], voice_clone_prompt=voice)
+        wavs, rate = model.generate_voice_clone(text=REQ["text"], language=REQ["language"], voice_clone_prompt=voice, max_new_tokens=limit)
     write_wav(wavs[0], rate)
 
 

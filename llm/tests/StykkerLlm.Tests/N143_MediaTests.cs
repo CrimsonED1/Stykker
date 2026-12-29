@@ -87,9 +87,38 @@ public class N143_MediaTests
         StringAssert.Contains(m.LowNoise, "low_noise_14B");
         StringAssert.Contains(m.LoraHigh, "lora_v1_high");
         StringAssert.Contains(m.LoraLow, "lora_v1_low");
-        Assert.AreEqual("text encoder is not set.", m.Problem());
+        Assert.AreEqual("Text encoder is not set.", m.Problem());
         m.TextEncoder = Touch(w.Concat(new[] { "text_encoders", "umt5_xxl_fp8.safetensors" }).ToArray());
         Assert.IsNull(m.Problem());
+        m.LoraLow = "";
+        Assert.AreEqual("LoRA low noise is not set.", m.Problem(), "nur als Paar");
+        m.LoraHigh = "";
+        Assert.IsNull(m.Problem(), "ohne LoRAs geht es auch");
+    }
+
+    [TestMethod]
+    public async Task FindAgain_CompletesWhatWasMissing_AndKeepsTheRest()
+    {
+        Touch("disk", "tts", "models", "Qwen3-TTS-X-Base", "config.json");
+        var disk = new[] { Path.Combine(_dir, "disk") };
+        var s = Studio(Makes());
+        Assert.AreEqual((1, 0, false), await s.FindAsync(disk));
+        var m = s.Models.Single().Copy();
+        Assert.IsNotNull(m.Problem());
+        m.Name = "My voice";
+        s.SaveModel(m);
+        var py = Env(new[] { "disk", "tts", "venv" }, "torch", "qwen_tts");
+        Assert.AreEqual((0, 1, false), await s.FindAsync(disk));
+        Assert.AreEqual(("My voice", py, m.Id), (s.Models.Single().Name, s.Models.Single().Python, s.Models.Single().Id));
+        Assert.AreEqual((0, 0, false), await s.FindAsync(disk));
+    }
+
+    [TestMethod]
+    public async Task Find_SaysWhenTheTimeWasNotEnough()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "disk"));
+        var s = new MediaStudio(new AppPaths(Path.Combine(_dir, "data")), () => (15, 30), Makes()) { SearchTime = TimeSpan.Zero };
+        Assert.AreEqual((0, 0, true), await s.FindAsync(new[] { Path.Combine(_dir, "disk") }));
     }
 
     [TestMethod]
@@ -181,6 +210,52 @@ public class N143_MediaTests
         for (int i = 0; i < 250 && s.Running; i++) await Task.Delay(20);
         Assert.AreEqual("stopped", s.Results.Single().Status);
         Assert.IsFalse(File.Exists(own));
+    }
+
+    [TestMethod]
+    public async Task ServerEnd_StopsTheJob_AndRemovesTheBusyFile()
+    {
+        var s = Studio(async (_, _, _, _, _, ct) =>
+        {
+            try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { }
+            return new AgentProcessOutcome(null, false, false, "");
+        });
+        var m = Sound();
+        m.BusyFile = Path.Combine(_dir, "RUNNING");
+        s.SaveModel(m);
+        Assert.IsNotNull(s.Start(new MediaRequest { ModelId = m.Id, Text = "x" }).Id);
+        for (int i = 0; i < 100 && !File.Exists(m.BusyFile); i++) await Task.Delay(20);
+        await s.StopAndWaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsFalse(File.Exists(m.BusyFile));
+        Assert.AreEqual("stopped", Studio(Makes()).Results.Single().Status);
+    }
+
+    [TestMethod]
+    [DataRow("StykkerLLM 20260101-120000-abcdef", false)]
+    [DataRow("another program", true)]
+    public void AfterACrash_OnlyTheOwnBusyFileIsRemoved(string content, bool stays)
+    {
+        var id = "20260101-120000-abcdef";
+        var busy = Path.Combine(_dir, "RUNNING");
+        File.WriteAllText(busy, content);
+        MediaJson.Write(Path.Combine(_dir, "data", "media", id, "result.json"), new MediaResult { Id = id, Status = "running", BusyFile = busy });
+        Assert.AreEqual("stopped", Studio(Makes()).Results.Single().Status);
+        Assert.AreEqual(stays, File.Exists(busy));
+    }
+
+    [TestMethod]
+    public async Task Delete_WhileTheFileIsBeingRead_LosesNothing()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // nur Windows hält offene Dateien fest
+        var s = Studio(Makes());
+        var m = Sound();
+        s.SaveModel(m);
+        var r = await Finish(s, new MediaRequest { ModelId = m.Id, Text = "x" });
+        using (File.OpenRead(s.FileOf(r.Id, r.File)!))
+            Assert.ThrowsException<IOException>(() => s.Delete(r.Id));
+        Assert.IsNotNull(s.FileOf(r.Id, r.File));
+        Assert.IsTrue(s.Delete(r.Id));
+        Assert.AreEqual(0, Directory.GetDirectories(Path.Combine(_dir, "data", "media")).Length);
     }
 
     [TestMethod]

@@ -718,8 +718,8 @@ public static class ActionApi
                 case "media.find":
                 {
                     if (ctx.Media == null) return ActionResult.Fail("not available");
-                    int n = await ctx.Media.FindAsync(MediaDiscovery.DefaultRoots(ctx.Queue?.Settings.ModelRoots ?? new()), ct);
-                    return Ok(n == 0 ? Strings.MediaNothingNew : Strings.MediaFoundNew(n));
+                    var (added, completed, timedOut) = await ctx.Media.FindAsync(MediaDiscovery.DefaultRoots(ctx.Queue?.Settings.ModelRoots ?? new()), ct);
+                    return Ok(Strings.MediaFindResult(added, completed, timedOut));
                 }
                 // „json“ = der ganze Eintrag (MediaModel)
                 case "media.save":
@@ -742,7 +742,8 @@ public static class ActionApi
                 case "media.stop":
                     return ctx.Media?.Stop() == true ? Ok() : ActionResult.Fail("nothing is running");
                 case "media.delete":
-                    return ctx.Media?.Delete(req.Arg ?? "") == true ? Ok() : ActionResult.Fail("result not found");
+                    try { return ctx.Media?.Delete(req.Arg ?? "") == true ? Ok() : ActionResult.Fail("result not found"); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ActionResult.Fail(Strings.MediaInUse); }
                 case "notice":
                     StateJson.Notice(req.Arg ?? "");
                     return Ok();

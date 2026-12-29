@@ -30,7 +30,10 @@ public static class MediaDiscovery
         return roots;
     }
 
-    public static IReadOnlyList<MediaModel> Find(IEnumerable<string> roots, TimeSpan budget, CancellationToken ct = default)
+    public static IReadOnlyList<MediaModel> Find(IEnumerable<string> roots, TimeSpan budget, CancellationToken ct = default) => Find(roots, budget, out _, ct);
+
+    // timedOut: die Zeit reichte nicht für alle Ordner, es kann also noch mehr geben
+    public static IReadOnlyList<MediaModel> Find(IEnumerable<string> roots, TimeSpan budget, out bool timedOut, CancellationToken ct = default)
     {
         var f = new Found();
         var watch = Stopwatch.StartNew();
@@ -70,6 +73,7 @@ public static class MediaDiscovery
                 queue.Enqueue((d, depth + 1));
             }
         }
+        timedOut = queue.Count > 0;
         return Build(f);
     }
 

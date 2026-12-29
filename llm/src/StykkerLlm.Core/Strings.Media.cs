@@ -8,8 +8,20 @@ public static partial class Strings
     public const string MediaGroup = "Sound and video", MediaTitle = "Sound and video models", MediaFind = "Find sound and video models";
     public const string MediaIntro = "Models that make sounds, speech or videos. They have no server: StykkerLLM starts one for each job and frees the graphics card afterwards. Saved models can be picked on the Prompt page.";
     public const string MediaNoModels = "None saved yet. The search looks for MOSS-SoundEffect, Qwen3-TTS and Wan 2.2 on the drives of this PC and saves what it finds.";
-    public const string MediaSearching = "Searching the drives, up to a minute …", MediaNothingNew = "No new sound or video models found.";
+    public const string MediaSearching = "Searching the drives, up to two minutes …", MediaNothingNew = "No new sound or video models found.";
     public static string MediaFoundNew(int n) => n == 1 ? "1 model found and saved." : $"{n} models found and saved.";
+    public static string MediaFindResult(int added, int completed, bool timedOut)
+    {
+        var parts = new List<string>();
+        if (added > 0) parts.Add(MediaFoundNew(added));
+        if (completed > 0) parts.Add(completed == 1 ? "1 saved model completed." : $"{completed} saved models completed.");
+        if (parts.Count == 0) parts.Add(MediaNothingNew);
+        if (timedOut) parts.Add("Not all folders could be searched in time.");
+        return string.Join(" ", parts);
+    }
+    public const string MediaInUse = "The file is still being played or downloaded. Try again in a moment.";
+    public const string MediaHighNoise = "High noise", MediaLowNoise = "Low noise", MediaLoraHigh = "LoRA high noise", MediaLoraLow = "LoRA low noise";
+    public const string MediaTextEncoder = "Text encoder", MediaVae = "VAE", MediaComfy = "ComfyUI";
     public const string MediaReady = "Ready", MediaPython = "Python", MediaModelPath = "Model", MediaImportPaths = "Extra Python folders", MediaState = "State", MediaKindCol = "Makes";
     public const string MediaBusyFile = "Busy files (optional)";
     public const string MediaBusyFileHint = "Paths separated by ; – while one of them exists, another program is using the card and jobs don't start. StykkerLLM creates the first one during its own jobs.";

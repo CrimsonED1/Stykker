@@ -55,15 +55,32 @@ public sealed class MediaModel
 
     public MediaModel Copy() => (MediaModel)MemberwiseClone();
 
+    // Dieser Eintrag, leere Felder aus einem neuen Fund ergänzt; null, wenn nichts dazukommt. Was der Nutzer eingetragen hat, bleibt.
+    internal MediaModel? FilledFrom(MediaModel found)
+    {
+        var m = Copy();
+        if (m.Python.Length == 0) { m.Python = found.Python; if (m.ImportPaths.Length == 0) m.ImportPaths = found.ImportPaths; }
+        if (m.ComfyDir.Length == 0) m.ComfyDir = found.ComfyDir;
+        if (m.LowNoise.Length == 0) m.LowNoise = found.LowNoise;
+        if (m.TextEncoder.Length == 0) m.TextEncoder = found.TextEncoder;
+        if (m.Vae.Length == 0) m.Vae = found.Vae;
+        if (m.LoraHigh.Length == 0 && m.LoraLow.Length == 0) (m.LoraHigh, m.LoraLow) = (found.LoraHigh, found.LoraLow);
+        return JsonSerializer.Serialize(m) == JsonSerializer.Serialize(this) ? null : m;
+    }
+
     // Was zum Rechnen fehlt; null = startklar
     public string? Problem()
     {
         if (!File.Exists(Python)) return Strings.MediaMissing(Strings.MediaPython, Python);
         if (Family != MediaFamily.WanImage)
             return Directory.Exists(ModelPath) ? null : Strings.MediaMissing(Strings.MediaModelPath, ModelPath);
-        if (!File.Exists(Path.Combine(ComfyDir, "main.py"))) return Strings.MediaMissing("ComfyUI", ComfyDir);
-        foreach (var (label, file) in new[] { ("high noise", ModelPath), ("low noise", LowNoise), ("text encoder", TextEncoder), ("VAE", Vae) })
+        if (!File.Exists(Path.Combine(ComfyDir, "main.py"))) return Strings.MediaMissing(Strings.MediaComfy, ComfyDir);
+        foreach (var (label, file) in new[] { (Strings.MediaHighNoise, ModelPath), (Strings.MediaLowNoise, LowNoise), (Strings.MediaTextEncoder, TextEncoder), (Strings.MediaVae, Vae) })
             if (!File.Exists(file)) return Strings.MediaMissing(label, file);
+        // Die beiden LoRAs machen es schneller und sind freiwillig, aber nur als Paar brauchbar
+        if (LoraHigh.Trim().Length + LoraLow.Trim().Length > 0)
+            foreach (var (label, file) in new[] { (Strings.MediaLoraHigh, LoraHigh), (Strings.MediaLoraLow, LoraLow) })
+                if (!File.Exists(file)) return Strings.MediaMissing(label, file);
         return null;
     }
 }
@@ -103,6 +120,8 @@ public sealed class MediaResult
     public string Error { get; set; } = "";
     public string File { get; set; } = "";
     public long Bytes { get; set; }
+    // Die Hinweisdatei, die dieser Auftrag angelegt hat: nach einem Absturz räumt der nächste Start sie weg
+    public string BusyFile { get; set; } = "";
 
     [JsonIgnore] public MediaKind Kind => MediaFamily.KindOf(Family);
     [JsonIgnore] public string Url => $"/media/{Id}/{File}";

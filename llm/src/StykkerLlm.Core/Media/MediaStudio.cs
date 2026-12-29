@@ -36,6 +36,8 @@ public sealed partial class MediaStudio
     private readonly List<MediaModel> _models;
     private readonly List<MediaResult> _results;   // neueste zuerst
     private MediaLive? _live;
+    private Task _job = Task.CompletedTask;
+    internal TimeSpan SearchTime { get; init; } = TimeSpan.FromMinutes(2);
 
     // Kommt aus Hintergrundthreads
     public event Action? Changed;
@@ -98,24 +100,36 @@ public sealed partial class MediaStudio
         return true;
     }
 
-    // Sucht auf der Platte und speichert, was neu ist. Vorhandene Einträge bleiben, wie der Nutzer sie eingestellt hat.
-    public async Task<int> FindAsync(IEnumerable<string> roots, CancellationToken ct = default)
+    // Sucht auf der Platte und speichert, was neu ist. In vorhandenen, noch nicht startklaren Einträgen ergänzt sie nur leere Felder.
+    public async Task<(int Added, int Completed, bool TimedOut)> FindAsync(IEnumerable<string> roots, CancellationToken ct = default)
     {
-        lock (_gate) { if (Finding) return 0; Finding = true; }
+        lock (_gate) { if (Finding) return (0, 0, false); Finding = true; }
         Changed?.Invoke();
         try
         {
             var list = roots.ToList();
-            var found = await Task.Run(() => MediaDiscovery.Find(list, TimeSpan.FromSeconds(60), ct), ct).ConfigureAwait(false);
+            bool timedOut = false;
+            var found = await Task.Run(() => MediaDiscovery.Find(list, SearchTime, out timedOut, ct), ct).ConfigureAwait(false);
             lock (_gate)
             {
-                var added = found.Where(n => !_models.Any(m => m.Family == n.Family && string.Equals(m.ModelPath, n.ModelPath, StringComparison.OrdinalIgnoreCase))).ToList();
-                if (added.Count > 0) { _models.AddRange(added); MediaJson.Write(_modelsFile, _models); }
-                return added.Count;
+                var added = found.Where(n => !_models.Any(m => Same(m, n))).ToList();
+                int completed = 0;
+                for (int i = 0; i < _models.Count; i++)
+                {
+                    var old = _models[i];
+                    if (old.Problem() == null || found.FirstOrDefault(n => Same(old, n))?.Copy() is not { } n2 || old.FilledFrom(n2) is not { } full) continue;
+                    _models[i] = full;
+                    completed++;
+                }
+                _models.AddRange(added);
+                if (added.Count + completed > 0) MediaJson.Write(_modelsFile, _models);
+                return (added.Count, completed, timedOut);
             }
         }
         finally { Finding = false; Changed?.Invoke(); }
     }
+
+    private static bool Same(MediaModel a, MediaModel b) => a.Family == b.Family && string.Equals(a.ModelPath, b.ModelPath, StringComparison.OrdinalIgnoreCase);
 
     // ── Ergebnisse ──
 
@@ -131,7 +145,12 @@ public sealed partial class MediaStudio
             {
                 var r = JsonSerializer.Deserialize<MediaResult>(File.ReadAllText(Path.Combine(dir, "result.json")), MediaJson.Options);
                 if (r == null || r.Id != Path.GetFileName(dir)) continue;
-                if (r.Status == "running") { r.Status = "stopped"; r.Error = Strings.MediaInterrupted; }   // der Server endete mittendrin
+                if (r.Status == "running")   // der Server endete mittendrin
+                {
+                    r.Status = "stopped";
+                    r.Error = Strings.MediaInterrupted;
+                    ReleaseBusy(r);
+                }
                 list.Add(r);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
@@ -160,8 +179,13 @@ public sealed partial class MediaStudio
             if (_live?.Result.Id == id) return false;
             var r = _results.FirstOrDefault(x => x.Id == id);
             if (r == null) return false;
-            Directory.Delete(Path.Combine(_root, r.Id), recursive: true);
+            // Erst umbenennen: das scheitert als Ganzes, solange jemand die Datei noch lädt, und löscht nie nur die Hälfte
+            var dir = Path.Combine(_root, r.Id);
+            var gone = dir + ".deleted";
+            if (Directory.Exists(dir)) Directory.Move(dir, gone);
             _results.Remove(r);
+            try { if (Directory.Exists(gone)) Directory.Delete(gone, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Write($"media result not deleted: {ex.Message}"); }
         }
         Changed?.Invoke();
         return true;
@@ -282,7 +306,7 @@ public sealed partial class MediaStudio
             _live = live = new MediaLive { Result = r, Stage = "starting" };
         }
         Changed?.Invoke();
-        _ = Task.Run(() => ExecuteAsync(m, live, dir));
+        _job = Task.Run(() => ExecuteAsync(m, live, dir));
         return (live.Result.Id, "");
     }
 
@@ -302,19 +326,37 @@ public sealed partial class MediaStudio
         return true;
     }
 
+    // Beim Ende des Servers: den Auftrag abbrechen und warten, bis er aufgeräumt hat
+    public async Task StopAndWaitAsync(TimeSpan max)
+    {
+        if (Stop()) await Task.WhenAny(_job, Task.Delay(max)).ConfigureAwait(false);
+    }
+
+    // Löscht die Hinweisdatei nur, wenn sie von diesem Auftrag stammt; inzwischen kann ein anderes Programm eine eigene angelegt haben
+    private static void ReleaseBusy(MediaResult r)
+    {
+        if (r.BusyFile.Length == 0) return;
+        try { if (File.Exists(r.BusyFile) && File.ReadAllText(r.BusyFile) == BusyText(r)) File.Delete(r.BusyFile); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Write($"busy file not deleted: {ex.Message}"); }
+    }
+
+    private static string BusyText(MediaResult r) => "StykkerLLM " + r.Id;
+
     private async Task ExecuteAsync(MediaModel m, MediaLive live, string dir)
     {
         var r = live.Result;
         var start = System.Diagnostics.Stopwatch.StartNew();
         var busyFile = m.BusyFiles().FirstOrDefault();
-        bool ownsBusy = false;
         try
         {
             if (busyFile != null)
             {
-                // CreateNew: legt ein anderes Programm sie im selben Moment an, gewinnt nur einer
-                await using (new FileStream(busyFile, FileMode.CreateNew)) { }
-                ownsBusy = true;
+                // Zuerst merken, dann anlegen: so räumt der nächste Start auch nach einem Absturz genau hier auf.
+                // CreateNew: legt ein anderes Programm sie im selben Moment an, gewinnt nur einer.
+                r.BusyFile = busyFile;
+                MediaJson.Write(Path.Combine(dir, "result.json"), r);
+                await using var mark = new StreamWriter(new FileStream(busyFile, FileMode.CreateNew));
+                await mark.WriteAsync(BusyText(r)).ConfigureAwait(false);
             }
             await File.WriteAllTextAsync(Path.Combine(dir, "job.json"), JsonSerializer.Serialize(new { model = m, request = r.Request }, MediaJson.Options)).ConfigureAwait(false);
             var script = Path.Combine(dir, "media_run.py");
@@ -354,11 +396,12 @@ public sealed partial class MediaStudio
         catch (Exception ex)
         {
             r.Status = "error";
-            r.Error = !ownsBusy && File.Exists(busyFile) ? Strings.MediaOtherProgram(busyFile!) : ex.Message;
+            r.Error = ex is IOException && busyFile != null && !Marked(r) && File.Exists(busyFile) ? Strings.MediaOtherProgram(busyFile) : ex.Message;
         }
         finally
         {
-            if (ownsBusy) TryDelete(busyFile!);
+            ReleaseBusy(r);
+            r.BusyFile = "";
             r.TookSeconds = Math.Round(start.Elapsed.TotalSeconds, 1);
             AppLog.Write($"media job {r.Status}: {m.Name} ({r.Id}) {r.TookSeconds:0} s {r.Error}");
             try { MediaJson.Write(Path.Combine(dir, "result.json"), r); }
@@ -367,6 +410,12 @@ public sealed partial class MediaStudio
             live.Cts.Dispose();
             Changed?.Invoke();
         }
+    }
+
+    private static bool Marked(MediaResult r)
+    {
+        try { return File.ReadAllText(r.BusyFile) == BusyText(r); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
     internal static string Script()

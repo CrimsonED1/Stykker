@@ -541,6 +541,7 @@ public static class LlmServer
         await app.WaitForShutdownAsync(ct);
         AppLog.Write("stop");
         app.Services.GetRequiredService<EvalQueue>().Dispose();
+        await media.StopAndWaitAsync(TimeSpan.FromSeconds(5));
         await app.StopAsync();
         tray?.Dispose();
         engineHost.Dispose();
