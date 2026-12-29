@@ -57,7 +57,8 @@ public static class MediaDiscovery
             if (dirs.FirstOrDefault(p => Is(p, "vae")) is { } vae && dirs.Any(p => Is(p, "transformer")) && File.Exists(Path.Combine(vae, "vae_128d_48k.pth"))) { f.Moss.Add(dir); continue; }
             // Bei Hugging Face heißt der Ordner snapshots\<Hash>; der Name steht zwei Ebenen darüber
             var name = ModelFolderName(dir);
-            if (files.Any(p => p.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            // Nur mit config.json: ein Projektordner heißt oft genauso, und die Modelle liegen erst darunter
+            if (files.Any(p => Is(p, "config.json"))
                 && name.Contains("Qwen3-TTS", StringComparison.OrdinalIgnoreCase) && !name.Contains("Tokenizer", StringComparison.OrdinalIgnoreCase)) { f.Qwen.Add(dir); continue; }
             if (depth >= MaxDepth) continue;
             foreach (var d in dirs)

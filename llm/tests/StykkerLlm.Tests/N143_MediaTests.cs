@@ -41,6 +41,18 @@ public class N143_MediaTests
     }
 
     [TestMethod]
+    public void Find_Speech_LooksInsideAProjectFolderNamedLikeTheModel()
+    {
+        var py = Env(new[] { "disk", "tools", "qwen3-tts", "venv" }, "torch", "qwen_tts");
+        Touch("disk", "tools", "qwen3-tts", "messung-1.json");
+        foreach (var n in new[] { "Qwen3-TTS-12Hz-1.7B-VoiceDesign", "Qwen3-TTS-12Hz-1.7B-Base" })
+            Touch("disk", "tools", "qwen3-tts", "models", n, "config.json");
+        var found = Find();
+        Assert.AreEqual(2, found.Count);
+        Assert.IsTrue(found.All(m => m.Python == py && m.Problem() == null));
+    }
+
+    [TestMethod]
     public void Find_Sound_KnowsTheModelByItsDecoder_AndTheCodeBesideIt()
     {
         var py = Env(new[] { "disk", "x", "audio", "env" }, "torch");
