@@ -455,5 +455,8 @@ public sealed partial class MediaStudio
     // --model nennt den Namen, damit „Also on the GPU“ den Auftrag richtig zeigt (GpuModels.cs)
     private static Task<AgentProcessOutcome> RunPythonAsync(MediaModel m, string script, string dir, TimeSpan timeout, Action<string> onLine, CancellationToken ct) =>
         AgentProcess.RunAsync(m.Python, new[] { "-u", script, "--model", m.Name, Path.Combine(dir, "job.json") }, dir,
-            Path.Combine(dir, "output.log"), Path.Combine(dir, "error.log"), timeout, onLine, ct);
+            Path.Combine(dir, "output.log"), Path.Combine(dir, "error.log"), timeout, onLine, ct, ModelEnv);
+
+    // PyTorch fragt beim Laden nach dem Benutzernamen und bricht unter Windows ohne ihn ab. Irgendeiner genügt, der echte geht das Modell nichts an.
+    private static readonly Dictionary<string, string> ModelEnv = new() { ["USERNAME"] = "stykker" };
 }

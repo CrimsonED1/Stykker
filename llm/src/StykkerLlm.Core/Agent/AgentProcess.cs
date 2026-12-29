@@ -19,7 +19,8 @@ public static class AgentProcess
 
     // onLine bekommt jede Zeile der Ausgabe (für Live-Anzeigen), der Aufrufer zählt selbst
     public static async Task<AgentProcessOutcome> RunAsync(string exe, IReadOnlyList<string> args, string workDir,
-        string eventsFile, string stderrFile, TimeSpan timeout, Action<string>? onLine, CancellationToken ct)
+        string eventsFile, string stderrFile, TimeSpan timeout, Action<string>? onLine, CancellationToken ct,
+        IReadOnlyDictionary<string, string>? extraEnv = null)
     {
         Process? proc = null;
         using var job = OperatingSystem.IsWindows() ? JobObject.Create(0) : null;
@@ -34,6 +35,7 @@ public static class AgentProcess
             foreach (var k in psi.Environment.Keys.ToList())
                 if (!KeepEnv.Contains(k, StringComparer.OrdinalIgnoreCase)) psi.Environment.Remove(k);
             psi.Environment["PYTHONIOENCODING"] = "utf-8";
+            foreach (var (k, v) in extraEnv ?? new Dictionary<string, string>()) psi.Environment[k] = v;
             foreach (var a in args) psi.ArgumentList.Add(a);
             try { proc = Process.Start(psi); }
             catch (Win32Exception ex) { return new AgentProcessOutcome(null, false, true, ex.Message); }

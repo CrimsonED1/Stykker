@@ -212,6 +212,21 @@ public class N143_MediaTests
         Assert.IsFalse(File.Exists(own));
     }
 
+    // PyTorch lädt unter Windows nicht ohne Benutzernamen (getpass.getuser)
+    [TestMethod]
+    public async Task ModelPython_GetsAUserName()
+    {
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("nur unter Windows");
+        var m = Sound();
+        m.Python = Path.Combine(_dir, "python.cmd");
+        File.WriteAllText(m.Python, "@echo off\r\necho [%USERNAME%]>result.wav\r\necho {\"file\":\"result.wav\"}\r\n");
+        var s = new MediaStudio(new AppPaths(Path.Combine(_dir, "data")), () => (null, null));
+        s.SaveModel(m);
+        var r = await Finish(s, new MediaRequest { ModelId = m.Id, Text = "x" });
+        Assert.AreEqual("done", r.Status, r.Error);
+        Assert.AreEqual("[stykker]", File.ReadAllText(s.FileOf(r.Id, r.File)!).Trim());
+    }
+
     // Rechnet so viele Fassungen, wie der Auftrag will, höchstens max; danach Fehler
     private static MediaStudio.Runner Versions(int max = 9) => async (_, _, dir, _, onLine, ct) =>
     {

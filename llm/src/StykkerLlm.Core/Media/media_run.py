@@ -214,5 +214,12 @@ try:
 except Exception as e:
     import traceback
     traceback.print_exc()
-    say(error=f"{type(e).__name__}: {e}" if not isinstance(e, RuntimeError) else str(e))
+    text = f"{type(e).__name__}: {e}" if not isinstance(e, RuntimeError) else str(e)
+    # Libraries often hide the real reason behind "Could not import module ...": name the first one, too
+    first = e
+    while first.__cause__ or (first.__context__ and not first.__suppress_context__):
+        first = first.__cause__ or first.__context__
+    if first is not e and str(first) and str(first) not in text:
+        text += f" (cause: {type(first).__name__}: {first})"
+    say(error=text)
     sys.exit(1)
