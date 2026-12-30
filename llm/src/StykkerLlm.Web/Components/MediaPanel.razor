@@ -43,7 +43,7 @@
 
     <div class="card opts @(_opts ? "open" : "")">
         @* Nur am Handy: die Einstellungen als eine Zeile, die sich aufklappen lässt *@
-        <button class="media-optbar" aria-expanded="@(_opts ? "true" : "false")" @onclick="() => _opts = !_opts"><Icon Name="edit" /><span class="clip">@Summary</span><span class="muted small">@(_opts ? Strings.MediaOptsHide : Strings.MediaOptsShow)</span></button>
+        <button class="media-optbar" aria-expanded="@(_opts ? "true" : "false")" @onclick="() => _opts = !_opts"><MediaKindIcon Kind="Model.Kind" /><span class="clip">@Summary</span><span class="muted small">@(_opts ? Strings.MediaOptsHide : Strings.MediaOptsShow)</span></button>
         @Target
         @if (Model.Problem() is { } problem) { <p class="small warn">@problem <a href="/models">@Strings.MediaTitle</a></p> }
         @if (Model.NeedsImage)
@@ -163,7 +163,7 @@
                     <button class="@(_kind == null ? "on" : "")" aria-pressed="@(_kind == null ? "true" : "false")" @onclick="() => _kind = null">@Strings.MediaAll</button>
                     @foreach (var k in Enum.GetValues<MediaKind>().Where(k => done.Any(r => r.Kind == k)))
                     {
-                        <button @key="k" class="@(_kind == k ? "on" : "")" aria-pressed="@(_kind == k ? "true" : "false")" @onclick="() => _kind = k">@Strings.MediaKindText(k)</button>
+                        <button @key="k" class="@(_kind == k ? "on" : "")" aria-pressed="@(_kind == k ? "true" : "false")" @onclick="() => _kind = k"><MediaKindIcon Kind="k" />@Strings.MediaKindText(k)</button>
                     }
                 </div>
                 <input type="search" placeholder="@Strings.MediaSearch" aria-label="@Strings.MediaSearch" @bind="_find" @bind:event="oninput" />
@@ -238,7 +238,7 @@
                     </div>
                 }
                 <div class="turn-ft">
-                    <span class="muted small">@(r.Status == "done" ? Strings.MediaStats(r) : r.ModelName)</span>
+                    <span class="muted small"><MediaKindIcon Kind="r.Kind" /> @(r.Status == "done" ? Strings.MediaStats(r) : r.ModelName)</span>
                     <span class="media-acts">
                         <button class="ib quiet txt" title="@Strings.MediaReuseTip" @onclick="() => Reuse(r)"><Icon Name="restart" />@Strings.MediaReuse</button>
                         @if (r.Status == "done")

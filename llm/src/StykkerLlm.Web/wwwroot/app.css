@@ -1239,19 +1239,25 @@ html[data-theme=titan] .bench-chart .dot{stroke:var(--card)}
 .media-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:16px;align-items:start}
 .media-grid>.opts{grid-column:2;grid-row:1/3}.media-list{min-width:0}.media-list>.media-filter:first-child{margin-top:0}.media-list>.media-res:first-child{margin-top:0;padding-top:0;border-top:0}
 .media-optbar{display:none}
+/* Bild, Video, Geräusch, Stimme: je ein Symbol und eine Farbe (MediaKindIcon) */
+.mk-image{--mk:#3fc7f4}.mk-video{--mk:#ff7a59}.mk-sound{--mk:#3ddc97}.mk-speech{--mk:#b98cff}
+.mk{display:inline-flex;align-items:center;vertical-align:-3px;color:color-mix(in srgb,var(--mk) 85%,var(--ink))}.mk .ic{width:16px;height:16px}
+.mk.tile{flex:none;justify-content:center;width:40px;height:40px;border-radius:10px;border:1px solid color-mix(in srgb,var(--mk) 60%,transparent);background:color-mix(in srgb,var(--mk) 18%,transparent)}.mk.tile .ic{width:26px;height:26px}
+.chipi[class*=mk-]{color:color-mix(in srgb,var(--mk) 70%,var(--ink));border-color:color-mix(in srgb,var(--mk) 50%,transparent)}
+.media-filter .seg button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
 @media(max-width:860px){
   .media-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.media-grid>.opts{grid-column:auto;grid-row:auto}.media-grid>.card{margin-bottom:12px}
   .media-optbar{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 4px;border-color:transparent;background:transparent;text-align:left}.media-optbar .clip{flex:1;min-width:0}
   .media-grid>.opts{padding:4px 12px}.media-grid>.opts.open{padding-bottom:14px}.media-grid>.opts:not(.open)>:not(.media-optbar){display:none}
   .media-cards .ib{height:40px;min-width:44px}.media-list>button{min-height:42px}
   .media-go button{min-height:44px}.media-go>button:first-child{flex:1 1 130px}
-  .media-filter .seg{display:flex;width:100%}.media-filter .seg button{flex:1 1 auto;min-height:40px;padding:0 4px}
+  .media-filter .seg{display:flex;width:100%}.media-filter .seg button{flex:1 1 auto;min-height:44px;padding:2px 4px;flex-direction:column;gap:1px;font-size:12px}
   .media-list .media-acts{display:flex;width:100%;margin:4px 0 0;gap:6px}.media-list .media-acts .ib{flex:1 1 auto;height:42px;font-size:13px;border-color:var(--line)}.media-list .media-acts .ib:not(.txt){flex:0 0 44px}
   .media-list .row button,.media-grid .opts .row button{min-height:42px}
   /* Models-Seite: jede Zeile als Block statt einer Tabelle zum Schieben */
   #media table,#media tbody{display:block}#media tr:has(th){display:none}
   #media tr:not(:has(th)){display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line)}
-  #media td{display:block;border:0;padding:0}#media td:first-child{flex:1 1 100%}#media td.actions{flex:1 1 100%;white-space:normal;display:flex;gap:8px}#media td.actions :is(.btn,button){min-height:42px;margin:0;display:inline-flex;align-items:center}
+  #media td{display:block;border:0;padding:0;background:none}#media td:first-child{flex:1 1 100%}#media td.actions{flex:1 1 100%;white-space:normal;display:flex;gap:8px}#media td.actions :is(.btn,button){min-height:42px;margin:0;display:inline-flex;align-items:center}
 }
 /* Leere Seite mit dem nächsten Schritt (EmptyState): Symbol links, Text, nummerierte Schritte und Knöpfe */
 .empty.es{align-items:flex-start}.empty.es>.ic{margin-top:2px;flex:none}

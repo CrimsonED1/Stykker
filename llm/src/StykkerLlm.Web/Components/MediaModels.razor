@@ -25,7 +25,7 @@
                 var problem = m.Problem();
                 <tr @key="m.Id">
                     <td>@m.Name</td>
-                    <td><span class="chipi">@Strings.MediaKindText(m.Kind)</span></td>
+                    <td><span class="chipi mk-@m.Kind.ToString().ToLowerInvariant()"><MediaKindIcon Kind="m.Kind" />@Strings.MediaKindText(m.Kind)</span></td>
                     <td class="small @(problem == null ? "muted" : "warn")">@(problem ?? Strings.MediaReady)</td>
                     <td class="actions">
                         <a class="btn" href="@($"/prompt?server={MediaStudio.TargetPrefix}{m.Id}")">@Strings.MediaOpenPrompt</a>
