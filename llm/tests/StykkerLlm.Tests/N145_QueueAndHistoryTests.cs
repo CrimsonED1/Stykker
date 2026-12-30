@@ -262,6 +262,37 @@ public class N145_QueueAndHistoryTests
     }
 
     [TestMethod]
+    public async Task AQueuedVideo_KeepsItsStartImage_AfterARestart()
+    {
+        var file = Path.Combine(_dir, "x.safetensors");
+        File.WriteAllText(file, "x");
+        File.WriteAllText(Path.Combine(_dir, "main.py"), "x");
+        var video = Model("v");
+        (video.Family, video.ComfyDir) = (MediaFamily.WanImage, _dir);
+        video.ModelPath = video.LowNoise = video.TextEncoder = video.Vae = file;
+        var s = Studio();
+        s.SaveModel(Model("a"));
+        s.SaveModel(video);
+        s.Submit(Ask("a", "1"));
+        Assert.AreEqual(Strings.MediaNoImage, s.Submit(Ask("v", "moves")).Message);
+        var q = Ask("v", "moves");
+        q.Image = (await s.SaveUploadAsync(new MemoryStream(new byte[] { 1, 2, 3 }), "a.png", audio: false))!;
+        var (id, _, queued) = s.Submit(q);
+        Assert.IsTrue(queued);
+        await Until(() => _ran.Count == 1, "1 rechnet");
+        await s.StopAndWaitAsync(TimeSpan.FromSeconds(5));
+
+        // Zwei Tage später: ein neuer Upload räumt alte weg, aber nicht den des wartenden Videos
+        File.SetLastWriteTimeUtc(Path.Combine(Paths.Root, "media", "uploads", q.Image), DateTime.UtcNow.AddDays(-2));
+        var again = Studio();
+        await again.SaveUploadAsync(new MemoryStream(new byte[] { 4 }), "b.png", audio: false);
+        _go.Release(2);
+        again.StartQueue();
+        await Until(() => again.Results.Any(r => r.Id == id && r.Status == "done"), "das Video");
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(Paths.Root, "media", id!, again.Results.Single(r => r.Id == id).Request.Image)));
+    }
+
+    [TestMethod]
     public void ABrokenQueueFile_IsKeptAside()
     {
         Directory.CreateDirectory(Paths.Root);
