@@ -9,7 +9,7 @@
 @* Mini-Harness: ein geladenes Modell direkt anprompten (Knopf „Prompt“ an der Serverkarte). Das Gespräch gehört
    dieser Browser-Sitzung; der Server merkt sich nichts davon. *@
 <h2>@Strings.PromptTitle</h2>
-<p class="muted small">@Strings.PromptHint</p>
+@if (Media == null) { <p class="muted small">@Strings.PromptHint</p> }
 
 @if (!Viewer.Known)
 {

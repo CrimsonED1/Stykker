@@ -56,6 +56,9 @@ public static partial class Strings
     public const string MediaName = "Name", MediaNameMissing = "Enter a name.", MediaRename = "Rename", MediaRenameTip = "The name is also used for the downloaded file";
     public const string MediaAll = "All", MediaSearch = "Search results", MediaNoMatch = "No result matches.";
     public static string MediaVersion(int n) => $"Version {n}";
+    // Am Handy: die Einstellungen in einer Zeile
+    public const string MediaOptsShow = "Change", MediaOptsHide = "Close", MediaTemplateShort = "with template";
+
     // Geladen lassen
     public const string MediaLoad = "Load", MediaUnload = "Unload", MediaLoadedShort = "Loaded";
     public const string MediaLoadTip = "Keeps the model on the graphics card, so the next jobs start right away. Without it, the model loads and unloads for every job.";

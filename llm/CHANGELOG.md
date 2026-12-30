@@ -17,7 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   copy a voice) and Wan 2.2 (image to video) on the drives and save them. On the *Prompt* page they stand in the same
   list as the language models; results play right there, stay saved, can be downloaded or used again. One job at a time,
   with progress, *Stop* and a check of the free memory. The model's own Python runs only during the job, or stays with
-  *Load* until *Unload* (or 15 minutes without a job), so that the next images, sounds or voices start right away. On the GPU list
+  *Load* until *Unload* (or 15 minutes without a job), so that the next images, sounds or voices start right away.
+  On phones the settings fold into one line and the buttons are large enough to tap. On the GPU list
   they are named *Image*, *Sound* and *Video*. An image can be the template of the next one (Z-Image) or the start of a
   video. Up to four versions of an image or a sound in one go, voices saved under a name, videos that end on their start
   image, names and a filter for the results, and a browser alert when a video or a long job is finished.

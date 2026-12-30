@@ -2,13 +2,14 @@
 @inject MediaStudio Studio
 @inject WebActions Web
 @inject WebPrompt Ask
+@inject IJSRuntime JS
 
 @* Die Prompt-Seite für ein Bild-, Ton- oder Videomodell: Text und Einstellungen hinein, Ergebnis zum Ansehen oder Abspielen heraus. Ergebnisse
    bleiben gespeichert (MediaStudio) und stehen für alle Browser gleich da. *@
-<div class="grid2">
-    <div class="card">
-        <textarea class="prompt-in" rows="3" maxlength="@MediaStudio.MaxText" aria-label="@InputHint" placeholder="@InputHint" @bind="_q.Text" @bind:event="oninput" @onkeydown="Key"></textarea>
-        <div class="row" style="margin-top:8px">
+<div class="media-grid">
+    <div class="card media-in">
+        <textarea id="md-text" class="prompt-in" rows="3" maxlength="@MediaStudio.MaxText" aria-label="@InputHint" placeholder="@InputHint" @bind="_q.Text" @bind:event="oninput" @onkeydown="Key"></textarea>
+        <div class="row media-go" style="margin-top:8px">
             @if (live != null)
             {
                 <button class="bad" @onclick="@(() => Run("media.stop"))">@Strings.MediaStop</button>
@@ -38,107 +39,11 @@
                 <div class="muted small media-text">@live.Result.Request.Text</div>
             </div>
         }
-        @if (done.Count == 0 && live == null) { <p class="muted small chat-empty" style="margin-top:12px">@Strings.MediaEmpty</p> }
-        @if (done.Count > 1)
-        {
-            <div class="row media-filter">
-                <div class="seg" role="group" aria-label="@Strings.MediaKindCol">
-                    <button class="@(_kind == null ? "on" : "")" aria-pressed="@(_kind == null ? "true" : "false")" @onclick="() => _kind = null">@Strings.MediaAll</button>
-                    @foreach (var k in Enum.GetValues<MediaKind>().Where(k => done.Any(r => r.Kind == k)))
-                    {
-                        <button @key="k" class="@(_kind == k ? "on" : "")" aria-pressed="@(_kind == k ? "true" : "false")" @onclick="() => _kind = k">@Strings.MediaKindText(k)</button>
-                    }
-                </div>
-                <input type="search" placeholder="@Strings.MediaSearch" aria-label="@Strings.MediaSearch" @bind="_find" @bind:event="oninput" />
-            </div>
-            @if (shown.Count == 0) { <p class="muted small">@Strings.MediaNoMatch</p> }
-        }
-        @foreach (var r in shown.Take(_show))
-        {
-            <article class="media-res" @key="r.Id">
-                @if (r.Name.Length > 0) { <b class="media-name">@r.Name</b> }
-                <div class="media-text">@r.Request.Text</div>
-                @if (r.Status == "done" && r.Kind == MediaKind.Video)
-                {
-                    <video controls loop playsinline preload="metadata" src="@r.UrlOf(r.Files[0])" aria-label="@r.Request.Text"></video>
-                }
-                else if (r.Status == "done" && r.Kind == MediaKind.Image)
-                {
-                    var files = r.Files;
-                    <div class="media-pics @(files.Count > 1 ? "many" : "")">
-                        @for (int i = 0; i < files.Count; i++)
-                        {
-                            var v = files[i];
-                            var label = files.Count > 1 ? Strings.MediaVersion(i + 1) : r.Request.Text;
-                            <div @key="v.File">
-                                <a href="@r.UrlOf(v)" target="_blank" rel="noopener"><img src="@r.UrlOf(v)" alt="@label" loading="lazy" /></a>
-                                @if (files.Count > 1) { <span class="small">@label <span class="muted">· seed @v.Seed</span></span> }
-                                <div class="media-acts">
-                                    @if (VideoModel is { } vm) { <button class="ib quiet txt" title="@Strings.MediaToVideoTip" @onclick="() => TakeImage(r, v, vm)"><Icon Name="play" />@Strings.MediaToVideo</button> }
-                                    @if (TemplateModel is { } tm) { <button class="ib quiet txt" title="@Strings.MediaToTemplateTip" @onclick="() => TakeImage(r, v, tm)"><Icon Name="edit" />@Strings.MediaToTemplate</button> }
-                                    @if (files.Count > 1)
-                                    {
-                                        <a class="ib quiet txt" href="@(r.UrlOf(v) + "?dl=1")" download><Icon Name="down" />@Strings.MediaDownload</a>
-                                        <button class="ib quiet txt" @onclick="() => Keep(r, v)"><Icon Name="check" />@Strings.MediaKeep</button>
-                                    }
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-                else if (r.Status == "done")
-                {
-                    var files = r.Files;
-                    @for (int i = 0; i < files.Count; i++)
-                    {
-                        var v = files[i];
-                        var label = files.Count > 1 ? Strings.MediaVersion(i + 1) : r.Request.Text;
-                        <div class="media-ver" @key="v.File">
-                            @if (files.Count > 1)
-                            {
-                                <div class="turn-ft"><span class="small">@label <span class="muted">· seed @v.Seed</span></span>
-                                    <span class="media-acts">
-                                        <a class="ib quiet txt" href="@(r.UrlOf(v) + "?dl=1")" download><Icon Name="down" />@Strings.MediaDownload</a>
-                                        <button class="ib quiet txt" @onclick="() => Keep(r, v)"><Icon Name="check" />@Strings.MediaKeep</button>
-                                    </span>
-                                </div>
-                            }
-                            <audio controls preload="metadata" src="@r.UrlOf(v)" aria-label="@label"></audio>
-                        </div>
-                    }
-                }
-                else
-                {
-                    <p class="small warn">@(r.Status == "stopped" && r.Error.Length == 0 ? Strings.MediaStopped : r.Error)</p>
-                }
-                @if (r.Status == "done" && r.Error.Length > 0) { <p class="small warn">@r.Error</p> }
-                @if (_form == (r.Id, true) || _form == (r.Id, false))
-                {
-                    <div class="row">
-                        <input maxlength="@MediaStudio.MaxName" placeholder="@Strings.MediaName" aria-label="@Strings.MediaName" @bind="_formName" @bind:event="oninput" @onkeydown="@(e => FormKey(e, r))" />
-                        <button class="good" @onclick="() => SaveForm(r)">@Strings.BtnSave</button>
-                        <button @onclick="() => _form = null">@Strings.PxCancel</button>
-                    </div>
-                }
-                <div class="turn-ft">
-                    <span class="muted small">@(r.Status == "done" ? Strings.MediaStats(r) : r.ModelName)</span>
-                    <span class="media-acts">
-                        <button class="ib quiet txt" title="@Strings.MediaReuseTip" @onclick="() => Reuse(r)"><Icon Name="restart" />@Strings.MediaReuse</button>
-                        @if (r.Status == "done")
-                        {
-                            <button class="ib quiet txt" title="@Strings.MediaRenameTip" @onclick="() => Open(r, voice: false)"><Icon Name="edit" />@Strings.MediaRename</button>
-                            @if (r.Kind == MediaKind.Speech) { <button class="ib quiet txt" title="@Strings.MediaVoiceSaveTip" @onclick="() => Open(r, voice: true)"><Icon Name="save" />@Strings.MediaVoiceSave</button> }
-                        }
-                        @if (r.Status == "done" && r.Files.Count == 1) { <a class="ib quiet txt" href="@(r.UrlOf(r.Files[0]) + "?dl=1")" download><Icon Name="down" />@Strings.MediaDownload</a> }
-                        <button class="ib quiet" title="@Strings.BtnRemove" aria-label="@Strings.BtnRemove" @onclick="() => Delete(r)"><Icon Name="trash" /></button>
-                    </span>
-                </div>
-            </article>
-        }
-        @if (shown.Count > _show) { <button @onclick="() => _show += 10">@Strings.MediaMore(shown.Count - _show)</button> }
     </div>
 
-    <div class="card opts">
+    <div class="card opts @(_opts ? "open" : "")">
+        @* Nur am Handy: die Einstellungen als eine Zeile, die sich aufklappen lässt *@
+        <button class="media-optbar" aria-expanded="@(_opts ? "true" : "false")" @onclick="() => _opts = !_opts"><Icon Name="edit" /><span class="clip">@Summary</span><span class="muted small">@(_opts ? Strings.MediaOptsHide : Strings.MediaOptsShow)</span></button>
         @Target
         @if (Model.Problem() is { } problem) { <p class="small warn">@problem <a href="/models">@Strings.MediaTitle</a></p> }
         @if (Model.NeedsImage)
@@ -248,6 +153,107 @@
             </details>
         }
     </div>
+
+    <div class="card media-list">
+        @if (done.Count == 0 && live == null) { <p class="muted small chat-empty" style="margin:0">@Strings.MediaEmpty</p> }
+        @if (done.Count > 1)
+        {
+            <div class="row media-filter">
+                <div class="seg" role="group" aria-label="@Strings.MediaKindCol">
+                    <button class="@(_kind == null ? "on" : "")" aria-pressed="@(_kind == null ? "true" : "false")" @onclick="() => _kind = null">@Strings.MediaAll</button>
+                    @foreach (var k in Enum.GetValues<MediaKind>().Where(k => done.Any(r => r.Kind == k)))
+                    {
+                        <button @key="k" class="@(_kind == k ? "on" : "")" aria-pressed="@(_kind == k ? "true" : "false")" @onclick="() => _kind = k">@Strings.MediaKindText(k)</button>
+                    }
+                </div>
+                <input type="search" placeholder="@Strings.MediaSearch" aria-label="@Strings.MediaSearch" @bind="_find" @bind:event="oninput" />
+            </div>
+            @if (shown.Count == 0) { <p class="muted small">@Strings.MediaNoMatch</p> }
+        }
+        @foreach (var r in shown.Take(_show))
+        {
+            <article class="media-res" @key="r.Id">
+                @if (r.Name.Length > 0) { <b class="media-name">@r.Name</b> }
+                <div class="media-text">@r.Request.Text</div>
+                @if (r.Status == "done" && r.Kind == MediaKind.Video)
+                {
+                    <video controls loop playsinline preload="metadata" src="@r.UrlOf(r.Files[0])" aria-label="@r.Request.Text"></video>
+                }
+                else if (r.Status == "done" && r.Kind == MediaKind.Image)
+                {
+                    var files = r.Files;
+                    <div class="media-pics @(files.Count > 1 ? "many" : "")">
+                        @for (int i = 0; i < files.Count; i++)
+                        {
+                            var v = files[i];
+                            var label = files.Count > 1 ? Strings.MediaVersion(i + 1) : r.Request.Text;
+                            <div @key="v.File">
+                                <a href="@r.UrlOf(v)" target="_blank" rel="noopener"><img src="@r.UrlOf(v)" alt="@label" loading="lazy" /></a>
+                                @if (files.Count > 1) { <span class="small">@label <span class="muted">· seed @v.Seed</span></span> }
+                                <div class="media-acts">
+                                    @if (VideoModel is { } vm) { <button class="ib quiet txt" title="@Strings.MediaToVideoTip" @onclick="() => TakeImage(r, v, vm)"><Icon Name="play" />@Strings.MediaToVideo</button> }
+                                    @if (TemplateModel is { } tm) { <button class="ib quiet txt" title="@Strings.MediaToTemplateTip" @onclick="() => TakeImage(r, v, tm)"><Icon Name="edit" />@Strings.MediaToTemplate</button> }
+                                    @if (files.Count > 1)
+                                    {
+                                        <a class="ib quiet txt" href="@(r.UrlOf(v) + "?dl=1")" download><Icon Name="down" />@Strings.MediaDownload</a>
+                                        <button class="ib quiet txt" @onclick="() => Keep(r, v)"><Icon Name="check" />@Strings.MediaKeep</button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else if (r.Status == "done")
+                {
+                    var files = r.Files;
+                    @for (int i = 0; i < files.Count; i++)
+                    {
+                        var v = files[i];
+                        var label = files.Count > 1 ? Strings.MediaVersion(i + 1) : r.Request.Text;
+                        <div class="media-ver" @key="v.File">
+                            @if (files.Count > 1)
+                            {
+                                <div class="turn-ft"><span class="small">@label <span class="muted">· seed @v.Seed</span></span>
+                                    <span class="media-acts">
+                                        <a class="ib quiet txt" href="@(r.UrlOf(v) + "?dl=1")" download><Icon Name="down" />@Strings.MediaDownload</a>
+                                        <button class="ib quiet txt" @onclick="() => Keep(r, v)"><Icon Name="check" />@Strings.MediaKeep</button>
+                                    </span>
+                                </div>
+                            }
+                            <audio controls preload="metadata" src="@r.UrlOf(v)" aria-label="@label"></audio>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="small warn">@(r.Status == "stopped" && r.Error.Length == 0 ? Strings.MediaStopped : r.Error)</p>
+                }
+                @if (r.Status == "done" && r.Error.Length > 0) { <p class="small warn">@r.Error</p> }
+                @if (_form == (r.Id, true) || _form == (r.Id, false))
+                {
+                    <div class="row">
+                        <input maxlength="@MediaStudio.MaxName" placeholder="@Strings.MediaName" aria-label="@Strings.MediaName" @bind="_formName" @bind:event="oninput" @onkeydown="@(e => FormKey(e, r))" />
+                        <button class="good" @onclick="() => SaveForm(r)">@Strings.BtnSave</button>
+                        <button @onclick="() => _form = null">@Strings.PxCancel</button>
+                    </div>
+                }
+                <div class="turn-ft">
+                    <span class="muted small">@(r.Status == "done" ? Strings.MediaStats(r) : r.ModelName)</span>
+                    <span class="media-acts">
+                        <button class="ib quiet txt" title="@Strings.MediaReuseTip" @onclick="() => Reuse(r)"><Icon Name="restart" />@Strings.MediaReuse</button>
+                        @if (r.Status == "done")
+                        {
+                            <button class="ib quiet txt" title="@Strings.MediaRenameTip" @onclick="() => Open(r, voice: false)"><Icon Name="edit" />@Strings.MediaRename</button>
+                            @if (r.Kind == MediaKind.Speech) { <button class="ib quiet txt" title="@Strings.MediaVoiceSaveTip" @onclick="() => Open(r, voice: true)"><Icon Name="save" />@Strings.MediaVoiceSave</button> }
+                        }
+                        @if (r.Status == "done" && r.Files.Count == 1) { <a class="ib quiet txt" href="@(r.UrlOf(r.Files[0]) + "?dl=1")" download><Icon Name="down" />@Strings.MediaDownload</a> }
+                        <button class="ib quiet" title="@Strings.BtnRemove" aria-label="@Strings.BtnRemove" @onclick="() => Delete(r)"><Icon Name="trash" /></button>
+                    </span>
+                </div>
+            </article>
+        }
+        @if (shown.Count > _show) { <button @onclick="() => _show += 10">@Strings.MediaMore(shown.Count - _show)</button> }
+    </div>
 </div>
 
 @code {
@@ -274,7 +280,7 @@
     private string _find = "";
     private (string Id, bool Voice)? _form;         // offenes Namensfeld an einem Ergebnis: umbenennen oder Stimme speichern
     private string _formName = "", _voiceName = "";
-    private bool _uploading, _memory, _loadAsked;
+    private bool _uploading, _memory, _loadAsked, _opts;   // _opts: Einstellungen am Handy aufgeklappt
     private int _show = 10;
     private Timer? _clock;
 
@@ -289,6 +295,18 @@
     {
         MediaKind.Image => Strings.MediaInputImage, MediaKind.Sound => Strings.MediaInputSound, MediaKind.Speech => Strings.MediaInputSpeech, _ => Strings.MediaInputVideo,
     };
+
+    // Die Einstellungen in einer Zeile
+    private string Summary => string.Join(" · ", new[]
+    {
+        Model.Name,
+        Model.Kind is MediaKind.Video or MediaKind.Image ? $"{_q.Width} × {_q.Height}" : Model.Kind == MediaKind.Speech ? _q.Language : $"{_q.Seconds} s",
+        Model.Kind is MediaKind.Sound or MediaKind.Image && _q.Count > 1 ? $"{Strings.MediaCount}: {_q.Count}" : "",
+        Model.TakesTemplate && _q.Image.Length > 0 ? Strings.MediaTemplateShort : "",
+    }.Where(s => s.Length > 0));
+
+    // Ohne Startbild oder Stimme geht es nicht los: dann gleich aufgeklappt zeigen
+    private bool Missing => Model.Problem() != null || Model.NeedsImage && _q.Image.Length == 0 || Model.NeedsVoice && _q.VoiceId.Length == 0 && _q.RefAudio.Length == 0;
 
     private string Size
     {
@@ -311,6 +329,7 @@
     {
         if (_modelId == Model.Id) return;
         _modelId = Model.Id;
+        _opts = Missing;
         _msg = _note = "";
         _q.ModelId = Model.Id;
         _q.Seconds = Model.Kind == MediaKind.Video ? 5 : 4;
@@ -346,6 +365,7 @@
         _msg = r.Ok ? "" : r.Message;
         _memory = !r.Ok && Studio.OnlyMemoryMissing(q);
         _loadAsked = false;
+        _opts = !r.Ok && !_memory && Missing;
     }
 
     private async Task Load(bool ignoreMemory)
@@ -395,6 +415,8 @@
         foreach (var (field, file) in new[] { ("image", r.Request.Image), ("end", r.Request.Loop ? "" : r.Request.EndImage), ("ref", r.Request.RefAudio) })
             Set(field, Studio.TakeBack(r, file), file);
         if (_q.ModelId != Model.Id) await OnModel.InvokeAsync(_q.ModelId);
+        _opts = Missing;
+        await ToTop();
     }
 
     // Ein fertiges Bild als Startbild fürs Video oder als Vorlage für ein neues Bild
@@ -411,6 +433,15 @@
         Set("image", Studio.TakeBack(r, v.File), r.Name.Length > 0 ? r.Name : v.File);
         _modelId = target.Id;
         if (target.Id != Model.Id) await OnModel.InvokeAsync(target.Id);
+        _opts = false;
+        await ToTop();
+    }
+
+    // Der Knopf steht oft weit unten in der Liste: zurück zum Textfeld, sonst sieht man nicht, dass etwas passiert ist
+    private async Task ToTop()
+    {
+        try { await JS.InvokeVoidAsync("stykkerScrollTo", "md-text"); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { }
     }
 
     private async Task Delete(MediaResult r)
