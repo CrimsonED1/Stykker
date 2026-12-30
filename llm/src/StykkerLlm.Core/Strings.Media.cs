@@ -96,6 +96,7 @@ public static partial class Strings
     public static string MediaTypical(double? typical) => typical is double s ? $"last ones took about {MediaTime(s)}" : "";
     public const string MediaReuseTip = "Put the text, the settings and the model back into the form", MediaDeleteAsk = "Delete this result and its file?";
     public const string MediaEmpty = "Describe an image, a sound, a sentence or a scene. Results appear here and stay saved.";
+    public const string MediaEmpty3D = "Drop a picture or choose one. The 3D model appears here and stays saved.";
     public const string MediaInputImage = "Describe the image, in English works best … (Ctrl+Enter starts)";
     public const string MediaTemplate = "Template image (optional)", MediaTemplateRemove = "Without a template";
     public const string MediaEditImage = "Image to change (optional)", MediaEditImage2 = "Second image (optional)";

@@ -257,6 +257,20 @@
             keys();
         }
     });
+    // Menüs (popover, .pop): Links und data-shut schließen; das Menü einer Karte steht unter seinem Knopf und rollt mit der Seite mit
+    document.addEventListener('click', function (e) {
+        const hit = e.target.closest && e.target.closest('.pop a, .pop [data-shut]');
+        if (hit && !hit.disabled) hit.closest('.pop').hidePopover();
+    });
+    document.addEventListener('beforetoggle', function (e) {
+        const pop = e.target;
+        if (e.newState !== 'open' || !pop.classList || !pop.classList.contains('rmenu')) return;
+        const by = document.querySelector('[popovertarget="' + pop.id + '"]');
+        if (!by) return;
+        const r = by.getBoundingClientRect(), wide = document.documentElement.clientWidth;
+        pop.style.setProperty('--pop-top', (r.bottom + window.scrollY + 6) + 'px');
+        pop.style.setProperty('--pop-right', Math.max(8, Math.min(wide - 328, wide - r.right)) + 'px');
+    }, true);
     function keys() { const b = document.getElementById('keys-open'); if (b) b.click(); }
 
     // Verbindung (UI-Top-10 Platz 11): die Standard-Anzeige von Blazor beim Wiederverbinden liegt in einem Shadow-Root unter

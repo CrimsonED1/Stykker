@@ -95,56 +95,66 @@
         {
             <span class="pill wait" title="@Strings.RemoteRoleHint">@Strings.RoleViewer</span>
         }
-        <button class="hsearch" title="@Strings.CmdTitle (Ctrl+K)" aria-label="@Strings.CmdTitle" onclick="document.getElementById('cmdk-open').click()"><Icon Name="search" /><span class="hlbl2">@Strings.CmdSearch</span><span class="kbd">Ctrl K</span></button>
-        <button @onclick="FreeVram" disabled="@(Host.ReadOnly || Viewer.IsViewer)" title="@Strings.FreeVramTitle" aria-label="@Strings.FreeVramTitle"><Icon Name="vram" /><span class="hlbl3">@Strings.BtnFreeVram</span></button>
-        @if (_confirm)
-        {
-            <button class="bad" @onclick="StopServer">@Strings.AboutStopReally</button><button @onclick="() => _confirm = false">@Strings.AboutStopCancel</button>
-        }
-        else
-        {
-            <button @onclick="() => _confirm = true" disabled="@(Viewer.IsViewer || Host.ReadOnly)" title="@Strings.ServerStopHint" aria-label="@Strings.ServerStopHint">⏻<span class="hlbl3">@Strings.BtnQuit</span></button>
-        }
     </div>
-    <details class="menu more @(InMore ? "on" : "")">
-        <summary title="@Strings.NavMore" aria-label="@Strings.NavMore">☰</summary>
-        <div>
-            <span class="grp">@Strings.NavGroupEval</span>
-            <NavLink href="runs">@Strings.EvalRuns</NavLink>
-            <NavLink href="agent-runs">@Strings.AgentRunsNav</NavLink>
-            <NavLink href="catalog">@Strings.EvalCatalog</NavLink>
-            <NavLink href="models">@Strings.EvalModels</NavLink>
-            <span class="grp">@Strings.GroupTools</span>
-            <NavLink href="gpu">@Strings.GpuDetails</NavLink>
-            <NavLink href="compare">@Strings.BtnCompare</NavLink>
-            <span class="grp">@Strings.GroupView</span>
-            <NavLink href="hosts">@Strings.HostsTitle</NavLink>
-            <NavLink href="phone">@Strings.RemoteTitle</NavLink>
-            <NavLink href="settings">@Strings.SettingsTitle</NavLink>
-            <NavLink href="bugreport">@Strings.BugReportTitle</NavLink>
-            <div class="seg">
-                <button class="@(_density == DensityAuto ? "on" : "")" @onclick="() => SetDensity(DensityAuto)">@Strings.ViewAuto</button>
-                <button class="@(_density == DensitySmall ? "on" : "")" @onclick="() => SetDensity(DensitySmall)">@Strings.ViewSmall</button>
-                <button class="@(_density == DensityFull ? "on" : "")" @onclick="() => SetDensity(DensityFull)">@Strings.ViewFull</button>
+    <button class="hsearch" title="@Strings.CmdTitle (Ctrl+K)" aria-label="@Strings.CmdTitle" onclick="document.getElementById('cmdk-open').click()"><Icon Name="search" /><span class="hlbl2">@Strings.CmdSearch</span><span class="kbd">Ctrl K</span></button>
+    @* ☰ (Variante „Panel“): am PC zwei Spalten, am Handy Kacheln in einem Blatt von unten. Ein popover liegt über allem und schließt bei
+       Escape und beim Klick daneben von selbst; data-shut und Links schließt ui.js. *@
+    <button class="burger @(InMore ? "on" : "")" popovertarget="main-menu" title="@Strings.NavMenu" aria-label="@Strings.NavMenu">☰</button>
+    <div class="pop mainmenu" id="main-menu" popover="auto" @ontoggle="() => _confirm = false">
+        <div class="mn-cols">
+            <div class="mn-pages">
+                <span class="mn-h">@Strings.NavGroupEval</span>
+                <NavLink class="mn-it" href="runs"><Icon Name="play" />@Strings.EvalRuns</NavLink>
+                <NavLink class="mn-it" href="agent-runs"><Icon Name="c-agent" />@Strings.AgentRunsNav</NavLink>
+                <NavLink class="mn-it" href="catalog"><Icon Name="file" />@Strings.EvalCatalog</NavLink>
+                <NavLink class="mn-it" href="models"><Icon Name="layers" />@Strings.EvalModels</NavLink>
+                <NavLink class="mn-it" href="compare"><Icon Name="sum" />@Strings.BtnCompare</NavLink>
+                <span class="mn-h">@Strings.GroupDevices</span>
+                <NavLink class="mn-it" href="gpu"><Icon Name="gpu" />@Strings.GpuDetails</NavLink>
+                <NavLink class="mn-it" href="disks"><Icon Name="disk" />@Strings.DisksCard</NavLink>
+                <NavLink class="mn-it" href="hosts"><Icon Name="host" />@Strings.HostsTitle</NavLink>
+                <NavLink class="mn-it" href="phone"><Icon Name="lock" />@Strings.RemoteTitle</NavLink>
             </div>
-            <div class="seg">
-                <button class="@(_cardLabels ? "on" : "")" title="@Strings.CardLabelsTip" aria-pressed="@(_cardLabels ? "true" : "false")" @onclick="ToggleCardLabels">@Strings.CardLabels</button>
-                <button class="@(_miniBar ? "on" : "")" title="@Strings.MiniBarTip" aria-pressed="@(_miniBar ? "true" : "false")" @onclick="ToggleMiniBar">@Strings.MiniBarLabel</button>
-                @* Im Fenster gibt es keine Dauerbewegung (WebView ohne GPU), dort fehlt der Schalter *@
-                @if (!_shell)
-                {
-                    <button class="@(_fx ? "on" : "")" title="@Strings.FxTip" aria-pressed="@(_fx ? "true" : "false")" @onclick="ToggleFx">@Strings.FxLabel</button>
-                }
-                @* Browser-Meldung (je Gerät): Absturz, fertige Modelltests, fertiger Benchmark; im Fenster meldet schon das Tray-Symbol *@
-                @if (!_shell)
-                {
-                    <button class="@(_notify == "on" ? "on" : "")" title="@(_notify == "unsupported" ? Strings.NotifyUnsupported : Strings.NotifyTip)"
-                            aria-pressed="@(_notify == "on" ? "true" : "false")" disabled="@(_notify == "unsupported")" @onclick="ToggleNotify"><Icon Name="e-crash" Class="sm" /> @Strings.NotifyLabel</button>
-                }
+            <div class="mn-side">
+                <span class="mn-h">@Strings.GroupDisplay</span>
+                <div class="seg" role="group" aria-label="@Strings.GroupDisplay">
+                    @foreach (var (value, text) in new[] { (DensityAuto, Strings.ViewAuto), (DensitySmall, Strings.ViewSmall), (DensityFull, Strings.ViewFull) })
+                    {
+                        <button @key="value" class="@(_density == value ? "on" : "")" aria-pressed="@(_density == value ? "true" : "false")" @onclick="() => SetDensity(value)">@text</button>
+                    }
+                </div>
+                <div class="mn-sw">
+                    <button class="mn-it" role="switch" title="@Strings.CardLabelsTip" aria-checked="@(_cardLabels ? "true" : "false")" @onclick="ToggleCardLabels"><Icon Name="info" /><span>@Strings.CardLabels</span><i></i></button>
+                    <button class="mn-it" role="switch" title="@Strings.MiniBarTip" aria-checked="@(_miniBar ? "true" : "false")" @onclick="ToggleMiniBar"><Icon Name="cpu" /><span>@Strings.MiniBarLabel</span><i></i></button>
+                    @* Im Fenster gibt es keine Dauerbewegung (WebView ohne GPU), und Abstürze meldet dort schon das Tray-Symbol *@
+                    @if (!_shell)
+                    {
+                        <button class="mn-it" role="switch" title="@Strings.FxTip" aria-checked="@(_fx ? "true" : "false")" @onclick="ToggleFx"><Icon Name="draft" /><span>@Strings.FxLabel</span><i></i></button>
+                        <button class="mn-it" role="switch" title="@(_notify == "unsupported" ? Strings.NotifyUnsupported : Strings.NotifyTip)" aria-checked="@(_notify == "on" ? "true" : "false")"
+                                disabled="@(_notify == "unsupported")" @onclick="ToggleNotify"><Icon Name="e-crash" /><span>@Strings.NotifyLabel</span><i></i></button>
+                    }
+                </div>
+                <span class="mn-h">@Strings.GroupActions</span>
+                <div class="mn-act">
+                    @if (_confirm)
+                    {
+                        <button class="mn-it bad" @key="@("yes")" data-shut @onclick="StopServer"><Icon Name="stop" />@Strings.AboutStopReally</button>
+                        <button class="mn-it" @key="@("no")" @onclick="() => _confirm = false"><Icon Name="x" />@Strings.AboutStopCancel</button>
+                    }
+                    else
+                    {
+                        <button class="mn-it" @key="@("free")" data-shut @onclick="FreeVram" disabled="@(Host.ReadOnly || Viewer.IsViewer)" title="@Strings.FreeVramTitle"><Icon Name="vram" />@Strings.BtnFreeVram</button>
+                        <button class="mn-it bad" @key="@("stop")" @onclick="() => _confirm = true" disabled="@(Viewer.IsViewer || Host.ReadOnly)" title="@Strings.ServerStopHint"><Icon Name="stop" />@Strings.StopServer</button>
+                    }
+                </div>
             </div>
-            <span class="ver" title="@AppLog.Build.Tip">@Strings.AboutVersion @AppLog.Build.Text</span>
         </div>
-    </details>
+        <div class="mn-foot">
+            <NavLink class="mn-it" href="settings"><Icon Name="gear" />@Strings.SettingsTitle</NavLink>
+            <NavLink class="mn-it" href="bugreport"><Icon Name="warn" />@Strings.BugReportTitle</NavLink>
+            <span class="ver" title="@AppLog.Build.Tip">@AppLog.Build.Text</span>
+        </div>
+    </div>
 </header>
 @if (Host.ReadOnly)
 {
@@ -248,7 +258,7 @@ else if (Viewer.Known && Viewer.IsViewer)
     private bool _fx = true;                 // Effekte im Browser (Schalter im ☰ → Ansicht, an ist der Standard)
     private string _notify = "off";          // Absturz-Meldung im Browser: on | off | blocked | unsupported (ui.js)
     // Seiten, die nicht als Hauptpunkt in der Kopfzeile stehen, sondern im ☰
-    private static readonly string[] MorePages = { "runs", "catalog", "models", "gpu", "compare", "hosts", "nodes", "phone", "settings", "bugreport", "serverdetail" };
+    private static readonly string[] MorePages = { "runs", "agent-runs", "catalog", "models", "gpu", "disks", "compare", "hosts", "nodes", "phone", "settings", "bugreport", "serverdetail" };
 
     private ActivityEvent? _seenActivity;    // der neueste Eintrag, der schon bekannt war (für die Meldungen)
 
@@ -386,11 +396,11 @@ else if (Viewer.Known && Viewer.IsViewer)
         }
     }
 
-    // „Free VRAM“ wie im Fenster: lokale Server stoppen und Ollama-Modelle entladen (eine Bestätigung des Servers)
+    // „Free VRAM“: lokale Server stoppen und Ollama-Modelle entladen. Über den Launcher dieser Sitzung, damit die Rückfrage im Browser
+    // erscheint; die Aktion „freevram“ bejaht sie von selbst.
     private async Task FreeVram()
     {
-        var result = await Web.RunAsync(new ActionRequest { Action = "freevram" });
-        if (!result.Ok) await Prompt.InformAsync(Strings.BtnFreeVram, result.Message, warning: true);
+        if (CanWrite) await Launcher.FreeVramAsync();
     }
 
     // Der Proxy-Schalter in der Kopfleiste: dieselbe Aktion wie der Schalter im Proxy-Dialog (Viewer und Read-only: gesperrt)

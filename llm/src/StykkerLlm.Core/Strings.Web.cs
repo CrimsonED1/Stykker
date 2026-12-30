@@ -7,7 +7,7 @@ public static partial class Strings
     // Navigation
     public const string NavMonitor = "Monitor", NavBenchmarks = "Benchmarks", NavRecordings = "Recordings";
     // Kopfzeile: wenige Hauptpunkte stehen sichtbar, der Rest gruppiert im ☰ (wie das ☰-Panel des Fensters)
-    public const string NavEval = "Model tests", NavMore = "More", NavGroupEval = "EVAL";
+    public const string NavEval = "Model tests", NavMenu = "Menu", NavGroupEval = "Tests and models";
     // Zurück/Vor: nur in der Fenster-Hülle sichtbar (ein Browser hat eigene Knöpfe)
     public const string BtnBack = "Back", BtnForward = "Forward";
     // Ansicht: automatisch nach Fensterbreite – oder fest kompakt/voll

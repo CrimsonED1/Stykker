@@ -94,8 +94,8 @@ public static partial class Strings
     public const string MenuAddServer = "Add server …";
     public const string MenuRecordAll = "Record all", MenuStopRecording = "Stop recording";
     public const string MenuTheme = "Theme";
-    public const string GroupTools = "TOOLS";
-    public const string GroupView = "VIEW";
+    public const string GroupDevices = "Devices";
+    public const string GroupDisplay = "Display", GroupActions = "Actions", StopServer = "Stop server";
     public const string GpuDetailsHint = "What uses the GPU right now: every program (games, browsers, LLMs), not only monitored servers. Refreshes every second.";
     public const string GpuDetailsNoData = "No GPU process data available (NVML/PDH not present).";
     public const string ColProcess = "Process", ColGpuUtil = "GPU", ColVramUsed = "VRAM";

@@ -9,10 +9,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 #
 
 ### Fixed
+- **Free VRAM asked nothing:** the button in the header stopped the servers at once. It now shows the list and asks first, like the command.
 - **Code asked again:** a device that is already signed in and opens the sign-in page (an old bookmark, an app on the home screen)
   now goes straight to the start page.
 - **Hardware bars stood still:** the bar on the right and the narrow one at the top kept the values from the moment the page
   was opened while everything else went on. They now follow every measurement; the same goes for pending device requests.
+
+## Changed
+- **Menus:** ☰ sits at the right end of the header and shows pages with symbols, switches and actions at a glance; on the phone everything
+  fits as tiles without scrolling. Search is always visible next to it, *Disks* is new in the menu. The restart menu of a server card
+  lies over the card instead of pushing it down.
 
 ## Added
 - **Image to 3D:** *Find* also knows TRELLIS.2 (trellis.cpp, a program without Python). Drop a picture on the *Prompt* page or press *Make 3D* at an

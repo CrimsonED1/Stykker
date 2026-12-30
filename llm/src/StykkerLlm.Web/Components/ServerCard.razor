@@ -7,8 +7,8 @@
     var st = m.State;
     string F1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
     bool busy = st == "gen" || st == "read";
-    // Länger still: eine Zeile statt der ganzen Karte; offen bleibt sie auf Klick, beim Neustart und mit offenem Menü
-    bool fold = m.Quiet && !_keepOpen && !_menuOpen && m.Start == null && RestartState == null;
+    // Länger still: eine Zeile statt der ganzen Karte; offen bleibt sie auf Klick und beim Neustart
+    bool fold = m.Quiet && !_keepOpen && m.Start == null && RestartState == null;
 }
 <article id="srv-@m.Port" data-pace="@CardFold.Pace(m.Current)" class="card srv @(busy ? "busy" : "") @(fold ? "folded" : "") @(Woke ? "woke" : "") @(st == "off" ? "off" : "") @(m.SlowerPct != null || m.SpillGb != null || Flagged ? "warnstripe" : "") @(m.JustReady ? "just-ready" : "")" style="--b:var(@m.BackendVar)">
     @if (busy) { <i class="fx-edge" aria-hidden="true"></i> }
@@ -99,7 +99,7 @@
             @if (CanWrite && m.IsLocal && !m.Manual && m.Kind == BackendKind.LlamaCpp && OnRestart.HasDelegate)
             {
                 @* Platz 5: Restart, Restart with…, Swap model… in einem Menü an der Karte *@
-                <button class="ib @(_menuOpen ? "on" : "")" title="@Strings.RestartMenu" aria-label="@Strings.RestartMenu" aria-expanded="@(_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = !_menuOpen"><Icon Name="restart" /></button>
+                <button class="ib" title="@Strings.RestartMenu" aria-label="@Strings.RestartMenu" popovertarget="@_menuId"><Icon Name="restart" /></button>
             }
             @if (CanWrite && !m.Manual && m.Kind == BackendKind.LlamaCpp)
             {
@@ -114,35 +114,41 @@
         <span class="tps @(m.FirstToken ? "first-tok" : "")" title="@Strings.ColTps"><b class="@(m.Online ? "" : "na")">@F1(m.Current)</b><span>t/s</span></span>
     </div>
 
-    @if (_menuOpen && CanWrite && OnRestart.HasDelegate)
+    @if (CanWrite && m.IsLocal && !m.Manual && m.Kind == BackendKind.LlamaCpp && OnRestart.HasDelegate)
     {
-        @* Platz 5: Restart, Restart with…, Swap model… als Zeile unter dem Kopf (ein Aufklappmenü würde von der Titan-Kartenform abgeschnitten) *@
-        <div class="rmenu" role="group" aria-label="@Strings.RestartMenu">
-                        <button class="ib txt" title="@Strings.RestartTip" @onclick="() => Restart(new RestartRequest(null, null, null))"><Icon Name="restart" />@Strings.BtnRestart</button>
-                        <div class="rm-grp" title="@Strings.RestartWithTip">
-                            <span class="rm-h">@Strings.BtnRestartWith</span>
-                            <label>@Strings.RestartCtx <input type="number" min="1024" step="1024" @bind="_ctx" placeholder="@(m.CtxPerSlot * Math.Max(1, m.Slots.Count))" /></label>
-                            <label>@Strings.RestartSlots <input type="number" min="1" max="64" @bind="_slots" placeholder="@m.Slots.Count" /></label>
-                            <button class="ib txt" disabled="@(_ctx == null && _slots == null)" @onclick="() => Restart(new RestartRequest(_ctx, _slots, null))"><Icon Name="play" />@Strings.RestartGo</button>
-                        </div>
-                        <div class="rm-grp" title="@Strings.SwapTip">
-                            <span class="rm-h">@Strings.BtnSwap</span>
-                            @if (SwapProfiles.Count == 0)
-                            {
-                                <span class="muted small">@Strings.SwapNone</span>
-                            }
-                            else
-                            {
-                                <label>@Strings.SwapTo
-                                    <select @bind="_swap">
-                                        <option value="">–</option>
-                                        @foreach (var sp in SwapProfiles) { <option value="@sp.Id">@sp.Name</option> }
-                                    </select>
-                                </label>
-                                <button class="ib txt" disabled="@(string.IsNullOrEmpty(_swap))" @onclick="() => Restart(new RestartRequest(null, null, _swap))"><Icon Name="open" />@Strings.SwapGo</button>
-                            }
-                        </div>
-                            </div>
+        @* Platz 5: Restart, Restart with…, Swap model… als popover über der Karte: es schiebt nichts weg, und die Titan-Kartenform
+           schneidet es nicht ab. ui.js setzt es unter den Knopf; am Handy ist es ein Blatt von unten. *@
+        <div class="pop rmenu" id="@_menuId" popover="auto" role="group" aria-label="@Strings.RestartMenu">
+            <span class="mn-h clip">@m.Name</span>
+            <button class="mn-it" data-shut title="@Strings.RestartTip" @onclick="() => Restart(new RestartRequest(null, null, null))"><Icon Name="restart" />@Strings.BtnRestart</button>
+            <details name="@_menuId">
+                <summary class="mn-it" title="@Strings.RestartWithTip"><Icon Name="wrench" />@Strings.BtnRestartWith<Icon Name="chev" Class="mn-chev" /></summary>
+                <div class="rm-sub">
+                    <label>@Strings.RestartCtx <input type="number" min="1024" step="1024" @bind="_ctx" @bind:event="oninput" placeholder="@(m.CtxPerSlot * Math.Max(1, m.Slots.Count))" /></label>
+                    <label>@Strings.RestartSlots <input type="number" min="1" max="64" @bind="_slots" @bind:event="oninput" placeholder="@m.Slots.Count" /></label>
+                    <button class="good" data-shut disabled="@(_ctx == null && _slots == null)" @onclick="() => Restart(new RestartRequest(_ctx, _slots, null))">@Strings.RestartGo</button>
+                </div>
+            </details>
+            <details name="@_menuId">
+                <summary class="mn-it" title="@Strings.SwapTip"><Icon Name="open" />@Strings.BtnSwap<Icon Name="chev" Class="mn-chev" /></summary>
+                <div class="rm-sub">
+                    @if (SwapProfiles.Count == 0)
+                    {
+                        <span class="muted small">@Strings.SwapNone</span>
+                    }
+                    else
+                    {
+                        <label>@Strings.SwapTo
+                            <select @bind="_swap">
+                                <option value="">–</option>
+                                @foreach (var sp in SwapProfiles) { <option value="@sp.Id">@sp.Name</option> }
+                            </select>
+                        </label>
+                        <button class="good" data-shut disabled="@(string.IsNullOrEmpty(_swap))" @onclick="() => Restart(new RestartRequest(null, null, _swap))">@Strings.SwapGo</button>
+                    }
+                </div>
+            </details>
+        </div>
     }
     @if (!fold)
     {
@@ -302,7 +308,7 @@
     // Platz 8: der Gesundheitsbefund betrifft diese Karte (Warnstreifen)
     [Parameter] public bool Flagged { get; set; }
 
-    private bool _menuOpen;
+    private readonly string _menuId = "rm-" + Guid.NewGuid().ToString("N")[..8];
     private bool _keepOpen, _wasQuiet;   // ruhende Karte von Hand aufgeklappt; war sie beim letzten Takt still?
     private DateTime _wokeAt;
     private bool Woke => DateTime.Now - _wokeAt < TimeSpan.FromSeconds(2);
@@ -319,7 +325,6 @@
 
     private async Task Restart(RestartRequest r)
     {
-        _menuOpen = false;
         await OnRestart.InvokeAsync(r);
         _ctx = null; _slots = null; _swap = null;
     }

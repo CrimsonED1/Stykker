@@ -239,7 +239,7 @@
     </div>
     @if (shown.Count == 0) { <p class="muted small">@Strings.MediaNoMatch</p> }
 }
-@if (done.Count == 0 && live == null) { <p class="muted small chat-empty">@Strings.MediaEmpty</p> }
+@if (done.Count == 0 && live == null) { <p class="muted small chat-empty">@(Is3D ? Strings.MediaEmpty3D : Strings.MediaEmpty)</p> }
 
 <div class="media-galbox"><div class="media-gal @(shown.All(r => r.Kind is MediaKind.Sound or MediaKind.Speech) && live == null ? "flat" : "")">
     @if (live is { Result.Kind: MediaKind.Image } run)
