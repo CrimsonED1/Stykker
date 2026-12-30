@@ -4,17 +4,17 @@ using System.Text.Json.Serialization;
 namespace StykkerLlm.Core;
 
 [JsonConverter(typeof(JsonStringEnumConverter<MediaKind>))]
-public enum MediaKind { Image, Sound, Speech, Video }
+public enum MediaKind { Image, Sound, Speech, Video, Model }   // Model = ein 3D-Modell (GLB)
 
 // Wie ein Modell gerechnet wird (Media/media_run.py kennt genau diese Wege)
 public static class MediaFamily
 {
     public const string MossSound = "moss-sound", QwenDesign = "qwen-voice-design", QwenClone = "qwen-voice-clone", WanImage = "wan-i2v",
-        ZImage = "z-image", Ming = "ming-image", QwenImage = "qwen-image";
+        ZImage = "z-image", Ming = "ming-image", QwenImage = "qwen-image", Trellis = "trellis2";
 
     public static MediaKind KindOf(string family) => family switch
     {
-        MossSound => MediaKind.Sound, WanImage => MediaKind.Video, ZImage or Ming or QwenImage => MediaKind.Image, _ => MediaKind.Speech,
+        MossSound => MediaKind.Sound, WanImage => MediaKind.Video, ZImage or Ming or QwenImage => MediaKind.Image, Trellis => MediaKind.Model, _ => MediaKind.Speech,
     };
 
     // Freier Grafikspeicher (GB), unter dem der Treiber auslagert und das Rechnen quälend langsam wird
@@ -23,16 +23,20 @@ public static class MediaFamily
     // Rechnet über ComfyUI statt mit einem eigenen Paket
     public static bool UsesComfy(string family) => family is WanImage or Ming or QwenImage;
 
+    // Rechnet mit einem fertigen Programm statt mit Python (MediaStudio.Program.cs)
+    public static bool UsesProgram(string family) => family == Trellis;
+
     // Freier Arbeitsspeicher (GB): bei Wan, Ming und Qwen-Image liegen die Teile, die gerade nicht rechnen, dort. Bei Z-Image geht jede
     // Modelldatei (bis 10 GB) auf dem Weg zur Karte hindurch.
-    public static double NeedRamGb(string family) => family switch { WanImage or Ming => 20, ZImage or QwenImage => 14, _ => 0 };
+    public static double NeedRamGb(string family) => family switch { WanImage or Ming => 20, ZImage or QwenImage => 14, Trellis => 6, _ => 0 };
 
     // Kann zwischen den Aufträgen geladen bleiben. Wan nicht: es füllt schon für einen Film fast den ganzen Arbeitsspeicher.
-    public static bool CanKeep(string family) => family != WanImage;
+    // TRELLIS.2 nicht: sein Programm rechnet genau einen Auftrag und lädt die Teile ohnehin nacheinander.
+    public static bool CanKeep(string family) => family is not (WanImage or Trellis);
 
     // Arbeitsspeicher und Auslagerungsdatei zusammen (GB, „Commit“). Geht er aus, stürzen auch andere Programme ab.
-    // Gemessen: Wan braucht 38, Ming 32, Z-Image 22, Qwen-Image bis 34 (beim Ändern eines Bildes, mit 5 Reserve).
-    public static double NeedCommitGb(string family) => family switch { WanImage => 38, Ming => 32, ZImage => 22, QwenImage => 39, _ => 0 };
+    // Gemessen: Wan braucht 38, Ming 32, Z-Image 22, TRELLIS.2 8, Qwen-Image bis 34 (beim Ändern eines Bildes, mit 5 Reserve).
+    public static double NeedCommitGb(string family) => family switch { WanImage => 38, Ming => 32, ZImage => 22, QwenImage => 39, Trellis => 10, _ => 0 };
 }
 
 // Ein gespeichertes Bild-, Ton- oder Videomodell (media-models.json). Es hat keinen Server: für jeden Auftrag startet StykkerLLM
@@ -43,6 +47,8 @@ public sealed class MediaModel
     public string Name { get; set; } = "";
     public string Family { get; set; } = "";
     public string Python { get; set; } = "";
+    // Nur TRELLIS.2: das Programm, das rechnet (statt Python)
+    public string Program { get; set; } = "";
     // Ordner des Modells; bei Wan die Datei des „high noise“-Teils, bei Ming und Qwen-Image die Modelldatei
     public string ModelPath { get; set; } = "";
     // Ordner, in denen Python zusätzlich nach Paketen sucht (mit ; getrennt), wenn das Paket nicht installiert ist
@@ -62,7 +68,8 @@ public sealed class MediaModel
     internal string[] BusyFiles() => BusyFile.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     [JsonIgnore] public MediaKind Kind => MediaFamily.KindOf(Family);
-    [JsonIgnore] public bool NeedsImage => Family == MediaFamily.WanImage;
+    [JsonIgnore] public bool NeedsImage => Family is MediaFamily.WanImage or MediaFamily.Trellis;
+    [JsonIgnore] public bool NeedsText => Kind != MediaKind.Model;
     [JsonIgnore] public bool TakesTemplate => Family is MediaFamily.ZImage or MediaFamily.QwenImage;   // ein Bild als Vorlage, freiwillig
     // Mit Vorlage sagt der Text, was sich ändern soll („make the sky red“); eine zweite kann etwas beisteuern. Kann auch durchsichtige Bilder.
     [JsonIgnore] public bool EditsImages => Family == MediaFamily.QwenImage;
@@ -75,6 +82,7 @@ public sealed class MediaModel
     {
         var m = Copy();
         if (m.Python.Length == 0) { m.Python = found.Python; if (m.ImportPaths.Length == 0) m.ImportPaths = found.ImportPaths; }
+        if (m.Program.Length == 0) m.Program = found.Program;
         if (m.ComfyDir.Length == 0) m.ComfyDir = found.ComfyDir;
         if (m.LowNoise.Length == 0) m.LowNoise = found.LowNoise;
         if (m.TextEncoder.Length == 0) m.TextEncoder = found.TextEncoder;
@@ -86,6 +94,12 @@ public sealed class MediaModel
     // Was zum Rechnen fehlt; null = startklar
     public string? Problem()
     {
+        if (MediaFamily.UsesProgram(Family))
+        {
+            if (!File.Exists(Program)) return Strings.MediaMissing(Strings.MediaProgram, Program);
+            return MediaStudio.TrellisFiles.FirstOrDefault(f => !File.Exists(Path.Combine(ModelPath, f))) is { } file
+                ? Strings.MediaMissing(Strings.MediaModelPath, ModelPath.Length == 0 ? "" : Path.Combine(ModelPath, file)) : null;
+        }
         if (!File.Exists(Python)) return Strings.MediaMissing(Strings.MediaPython, Python);
         if (!MediaFamily.UsesComfy(Family))
             return Directory.Exists(ModelPath) ? null : Strings.MediaMissing(Strings.MediaModelPath, ModelPath);
@@ -123,6 +137,7 @@ public sealed class MediaRequest
     public double Strength { get; set; } = 0.6;   // Vorlage: wie viel sich ändern darf, 0.1 bis 0.95
     public bool Transparent { get; set; }         // Bild mit durchsichtigem Hintergrund
     public int Count { get; set; } = 1;           // Bilder und Geräusche: so viele Fassungen, das Modell lädt nur einmal
+    public int Detail { get; set; } = 1024;       // 3D: 512 (Vorschau) oder 1024
     public bool IgnoreMemory { get; set; }
 
     public MediaRequest Copy() => (MediaRequest)MemberwiseClone();

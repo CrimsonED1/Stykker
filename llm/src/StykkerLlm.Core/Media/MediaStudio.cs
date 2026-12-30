@@ -29,7 +29,7 @@ public sealed partial class MediaStudio
     private static ActionRequest WithJson<T>(string action, T value) =>
         new() { Action = action, Values = { ["json"] = JsonSerializer.Serialize(value, MediaJson.Options) } };
 
-    // Führt das Python eines Modells aus; Tests setzen hier einen Ersatz ein
+    // Führt das Python (oder das Programm) eines Modells aus; Tests setzen hier einen Ersatz ein
     internal delegate Task<AgentProcessOutcome> Runner(MediaModel model, string script, string dir, TimeSpan timeout, Action<string> onLine, CancellationToken ct);
 
     private readonly string _root, _modelsFile;
@@ -46,7 +46,7 @@ public sealed partial class MediaStudio
     public event Action? Changed;
     public event Action<MediaResult>? Finished;   // fertig oder gescheitert, nicht wenn jemand abbricht
 
-    public MediaStudio(AppPaths paths, Func<(double? Vram, double? Ram, double? Commit)> free) : this(paths, free, RunPythonAsync) { }
+    public MediaStudio(AppPaths paths, Func<(double? Vram, double? Ram, double? Commit)> free) : this(paths, free, RunModelAsync) { }
 
     internal MediaStudio(AppPaths paths, Func<(double? Vram, double? Ram, double? Commit)> free, Runner run)
     {
@@ -158,6 +158,7 @@ public sealed partial class MediaStudio
                     r.Status = r.Files.Count > 0 ? "done" : "stopped";   // fertige Fassungen bleiben
                     r.Error = Strings.MediaInterrupted;
                     ReleaseBusy(r);
+                    Tidy(r.Family, dir);
                 }
                 list.Add(r);
             }
@@ -182,15 +183,21 @@ public sealed partial class MediaStudio
         return File.Exists(path) ? path : null;
     }
 
-    // Das kleine Vorschaubild, das media_run.py neben jedes Bild legt; ohne eines das Bild selbst
-    public string? ThumbOf(string? id, string? file) =>
-        FileOf(id, file) is { } path ? File.Exists(ThumbPath(path)) ? ThumbPath(path) : path : null;
+    // Das kleine Vorschaubild, das media_run.py neben jedes Bild legt; ohne eines das Bild selbst. Ein 3D-Modell zeigt das Bild, aus dem es entstand.
+    public string? ThumbOf(string? id, string? file)
+    {
+        if (FileOf(id, file) is not { } path) return null;
+        if (File.Exists(ThumbPath(path))) return ThumbPath(path);
+        if (!path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)) return path;
+        var picture = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileName(Results.FirstOrDefault(r => r.Id == id)?.Request.Image ?? ""));
+        return File.Exists(picture) ? picture : null;
+    }
 
     private static string ThumbPath(string path) => Path.ChangeExtension(path, ".thumb.webp");
 
     public static string ContentType(string file) => Path.GetExtension(file).ToLowerInvariant() switch
     {
-        ".wav" => "audio/wav", ".mp3" => "audio/mpeg", ".flac" => "audio/flac", ".ogg" => "audio/ogg", ".mp4" => "video/mp4", ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".webp" => "image/webp", _ => "application/octet-stream",
+        ".wav" => "audio/wav", ".mp3" => "audio/mpeg", ".flac" => "audio/flac", ".ogg" => "audio/ogg", ".mp4" => "video/mp4", ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".webp" => "image/webp", ".glb" => "model/gltf-binary", _ => "application/octet-stream",
     };
 
     public bool Delete(string id)
@@ -214,10 +221,10 @@ public sealed partial class MediaStudio
 
     // Wie lange die letzten fertigen Aufträge dieses Modells brauchten (Median), null ohne Erfahrung. Mit und ohne geladenes Modell getrennt.
     // Derselbe Auftrag noch einmal kommt bei geladenem Modell fertig aus dem Speicher: zählt nicht.
-    public double? TypicalSeconds(string modelId, int count = 1, bool kept = false)
+    public double? TypicalSeconds(string modelId, int count = 1, bool kept = false, int detail = 0)
     {
         double[] t;
-        lock (_gate) t = _results.Where(r => r.Status == "done" && r.Request.ModelId == modelId && r.Request.Count == count && r.Kept == kept && !Repeats(r)).Take(5).Select(r => r.TookSeconds).Order().ToArray();
+        lock (_gate) t = _results.Where(r => r.Status == "done" && r.Request.ModelId == modelId && r.Request.Count == count && r.Kept == kept && (r.Kind != MediaKind.Model || r.Request.Detail == detail) && !Repeats(r)).Take(5).Select(r => r.TookSeconds).Order().ToArray();
         return t.Length == 0 ? null : t[t.Length / 2];
     }
 
@@ -277,9 +284,10 @@ public sealed partial class MediaStudio
     private string? CheckInput(MediaModel m, MediaRequest q)
     {
         if (m.Problem() is { } missing) return missing;
-        if (q.Text.Trim().Length == 0) return Strings.MediaNoText;
+        if (m.NeedsText && q.Text.Trim().Length == 0) return Strings.MediaNoText;
         if (q.Text.Length > MaxText) return Strings.MediaTextTooLong(MaxText);
-        if (m.NeedsImage && Upload(q.Image) == null) return Strings.MediaNoImage;
+        if (m.NeedsImage && Upload(q.Image) == null) return m.Kind == MediaKind.Model ? Strings.MediaNoPicture : Strings.MediaNoImage;
+        if (m.Family == MediaFamily.Trellis && q.Image.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)) return Strings.MediaNoWebp;   // das Programm liest nur PNG und JPG
         if (m.Family == MediaFamily.QwenDesign && q.Voice.Trim().Length == 0) return Strings.MediaNoVoice;
         if (m.NeedsVoice && q.VoiceId.Length > 0 && VoiceOf(q.VoiceId) == null) return Strings.MediaVoiceGone;
         if (m.NeedsVoice && q.VoiceId.Length == 0 && (Upload(q.RefAudio) == null || q.RefText.Trim().Length == 0)) return Strings.MediaNoRef;
@@ -353,9 +361,11 @@ public sealed partial class MediaStudio
     {
         var q = request.Copy();
         q.Text = q.Text.Trim();
+        if (q.Text.Length == 0 && !m.NeedsText) q.Text = Strings.MediaModelName;   // so steht es in Liste und Galerie
+        q.Detail = q.Detail == 512 ? 512 : 1024;
         q.Count = m.Kind is MediaKind.Sound or MediaKind.Image ? Math.Clamp(q.Count, 1, MaxCount) : 1;
         q.Strength = Math.Clamp(q.Strength, 0.1, 0.95);
-        q.Loop &= m.NeedsImage;
+        q.Loop &= m.Kind == MediaKind.Video;
         q.Transparent &= m.EditsImages;
         if (q.Seed < 0) q.Seed = Random.Shared.Next(1, int.MaxValue - MaxCount);
         q.Seconds = Math.Clamp(q.Seconds, 1, m.Kind == MediaKind.Video ? 5 : 30);
@@ -370,7 +380,7 @@ public sealed partial class MediaStudio
         var dir = Path.Combine(_root, r.Id);
         Directory.CreateDirectory(dir);
         q.Image = m.NeedsImage || (m.TakesTemplate && Upload(q.Image) != null) ? Take(q.Image, dir, "start") : "";
-        q.EndImage = q.Loop ? q.Image : (m.NeedsImage || (m.EditsImages && q.Image.Length > 0)) && Upload(q.EndImage) != null ? Take(q.EndImage, dir, "end") : "";
+        q.EndImage = q.Loop ? q.Image : (m.Kind == MediaKind.Video || (m.EditsImages && q.Image.Length > 0)) && Upload(q.EndImage) != null ? Take(q.EndImage, dir, "end") : "";
         if (m.NeedsVoice && VoiceOf(q.VoiceId) is { } voice)
         {
             q.RefText = voice.Text;
@@ -452,7 +462,7 @@ public sealed partial class MediaStudio
             }
             await File.WriteAllTextAsync(Path.Combine(dir, "job.json"), JsonSerializer.Serialize(new { model = m, request = r.Request }, MediaJson.Options)).ConfigureAwait(false);
             var script = Path.Combine(dir, "media_run.py");
-            if (kept == null) await File.WriteAllTextAsync(script, Script()).ConfigureAwait(false);
+            if (kept == null && !MediaFamily.UsesProgram(m.Family)) await File.WriteAllTextAsync(script, Script()).ConfigureAwait(false);
 
             string error = "";
             AppLog.Write($"media job started: {m.Name} ({r.Id})");
@@ -491,6 +501,7 @@ public sealed partial class MediaStudio
         finally
         {
             ReleaseBusy(r);
+            Tidy(m.Family, dir);
             r.BusyFile = "";
             r.TookSeconds = Math.Round(start.Elapsed.TotalSeconds, 1);
             AppLog.Write($"media job {r.Status}: {m.Name} ({r.Id}) {r.TookSeconds:0} s {r.Error}");
@@ -529,7 +540,7 @@ public sealed partial class MediaStudio
 
     // Großzügig, nur gegen Hänger: ein Bild in 2048 × 2048 kann neun Minuten dauern
     internal static TimeSpan TimeLimit(MediaModel m, MediaRequest q) =>
-        TimeSpan.FromMinutes(m.Kind switch { MediaKind.Video => 45, MediaKind.Image => 10 + 15 * q.Count, _ => 15 });
+        TimeSpan.FromMinutes(m.Kind switch { MediaKind.Video => 45, MediaKind.Image => 10 + 15 * q.Count, MediaKind.Model => 30, _ => 15 });
 
     private static bool Marked(MediaResult r)
     {
@@ -543,6 +554,9 @@ public sealed partial class MediaStudio
         using var reader = new StreamReader(s);
         return reader.ReadToEnd();
     }
+
+    private static Task<AgentProcessOutcome> RunModelAsync(MediaModel m, string script, string dir, TimeSpan timeout, Action<string> onLine, CancellationToken ct) =>
+        MediaFamily.UsesProgram(m.Family) ? RunTrellisAsync(m, dir, timeout, onLine, ct) : RunPythonAsync(m, script, dir, timeout, onLine, ct);
 
     // --model nennt den Namen, damit „Also on the GPU“ den Auftrag richtig zeigt (GpuModels.cs)
     private static Task<AgentProcessOutcome> RunPythonAsync(MediaModel m, string script, string dir, TimeSpan timeout, Action<string> onLine, CancellationToken ct) =>

@@ -1,4 +1,4 @@
-@* Woran man ein Modell oder Ergebnis erkennt: Bild, Video, Geräusch oder Stimme, jede Art mit eigenem Symbol und eigener Farbe.
+@* Woran man ein Modell oder Ergebnis erkennt: Bild, Video, Geräusch, Stimme oder 3D-Modell, jede Art mit eigenem Symbol und eigener Farbe.
    Tile: große Kachel vor dem Namen. Das Wort steht immer daneben, das Symbol selbst ist Schmuck. *@
 <span class="mk mk-@Kind.ToString().ToLowerInvariant() @(Tile ? "tile" : "")"><Icon Name="@NameOf(Kind)" /></span>
 
@@ -6,5 +6,5 @@
     [Parameter, EditorRequired] public MediaKind Kind { get; set; }
     [Parameter] public bool Tile { get; set; }
 
-    public static string NameOf(MediaKind kind) => kind switch { MediaKind.Image => "m-image", MediaKind.Video => "m-video", MediaKind.Speech => "m-speech", _ => "m-sound" };
+    public static string NameOf(MediaKind kind) => kind switch { MediaKind.Image => "m-image", MediaKind.Video => "m-video", MediaKind.Speech => "m-speech", MediaKind.Model => "m-model", _ => "m-sound" };
 }

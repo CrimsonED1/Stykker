@@ -40,7 +40,8 @@
                 {
                     <tr><td colspan="4" class="opts">
                         <label for="mm-name">@Strings.ColName</label><input id="mm-name" @bind="_edit.Name" />
-                        <label for="mm-py">@Strings.MediaPython</label><input id="mm-py" @bind="_edit.Python" />
+                        @if (MediaFamily.UsesProgram(m.Family)) { <label for="mm-prog">@Strings.MediaProgram</label><input id="mm-prog" @bind="_edit.Program" /> }
+                        else { <label for="mm-py">@Strings.MediaPython</label><input id="mm-py" @bind="_edit.Python" /> }
                         <label for="mm-model">@Strings.MediaModelPath</label><input id="mm-model" @bind="_edit.ModelPath" />
                         @if (MediaFamily.UsesComfy(m.Family))
                         {
@@ -54,7 +55,7 @@
                             <label for="mm-vae">@Strings.MediaVae</label><input id="mm-vae" @bind="_edit.Vae" />
                             <label for="mm-comfy">@Strings.MediaComfy</label><input id="mm-comfy" @bind="_edit.ComfyDir" />
                         }
-                        else
+                        else if (!MediaFamily.UsesProgram(m.Family))
                         {
                             <label for="mm-imp">@Strings.MediaImportPaths</label><input id="mm-imp" @bind="_edit.ImportPaths" />
                         }

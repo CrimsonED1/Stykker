@@ -15,6 +15,17 @@
 </div>
 @if (_recent) { <PromptRecent OnClose="() => _recent = false" OnUse="Use" /> }
 @if (_recentMsg.Length > 0) { <p class="small warn" role="alert">@_recentMsg</p> }
+@if (Viewer.Known && Viewer.CanWrite && Studio.Models.Count > 0)
+{
+    @* Was entstehen soll; darunter stehen nur die Modelle dieser Art *@
+    <div class="kinds" role="group" aria-label="@Strings.MediaKindCol">
+        <button class="@(Media == null ? "on" : "")" aria-pressed="@(Media == null ? "true" : "false")" disabled="@Busy" @onclick="() => PickKind(null)"><Icon Name="chat" />@Strings.MediaChat</button>
+        @foreach (var k in Kinds)
+        {
+            <button @key="k" class="@(Media?.Kind == k ? "on" : "")" aria-pressed="@(Media?.Kind == k ? "true" : "false")" disabled="@Busy" @onclick="() => PickKind(k)"><MediaKindIcon Kind="k" />@Strings.MediaKindText(k)</button>
+        }
+    </div>
+}
 @if (Media == null) { <p class="muted small">@Strings.PromptHint</p> }
 
 @if (!Viewer.Known)
@@ -229,14 +240,15 @@ else
     {
         <label for="pr-server">@(Media == null ? Strings.ColServer : Strings.PromptModel)</label>
         <select id="pr-server" @bind="ServerKey" disabled="@Busy">
-            @foreach (var s in Servers) { <option value="@s.Key">@s.Name · @s.Url.Replace("http://", "")</option> }
-            <optgroup label="@Strings.PromptViaGroup">
-                @foreach (var o in ProxyOptions) { <option value="@o.Value">@o.Label</option> }
-            </optgroup>
-            @if (Studio.Models.Count > 0)
+            @if (Media is { } now)
             {
-                <optgroup label="@Strings.MediaGroup">
-                    @foreach (var m in Studio.Models) { <option value="@(MediaStudio.TargetPrefix + m.Id)">@m.Name · @Strings.MediaKindText(m.Kind)</option> }
+                foreach (var m in Studio.Models.Where(m => m.Kind == now.Kind)) { <option value="@(MediaStudio.TargetPrefix + m.Id)">@m.Name</option> }
+            }
+            else
+            {
+                foreach (var s in Servers) { <option value="@s.Key">@s.Name · @s.Url.Replace("http://", "")</option> }
+                <optgroup label="@Strings.PromptViaGroup">
+                    @foreach (var o in ProxyOptions) { <option value="@o.Value">@o.Label</option> }
                 </optgroup>
             }
         </select>
@@ -245,6 +257,23 @@ else
 
     private MediaModel? Media => _serverKey.StartsWith(MediaStudio.TargetPrefix, StringComparison.Ordinal)
         ? Studio.Models.FirstOrDefault(m => m.Id == _serverKey[MediaStudio.TargetPrefix.Length..]) : null;
+
+    // Die Reiter: Arten, für die es ein gespeichertes Modell gibt
+    private static readonly MediaKind[] KindOrder = { MediaKind.Image, MediaKind.Video, MediaKind.Sound, MediaKind.Speech, MediaKind.Model };
+    private IEnumerable<MediaKind> Kinds => KindOrder.Where(k => Studio.Models.Any(m => m.Kind == k));
+    private readonly Dictionary<string, string> _lastOf = new();   // je Reiter die letzte Wahl, solange die Seite offen ist
+
+    // null = Chat
+    private void PickKind(MediaKind? kind)
+    {
+        if (Media?.Kind == kind) return;
+        _lastOf[Media?.Kind.ToString() ?? ""] = ServerKey;
+        _recentMsg = "";
+        var last = _lastOf.GetValueOrDefault(kind?.ToString() ?? "", "");
+        ServerKey = kind is { } k
+            ? MediaStudio.TargetPrefix + (Studio.Models.FirstOrDefault(m => MediaStudio.TargetPrefix + m.Id == last) ?? Studio.Models.First(m => m.Kind == k)).Id
+            : last.Length > 0 && Known(last) ? last : Servers.FirstOrDefault()?.Key ?? ProxyOptions.FirstOrDefault().Value ?? "";
+    }
 
     private readonly PromptSession _session = new();
     private readonly PromptSession _sessionB = new();   // zweites Modell im Vergleich

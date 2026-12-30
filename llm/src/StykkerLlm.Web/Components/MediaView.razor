@@ -10,9 +10,10 @@
         <button class="ib quiet" title="@Strings.MediaPrev" aria-label="@Strings.MediaPrev" disabled="@(At <= 0)" @onclick="() => Go(At - 1)"><Icon Name="left" /></button>
         <button class="ib quiet" title="@Strings.MediaNext" aria-label="@Strings.MediaNext" disabled="@(At >= Items.Count - 1)" @onclick="() => Go(At + 1)"><Icon Name="right" /></button>
     </div>
-    <div class="mv-pic @(R.Kind is MediaKind.Image or MediaKind.Video ? "" : "snd")" @key="@(R.Id + V.File)">
+    <div class="mv-pic @(R.Kind is MediaKind.Image or MediaKind.Video ? "" : R.Kind == MediaKind.Model ? "m3" : "snd")" @key="@(R.Id + V.File)">
         @if (R.Kind == MediaKind.Image) { <a href="@R.UrlOf(V)" target="_blank" rel="noopener"><img src="@R.UrlOf(V)" alt="@R.Request.Text" /></a> }
         else if (R.Kind == MediaKind.Video) { <video @onkeydown="PlayerKey" @onkeydown:stopPropagation="true" controls loop playsinline preload="metadata" src="@R.UrlOf(V)" aria-label="@R.Request.Text"></video> }
+        else if (R.Kind == MediaKind.Model) { <Media3D Url="@R.UrlOf(V)" Label="@Title" /> }
         else { <MediaKindIcon Kind="R.Kind" Tile="true" /><audio @onkeydown="PlayerKey" @onkeydown:stopPropagation="true" controls preload="metadata" src="@R.UrlOf(V)" aria-label="@R.Request.Text"></audio> }
     </div>
     @if (Items.Count > 1)
@@ -24,7 +25,7 @@
                     @foreach (var (item, i) in group)
                     {
                         <button class="@(i == At ? "on" : "")" aria-current="@(i == At ? "true" : null)" aria-label="@Strings.MediaPosition(i + 1, Items.Count)" @onclick="() => Go(i)">
-                            @if (item.R.Kind == MediaKind.Image) { <img src="@item.R.ThumbUrlOf(item.V)" alt="" loading="lazy" /> } else { <MediaKindIcon Kind="item.R.Kind" /> }
+                            @if (item.R.Kind is MediaKind.Image or MediaKind.Model) { <img src="@item.R.ThumbUrlOf(item.V)" alt="" loading="lazy" /> } else { <MediaKindIcon Kind="item.R.Kind" /> }
                         </button>
                     }
                 </div>
@@ -49,12 +50,13 @@
             </div>
         }
         <div class="mv-two">
-            <button class="mv-big" @onclick="() => OnReuse.InvokeAsync(R)"><span><Icon Name="restart" />@Strings.MediaReuse</span><small>@Strings.MediaReuseSub</small></button>
+            <button class="mv-big" @onclick="() => OnReuse.InvokeAsync(R)"><span><Icon Name="restart" />@(R.Kind == MediaKind.Model ? Strings.MediaUseAgain : Strings.MediaReuse)</span><small>@(R.Kind == MediaKind.Model ? Strings.MediaUseAgainSub : Strings.MediaReuseSub)</small></button>
             @if (R.Kind == MediaKind.Image && CanTemplate) { <button class="mv-big" @onclick="() => OnTemplate.InvokeAsync((R, V))"><span><Icon Name="m-image" />@Strings.MediaToTemplate</span><small>@Strings.MediaToTemplateSub</small></button> }
         </div>
         <div class="mv-more">
+            @if (R.Kind == MediaKind.Image && Can3D) { <button title="@Strings.MediaTo3DTip" @onclick="() => On3D.InvokeAsync((R, V))"><Icon Name="m-model" />@Strings.MediaTo3D</button> }
             @if (R.Kind == MediaKind.Image && CanVideo) { <button title="@Strings.MediaToVideoTip" @onclick="() => OnVideo.InvokeAsync((R, V))"><Icon Name="m-video" />@Strings.MediaToVideo</button> }
-            <a href="@(R.UrlOf(V) + "?dl=1")" download><Icon Name="dl" />@Strings.MediaDownload</a>
+            <a href="@(R.UrlOf(V) + "?dl=1")" download><Icon Name="dl" />@(R.Kind == MediaKind.Model ? Strings.MediaDownloadGlb : Strings.MediaDownload)</a>
             @if (R.Files.Count > 1) { <button @onclick="() => OnKeep.InvokeAsync((R, V))"><Icon Name="check" />@Strings.MediaKeep</button> }
             <button title="@Strings.MediaRenameTip" @onclick="() => Open(false)"><Icon Name="edit" />@Strings.MediaRename</button>
             @if (R.Kind == MediaKind.Speech) { <button title="@Strings.MediaVoiceSaveTip" @onclick="() => Open(true)"><Icon Name="save" />@Strings.MediaVoiceSave</button> }
@@ -73,11 +75,13 @@
     [Parameter] public string Note { get; set; } = "";
     [Parameter] public bool CanTemplate { get; set; }
     [Parameter] public bool CanVideo { get; set; }
+    [Parameter] public bool Can3D { get; set; }
     [Parameter] public EventCallback<Item> OnShow { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<MediaResult> OnReuse { get; set; }
     [Parameter] public EventCallback<(MediaResult, MediaVersion)> OnTemplate { get; set; }
     [Parameter] public EventCallback<(MediaResult, MediaVersion)> OnVideo { get; set; }
+    [Parameter] public EventCallback<(MediaResult, MediaVersion)> On3D { get; set; }
     [Parameter] public EventCallback<(MediaResult, MediaVersion)> OnKeep { get; set; }
     [Parameter] public EventCallback<(MediaResult, MediaVersion)> OnDeleteOne { get; set; }
     [Parameter] public EventCallback<MediaResult> OnDelete { get; set; }

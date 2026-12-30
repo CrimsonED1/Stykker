@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   was opened while everything else went on. They now follow every measurement; the same goes for pending device requests.
 
 ## Added
+- **Image to 3D:** *Find* also knows TRELLIS.2 (trellis.cpp, a program without Python). Drop a picture on the *Prompt* page or press *Make 3D* at an
+  image, choose *Preview* or *Full*, and turn the result right in the browser or download it as GLB. It runs through the queue like everything else.
+- **Tabs on the Prompt page:** *Chat*, *Images*, *Video*, *Sounds*, *Speech* and *3D*, each only when there is a model for it. The list below
+  shows only the models of that kind. Pictures can be dropped anywhere on the form.
 - **Queue for images, sounds and videos:** *Add to queue* takes more prompts while one runs, each with its own model, number and settings.
   The list shows what waits, single jobs can be removed, and *Stop* ends only the running one. It goes on after a restart, starting with
   the job that was running. The same model stays loaded between jobs. When memory is missing, the job waits and says why, with *Start anyway*.

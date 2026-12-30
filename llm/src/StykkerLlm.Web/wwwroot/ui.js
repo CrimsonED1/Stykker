@@ -198,6 +198,22 @@
     // im offenen Befehlsfenster bleibt der Fokus im Eingabefeld (Tab springt nicht hinaus)
     let lastFocus = null;
     window.stykkerRestoreFocus = function () { if (lastFocus && document.contains(lastFocus)) lastFocus.focus(); lastFocus = null; };
+    // Eine Datei irgendwo auf das Formular der Medienseite ziehen: sie landet im Bildfeld. Direkt auf dem Feld macht es der Browser selbst.
+    const dropField = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !(e.target.matches && e.target.matches('input[type=file]')) && e.target.closest && e.target.closest('.media-in');
+    const dragMark = on => { const el = document.getElementById('md-in'); if (el) el.classList.toggle('drag', on); };
+    addEventListener('dragover', e => { if (dropField(e)) { e.preventDefault(); dragMark(!!document.getElementById('md-img')); } else dragMark(false); });
+    addEventListener('dragleave', e => { if (!e.relatedTarget) dragMark(false); });
+    addEventListener('drop', e => {
+        dragMark(false);
+        if (!dropField(e)) return;
+        e.preventDefault();   // sonst öffnet der Browser das Bild statt der Seite
+        const field = document.getElementById('md-img'), file = e.dataTransfer.files[0];
+        if (!field || !file) return;
+        const one = new DataTransfer();
+        one.items.add(file);
+        field.files = one.files;
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     window.stykkerScrollTo = function (id) { const el = document.getElementById(id); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } };
     // Prompt-Seite für Bilder: ist die Eingabe nach oben weggescrollt, zeigt html[data-md-away] die schmale Leiste
     let awayDue = false;

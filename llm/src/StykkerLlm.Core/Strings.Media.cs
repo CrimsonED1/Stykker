@@ -7,9 +7,9 @@ public static partial class Strings
 {
     public const string SectionMedia = "IMAGE, SOUND AND VIDEO MODELS";
     public const string MediaGroup = "Images, sound and video", MediaTitle = "Image, sound and video models", MediaFind = "Find image, sound and video models";
-    public const string MediaIntro = "Models that make images, sounds, speech or videos. They have no server: StykkerLLM starts one for each job and frees the graphics card afterwards. Saved models can be picked on the Prompt page.";
-    public const string MediaNoModels = "None saved yet. The search looks for Z-Image-Turbo, Ming-Image, Qwen-Image 2.1 Turbo, MOSS-SoundEffect, Qwen3-TTS and Wan 2.2 on the drives of this PC and saves what it finds.";
-    public const string MediaSearching = "Searching the drives, up to two minutes …", MediaNothingNew = "No new image, sound or video models found.";
+    public const string MediaIntro = "Models that make images, sounds, speech, videos or 3D models. They have no server: StykkerLLM starts one for each job and frees the graphics card afterwards. Saved models can be picked on the Prompt page.";
+    public const string MediaNoModels = "None saved yet. The search looks for Z-Image-Turbo, Ming-Image, Qwen-Image 2.1 Turbo, MOSS-SoundEffect, Qwen3-TTS, Wan 2.2 and TRELLIS.2 on the drives of this PC and saves what it finds.";
+    public const string MediaSearching = "Searching the drives, up to two minutes …", MediaNothingNew = "No new image, sound, video or 3D models found.";
     public static string MediaFoundNew(int n) => n == 1 ? "1 model found and saved." : $"{n} models found and saved.";
     public static string MediaFindResult(int added, int completed, bool timedOut)
     {
@@ -23,12 +23,12 @@ public static partial class Strings
     public const string MediaInUse = "The file is still being played or downloaded. Try again in a moment.";
     public const string MediaHighNoise = "High noise", MediaLowNoise = "Low noise", MediaLoraHigh = "LoRA high noise", MediaLoraLow = "LoRA low noise";
     public const string MediaTextEncoder = "Text encoder", MediaVae = "VAE", MediaComfy = "ComfyUI";
-    public const string MediaReady = "Ready", MediaPython = "Python", MediaModelPath = "Model", MediaImportPaths = "Extra Python folders", MediaState = "State", MediaKindCol = "Makes";
+    public const string MediaReady = "Ready", MediaPython = "Python", MediaProgram = "Program", MediaModelPath = "Model", MediaImportPaths = "Extra Python folders", MediaState = "State", MediaKindCol = "Makes";
     public const string MediaBusyFile = "Busy files (optional)";
     public const string MediaBusyFileHint = "Paths separated by ; – while one of them exists, another program is using the card and jobs don't start. StykkerLLM creates the first one during its own jobs.";
     public const string MediaNeed = "Free graphics memory needed (GB)", MediaOpenPrompt = "Use in Prompt";
     public static string MediaRemoveAsk(string name) => $"Remove “{name}” from the list? The model's files stay on the disk.";
-    public static string MediaKindText(MediaKind k) => k switch { MediaKind.Image => "Images", MediaKind.Sound => "Sounds", MediaKind.Speech => "Speech", _ => "Video" };
+    public static string MediaKindText(MediaKind k) => k switch { MediaKind.Image => "Images", MediaKind.Sound => "Sounds", MediaKind.Speech => "Speech", MediaKind.Model => "3D", _ => "Video" };
 
     public static string MediaMissing(string what, string path) => path.Trim().Length == 0 ? $"{what} is not set." : $"{what} not found: {path}";
     public const string MediaNoText = "Write what the model should make.", MediaNoImage = "This model needs a start image.";
@@ -105,6 +105,16 @@ public static partial class Strings
     public const string MediaQwenHint = "Good at text in the image and at changing images.";
     public const string MediaStrengthTip = "Low keeps the shapes of the template, high only its rough layout";
     public const string MediaToVideo = "Make a video", MediaToVideoTip = "Take this image as the start image of a video", MediaToTemplate = "Use this image";
+    // Bild zu 3D
+    public const string MediaChat = "Chat", MediaModelName = "3D model", MediaPicture = "Picture", MediaPictureRemove = "Remove the picture", MediaNoPicture = "Add a picture first.", MediaNoWebp = "This model can't read WebP. Remove the picture and add it again.";
+    public const string MediaDrop = "Drop a picture here or click to choose", MediaPictureHint = "One object, bright, plain background, no text", MediaDropHint = MediaPictureHint + " · PNG, JPG or WebP";
+    public const string MediaDetail = "Detail", MediaPreview = "Preview", MediaFull = "Full";
+    public static string MediaDetailSub(int detail, double? typical) => detail.ToString(CultureInfo.InvariantCulture) + " · " + (typical is double s ? "about " + MediaTime(s) : detail == 512 ? "about 1 min" : "2 to 5 min");
+    public const string MediaTo3D = "Make 3D", MediaTo3DTip = "Turn the object in this image into a 3D model";
+    public const string MediaTo3DNote = "This image becomes a 3D model. It works best with one object on a plain background.";
+    public const string MediaUseAgain = "Use again", MediaUseAgainSub = "Picture and settings", MediaDownloadGlb = "Download GLB";
+    public const string MediaTurnHint = "Drag to turn · scroll or pinch to zoom · double-click to reset";
+    public const string Media3DLoading = "Loading the 3D model …", Media3DFailed = "This browser can't show the 3D model. Download it to open it in another program.";
     public const string MediaMotionHint = "Now describe the motion, for example: “The spaceship flies past the camera with glowing engines, the camera follows it.”";
     public const string MediaMingHint = "Best at interfaces, icons and text in the image. Put text in quotation marks. Smaller sizes look worse.", MediaZHint = "Best at photo-like scenes. 2048 × 2048 fills a 16 GB card and takes more than ten minutes.";
     public const string MediaInputSound = "Describe the sound, in English works best … (Ctrl+Enter starts)";

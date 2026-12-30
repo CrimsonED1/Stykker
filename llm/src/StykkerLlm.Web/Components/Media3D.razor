@@ -1,0 +1,51 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* Ein 3D-Modell (GLB) zum Drehen, gezeichnet von wwwroot/model3d.js *@
+<div class="m3d">
+    <canvas @ref="_canvas" aria-label="@Label" role="img"></canvas>
+    <p class="small" role="status">@(_state == null ? Strings.Media3DLoading : _state == true ? Strings.MediaTurnHint : Strings.Media3DFailed)</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+    [Parameter] public string Label { get; set; } = "";
+
+    private ElementReference _canvas;
+    private IJSObjectReference? _module, _view;
+    private bool? _state;   // null = lädt, false = der Browser kann es nicht
+    private bool _gone;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["_content/StykkerLlm.Web/model3d.js"]);
+            _view = await _module.InvokeAsync<IJSObjectReference>("show", _canvas, Url);
+            _state = true;
+        }
+        catch (JSException) { _state = false; }
+        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException or OperationCanceledException) { return; }
+        // Während des Ladens weggeblättert: dann kam DisposeAsync zu früh, um aufzuräumen
+        if (_gone) await CloseAsync(); else StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        await CloseAsync();
+    }
+
+    private async Task CloseAsync()
+    {
+        var (view, module) = (_view, _module);
+        (_view, _module) = (null, null);
+        try
+        {
+            if (view != null) { await view.InvokeVoidAsync("close"); await view.DisposeAsync(); }
+            if (module != null) await module.DisposeAsync();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or OperationCanceledException) { }
+    }
+}

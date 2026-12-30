@@ -2,8 +2,8 @@ using System.Diagnostics;
 
 namespace StykkerLlm.Core;
 
-// Findet Bild-, Ton- und Videomodelle auf der Platte: Z-Image-Turbo, Ming-Image, Qwen-Image 2.1 Turbo, MOSS-SoundEffect, Qwen3-TTS und Wan 2.2 (Bild zu Video), dazu das
-// Python, das sie rechnen kann. Liest nur Ordner- und Dateinamen. Was nicht eindeutig ist, bleibt leer und lässt sich eintragen.
+// Findet Bild-, Ton- und Videomodelle auf der Platte: Z-Image-Turbo, Ming-Image, Qwen-Image 2.1 Turbo, MOSS-SoundEffect, Qwen3-TTS, Wan 2.2 (Bild zu Video) und TRELLIS.2 (Bild zu 3D), dazu das
+// Python oder Programm, das sie rechnen kann. Liest nur Ordner- und Dateinamen. Was nicht eindeutig ist, bleibt leer und lässt sich eintragen.
 public static class MediaDiscovery
 {
     private const int MaxDepth = 7;
@@ -16,7 +16,7 @@ public static class MediaDiscovery
 
     private sealed class Found
     {
-        public readonly List<string> Moss = new(), ZImage = new(), Qwen = new(), Comfy = new(), Envs = new(), Weights = new(), MossCode = new();
+        public readonly List<string> Moss = new(), ZImage = new(), Qwen = new(), Comfy = new(), Envs = new(), Weights = new(), MossCode = new(), Trellis = new(), TrellisCli = new();
     }
 
     // Feste Laufwerke, der Benutzerordner (dort liegt der Cache von Hugging Face) und die Modellordner aus den Einstellungen
@@ -54,6 +54,8 @@ public static class MediaDiscovery
 
             if (PythonOf(dir) != null) { f.Envs.Add(dir); continue; }
             if (files.Any(p => Is(p, "main.py")) && files.Any(p => Is(p, "nodes.py")) && dirs.Any(p => Is(p, "comfy"))) f.Comfy.Add(dir);
+            f.TrellisCli.AddRange(files.Where(p => Is(p, "trellis-cli.exe") || Is(p, "trellis-cli")));
+            if (MediaStudio.TrellisFiles.All(n => files.Any(p => Is(p, n)))) { f.Trellis.Add(dir); continue; }
             f.Weights.AddRange(files.Where(p => p.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase)));
             if (dirs.Any(p => Is(p, "moss_soundeffect_v2") && File.Exists(Path.Combine(p, "__init__.py")))) f.MossCode.Add(dir);
             // Der Ordner des Geräuschmodells heißt oft irgendwie: seine Decoder-Datei ist eindeutig
@@ -162,6 +164,13 @@ public static class MediaDiscovery
 
         foreach (var dir in f.ZImage)
             Add(new MediaModel { Name = ModelFolderName(dir) is var n && n.Contains("Z-Image", StringComparison.OrdinalIgnoreCase) ? n : "Z-Image-Turbo", Family = MediaFamily.ZImage, ModelPath = dir, Python = EnvFor(f, dir, "diffusers") });
+
+        foreach (var dir in f.Trellis)
+            Add(new MediaModel
+            {
+                Name = "TRELLIS.2" + (f.Trellis.Count > 1 ? $" ({ModelFolderName(dir)})" : ""), Family = MediaFamily.Trellis, ModelPath = dir,
+                Program = f.TrellisCli.OrderByDescending(p => Near(p, dir)).FirstOrDefault() ?? "",
+            });
 
         // ComfyUI in der Nähe der Dateien und das Python, das es rechnen kann
         (string Dir, string Python) Comfy(string near)

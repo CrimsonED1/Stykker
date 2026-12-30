@@ -15,6 +15,25 @@
             @if (_undo != null) { <button @onclick="Undo">@Strings.MediaUndo</button> }</div>
     }
     <div class="media-main">
+        @if (Is3D)
+        {
+            @* Bild zu 3D: statt Text nur das Bild *@
+            <div class="media-field" id="md-text" tabindex="-1">
+                @if (_q.Image.Length == 0)
+                {
+                    <label class="media-drop"><Icon Name="m-image" /><b>@Strings.MediaDrop</b><small>@Strings.MediaDropHint</small>
+                        <InputFile id="md-img" aria-label="@Strings.MediaDrop" accept=".png,.jpg,.jpeg,.webp" OnChange="@(e => Upload(e, "image"))" /></label>
+                }
+                else
+                {
+                    <div class="media-pic"><img src="@MediaStudio.UploadUrl(_q.Image)" alt="@Strings.MediaPicture" />
+                        <div class="mt-txt"><b class="clip">@Subject</b><small>@Strings.MediaPictureHint</small></div>
+                        <button class="ib quiet mt-x" title="@Strings.MediaPictureRemove" aria-label="@Strings.MediaPictureRemove" @onclick="@(() => Set("image", "", ""))"><Icon Name="x" /></button></div>
+                }
+            </div>
+        }
+        else
+        {
         <div class="media-field">
             @if ((Model.TakesTemplate || Model.NeedsImage) && _q.Image.Length == 0)
             {
@@ -23,7 +42,8 @@
             }
             <textarea id="md-text" class="prompt-in" rows="3" maxlength="@MediaStudio.MaxText" aria-label="@InputHint" placeholder="@InputHint" @bind="_q.Text" @bind:event="oninput" @onkeydown="Key"></textarea>
         </div>
-        @if ((Model.TakesTemplate || Model.NeedsImage) && _q.Image.Length > 0)
+        }
+        @if (!Is3D && (Model.TakesTemplate || Model.NeedsImage) && _q.Image.Length > 0)
         {
             <div class="media-tpl">
                 <img src="@MediaStudio.UploadUrl(_q.Image)" alt="@ImageLabel" />
@@ -68,7 +88,7 @@
             <div class="ms-f"><label for="md-seed">@Strings.MediaSeed</label>
             <input id="md-seed" type="number" min="-1" @bind="_q.Seed" /></div>
             @if (Model.EditsImages) { <label class="media-check"><input type="checkbox" @bind="_q.Transparent" /> @Strings.MediaTransparent</label> }
-            @if (Model.NeedsImage) { <label class="media-check"><input type="checkbox" @bind="_q.Loop" /> @Strings.MediaLoop</label> }
+            @if (Model.Kind == MediaKind.Video) { <label class="media-check"><input type="checkbox" @bind="_q.Loop" /> @Strings.MediaLoop</label> }
             @if (Model.Kind == MediaKind.Image) { <p class="muted small ms-wide">@(Model.Family switch { MediaFamily.Ming => Strings.MediaMingHint, MediaFamily.QwenImage => Strings.MediaQwenHint, _ => Strings.MediaZHint })</p> }
             @if (Model.Kind is MediaKind.Speech or MediaKind.Sound)
             {
@@ -145,6 +165,17 @@
                     {
                         int n = i;
                         <button class="@CountClass(n)" aria-pressed="@(n == _q.Count ? "true" : "false")" @onclick="() => _q.Count = n">@n</button>
+                    }
+                </div>
+            </div>
+        }
+        @if (Is3D)
+        {
+            <div class="media-detail" role="group" aria-label="@Strings.MediaDetail"><b>@Strings.MediaDetail</b>
+                <div>
+                    @foreach (var d in new[] { 512, 1024 })
+                    {
+                        <button @key="d" class="@(_q.Detail == d ? "on" : "")" aria-pressed="@(_q.Detail == d ? "true" : "false")" @onclick="() => _q.Detail = d">@(d == 512 ? Strings.MediaPreview : Strings.MediaFull)<small>@Strings.MediaDetailSub(d, Studio.TypicalSeconds(Model.Id, detail: d))</small></button>
                     }
                 </div>
             </div>
@@ -271,16 +302,16 @@
 <div class="media-mini">
     <button class="mm-text" onclick="stykkerScrollTo('md-text')">
         @if (UsesImage) { <img src="@MediaStudio.UploadUrl(_q.Image)" alt="" /> }
-        <span><span class="clip">@(_q.Text.Trim().Length > 0 ? _q.Text : Strings.MediaInputShort)</span><small class="clip">@(Model.TakesTemplate && !Model.EditsImages && _q.Image.Length > 0 ? Strings.MediaPercent(_q.Strength) + " · " : "")@Model.Name</small></span>
+        <span><span class="clip">@(Is3D ? UsesImage ? Subject : Strings.MediaNoPicture : _q.Text.Trim().Length > 0 ? _q.Text : Strings.MediaInputShort)</span><small class="clip">@(Model.TakesTemplate && !Model.EditsImages && _q.Image.Length > 0 ? Strings.MediaPercent(_q.Strength) + " · " : "")@Model.Name</small></span>
     </button>
     @CreateButton
 </div>
 
 @if (_big != null && Items is { Count: > 0 } items && items.FindIndex(x => (x.R.Id, x.V.File) == _big) is var at and >= 0)
 {
-    <MediaView Items="items" At="at" Message="@_msg" Note="@_said" CanTemplate="TemplateModel != null" CanVideo="VideoModel != null"
+    <MediaView Items="items" At="at" Message="@_msg" Note="@_said" CanTemplate="TemplateModel != null" CanVideo="VideoModel != null" Can3D="Model3D != null"
                OnShow="@(x => Open(x.R, x.V))" OnClose="@(() => { _big = null; _msg = ""; })" OnReuse="Reuse"
-               OnTemplate="@(x => TakeImage(x.Item1, x.Item2, TemplateModel!))" OnVideo="@(x => TakeImage(x.Item1, x.Item2, VideoModel!))"
+               OnTemplate="@(x => TakeImage(x.Item1, x.Item2, TemplateModel!))" OnVideo="@(x => TakeImage(x.Item1, x.Item2, VideoModel!))" On3D="@(x => TakeImage(x.Item1, x.Item2, Model3D!))"
                OnKeep="@(x => Keep(x.Item1, x.Item2))" OnDelete="Delete" OnDeleteOne="@(x => DeleteOne(x.Item1, x.Item2))" OnName="SaveName" />
 }
 
@@ -300,7 +331,11 @@
         MediaFamily.ZImage => new[] { "1024x1024", "1280x720", "720x1280", "1664x1024", "1024x1664", "2048x2048" },
         _ => new[] { "832x480", "480x832", "640x640", "960x960", "1280x720", "720x1280" },
     };
-    private MediaModel? VideoModel => Studio.Models.FirstOrDefault(m => m.NeedsImage);
+    private MediaModel? VideoModel => Studio.Models.FirstOrDefault(m => m.Kind == MediaKind.Video);
+    private MediaModel? Model3D => Studio.Models.FirstOrDefault(m => m.Kind == MediaKind.Model);
+    private bool Is3D => Model.Kind == MediaKind.Model;
+    private string Subject => _names.GetValueOrDefault("image", Strings.MediaPicture);   // wie das 3D-Modell in Liste und Galerie heißt
+    private bool CanCreate => !_uploading && (Is3D ? _q.Image.Length > 0 : _q.Text.Trim().Length > 0);
     private MediaModel? TemplateModel => Model.TakesTemplate ? Model : Studio.Models.FirstOrDefault(m => m.TakesTemplate);
     private static readonly string[] Languages = { "German", "English", "French", "Italian", "Spanish", "Portuguese", "Russian", "Chinese", "Japanese", "Korean" };
 
@@ -346,7 +381,7 @@
     private static string RunStyle(int count) => $"grid-row:span {RunRows(count)}";
     private static string NewStyle(int count) => $"grid-row:span {RunRows(count)};--lines:{Math.Min(9, 1 + 4 * (RunRows(count) - 1))}";
 
-    private string LiveTime => live == null ? "" : Strings.MediaElapsed(DateTime.Now - live.Result.Created, Studio.TypicalSeconds(live.Result.Request.ModelId, live.Result.Request.Count, live.Result.Kept));
+    private string LiveTime => live == null ? "" : Strings.MediaElapsed(DateTime.Now - live.Result.Created, Studio.TypicalSeconds(live.Result.Request.ModelId, live.Result.Request.Count, live.Result.Kept, live.Result.Request.Detail));
 
     // Das wievielte Bild gerade entsteht und sein Anteil
     private (int At, int Part) LiveAt => live is { } l ? MediaStudio.Progress(l.Percent ?? 0, l.Result.Request.Count, l.Result.Files.Count) : default;
@@ -364,16 +399,17 @@
     private RenderFragment CreateButton => __builder =>
     {
         if (live != null) { <button class="bad" @onclick="@(() => Run("media.stop"))">@Strings.MediaStop</button> }
-        if (live != null || queue.Count > 0) { <button class="good" title="@Strings.MediaQueueTip" disabled="@(_uploading || _q.Text.Trim().Length == 0)" @onclick="Create">@Strings.MediaQueueAdd</button> }
-        else { <button class="good" disabled="@(_uploading || _q.Text.Trim().Length == 0)" @onclick="Create">@(Model.Kind is MediaKind.Sound or MediaKind.Image ? Strings.MediaCreateCount(_q.Count) : Strings.MediaCreate)</button> }
+        if (live != null || queue.Count > 0) { <button class="good" title="@Strings.MediaQueueTip" disabled="@(!CanCreate)" @onclick="Create">@Strings.MediaQueueAdd</button> }
+        else { <button class="good" disabled="@(!CanCreate)" @onclick="Create">@(Model.Kind is MediaKind.Sound or MediaKind.Image ? Strings.MediaCreateCount(_q.Count) : Strings.MediaCreate)</button> }
     };
 
     private RenderFragment Tile(MediaResult r, MediaVersion v, bool caption) => __builder =>
     {
         bool own = _from == (r.Id, v.File) && UsesImage;
-        <button @key="@(r.Id + v.File)" class="mg-t @(r.Request.Width != r.Request.Height ? "wide" : "") @(own ? "src" : "")" aria-label="@Strings.MediaOpen(NameOf(r))" @onclick="() => Open(r, v)">
+        <button @key="@(r.Id + v.File)" class="mg-t @(r.Kind != MediaKind.Model && r.Request.Width != r.Request.Height ? "wide" : "") @(own ? "src" : "")" aria-label="@Strings.MediaOpen(NameOf(r))" @onclick="() => Open(r, v)">
             @if (r.Kind == MediaKind.Video) { <video muted playsinline preload="metadata" src="@(r.UrlOf(v) + "#t=0.1")"></video><span class="mg-play"><Icon Name="play" /></span> }
             else { <img src="@(!caption && r.Files.Count == 1 ? r.UrlOf(v) : r.ThumbUrlOf(v))" alt="" loading="lazy" /> }
+            @if (r.Kind == MediaKind.Model) { <span class="mg-3d">@Strings.MediaKindText(r.Kind)</span> }
             @if (own) { <span class="mg-mark">@Strings.MediaTemplateShortName</span> }
             @if (caption) { <span class="mg-cap"><span>@NameOf(r)</span><small>@if (r.Error.Length > 0) { <Icon Name="warn" Title="@r.Error" /> } @TimeOf(r)</small></span> }
         </button>
@@ -382,7 +418,7 @@
     // Die Einstellungen in einer Zeile
     private bool OwnSize => Model.EditsImages && _q.Image.Length > 0;   // das Ergebnis bekommt die Form der Vorlage
     private string Summary => OwnSize ? "" : Main(Model.Kind, _q);
-    private static string Main(MediaKind kind, MediaRequest q) => kind is MediaKind.Video or MediaKind.Image ? $"{q.Width} × {q.Height}" : kind == MediaKind.Speech ? q.Language : $"{q.Seconds} s";
+    private static string Main(MediaKind kind, MediaRequest q) => kind is MediaKind.Video or MediaKind.Image ? $"{q.Width} × {q.Height}" : kind == MediaKind.Speech ? q.Language : kind == MediaKind.Model ? q.Detail.ToString(CultureInfo.InvariantCulture) : $"{q.Seconds} s";
     internal static string Settings(MediaKind kind, MediaRequest q) => Main(kind, q) + (q.Count > 1 ? " · " + Strings.MediaTimes(q.Count) : "");
 
     // Ohne Startbild oder Stimme geht es nicht los: dann gleich aufgeklappt zeigen
@@ -519,6 +555,7 @@
         _note = "";
         _undo = null;
         var q = _q.Copy();
+        if (Is3D) q.Text = Subject.Length > MediaStudio.MaxText ? Subject[..MediaStudio.MaxText] : Subject;
         q.IgnoreMemory = false;   // „Reuse prompt“ bringt es von einem erzwungenen Auftrag mit
         var action = MediaStudio.RunAction(q);
         action.Values["queue"] = "true";
@@ -553,10 +590,13 @@
         _msg = Strings.MediaUploading;
         try
         {
-            await using var data = e.File.OpenReadStream(MediaStudio.MaxUploadBytes);
-            var name = await Studio.SaveUploadAsync(data, e.File.Name, audio: field == "ref");
+            var (file, fileName) = (e.File, e.File.Name);
+            // Das 3D-Programm liest kein WebP: der Browser macht ein PNG daraus
+            if (Is3D && fileName.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)) (file, fileName) = (await file.RequestImageFileAsync("image/png", 4096, 4096), Path.ChangeExtension(fileName, ".png"));
+            await using var data = file.OpenReadStream(MediaStudio.MaxUploadBytes);
+            var name = await Studio.SaveUploadAsync(data, fileName, audio: field == "ref");
             if (name == null) { _msg = Strings.MediaWrongFile; return; }
-            Set(field, name, e.File.Name);
+            Set(field, name, Is3D ? Path.GetFileNameWithoutExtension(fileName) : e.File.Name);   // bei 3D ist es der Name des Ergebnisses
             _msg = "";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JSException) { _msg = Strings.MediaUploadFailed(ex.Message); }
@@ -595,14 +635,34 @@
         if (Studio.Voices.All(v => v.Id != _q.VoiceId)) _q.VoiceId = "";
         // Die Namen der Dateien stehen im Ergebnis, nicht im Auftrag aus der Liste
         foreach (var (field, file) in new[] { ("image", r?.Request.Image), ("end", r?.Request.Loop == true ? "" : r?.Request.EndImage), ("ref", r?.Request.RefAudio) })
-            Set(field, r == null ? "" : Studio.TakeBack(r, file ?? ""), r == null ? "" : Strings.MediaFromResult(TimeOf(r)));
+            Set(field, r == null ? "" : Studio.TakeBack(r, file ?? ""), r == null ? "" : r.Kind == MediaKind.Model && field == "image" ? r.Request.Text : Strings.MediaFromResult(TimeOf(r)));
         _opts = Missing;
+    }
+
+    // Ein fertiges Bild als Vorlage für ein 3D-Modell; der Text des anderen Modells bleibt im Formular
+    private async Task TakePicture(MediaResult r, MediaVersion v, MediaModel target)
+    {
+        Remember();
+        _q = _q.Copy();
+        _q.ModelId = _modelId = target.Id;
+        _q.Seed = -1;
+        _q.EndImage = "";
+        _names.Remove("end");
+        _msg = "";
+        _note = Strings.MediaTo3DNote;
+        _big = null;
+        Set("image", Studio.TakeBack(r, v.File), NameOf(r));
+        _from = (r.Id, v.File);
+        if (target.Id != Model.Id) await OnModel.InvokeAsync(target.Id);
+        _opts = false;
+        await ToTop();
     }
 
     // Ein fertiges Bild als Startbild fürs Video oder als Vorlage für ein neues Bild
     private async Task TakeImage(MediaResult r, MediaVersion v, MediaModel target)
     {
-        bool video = target.NeedsImage;
+        if (target.Kind == MediaKind.Model) { await TakePicture(r, v, target); return; }
+        bool video = target.Kind == MediaKind.Video;
         Remember();
         _q = new MediaRequest { ModelId = target.Id, Voice = _q.Voice, Text = video || target.EditsImages ? "" : r.Request.Text, Seconds = video ? 5 : 4, Count = _q.Count };
         _names.Clear();

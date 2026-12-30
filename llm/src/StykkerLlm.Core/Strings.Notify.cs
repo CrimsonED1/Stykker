@@ -22,7 +22,7 @@ public static partial class Strings
         + (score is double s ? " · average score " + s.ToString("0", CultureInfo.InvariantCulture) : "");
 
     public static string DoneMediaTitle(MediaKind kind, bool ok) =>
-        "Stykker LLM: " + (kind switch { MediaKind.Video => "video", MediaKind.Speech => "speech", MediaKind.Image => "image", _ => "sound" }) + (ok ? " finished" : " failed");
+        "Stykker LLM: " + (kind switch { MediaKind.Video => "video", MediaKind.Speech => "speech", MediaKind.Image => "image", MediaKind.Model => "3D model", _ => "sound" }) + (ok ? " finished" : " failed");
     public static string DoneMediaBody(string text, double seconds) => (text.Length > 80 ? text[..80].TrimEnd() + "…" : text) + " · took " + MediaTime(seconds);
 
     public static string DoneBenchTitle(string name) => $"Stykker LLM: benchmark of {name} finished";
