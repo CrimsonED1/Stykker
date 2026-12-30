@@ -2,13 +2,13 @@ using System.Globalization;
 
 namespace StykkerLlm.Core;
 
-// Texte zu Ton- und Videomodellen (Media/)
+// Texte zu Bild-, Ton- und Videomodellen (Media/)
 public static partial class Strings
 {
-    public const string MediaGroup = "Sound and video", MediaTitle = "Sound and video models", MediaFind = "Find sound and video models";
-    public const string MediaIntro = "Models that make sounds, speech or videos. They have no server: StykkerLLM starts one for each job and frees the graphics card afterwards. Saved models can be picked on the Prompt page.";
-    public const string MediaNoModels = "None saved yet. The search looks for MOSS-SoundEffect, Qwen3-TTS and Wan 2.2 on the drives of this PC and saves what it finds.";
-    public const string MediaSearching = "Searching the drives, up to two minutes …", MediaNothingNew = "No new sound or video models found.";
+    public const string MediaGroup = "Images, sound and video", MediaTitle = "Image, sound and video models", MediaFind = "Find image, sound and video models";
+    public const string MediaIntro = "Models that make images, sounds, speech or videos. They have no server: StykkerLLM starts one for each job and frees the graphics card afterwards. Saved models can be picked on the Prompt page.";
+    public const string MediaNoModels = "None saved yet. The search looks for Z-Image-Turbo, Ming-Image, MOSS-SoundEffect, Qwen3-TTS and Wan 2.2 on the drives of this PC and saves what it finds.";
+    public const string MediaSearching = "Searching the drives, up to two minutes …", MediaNothingNew = "No new image, sound or video models found.";
     public static string MediaFoundNew(int n) => n == 1 ? "1 model found and saved." : $"{n} models found and saved.";
     public static string MediaFindResult(int added, int completed, bool timedOut)
     {
@@ -27,7 +27,7 @@ public static partial class Strings
     public const string MediaBusyFileHint = "Paths separated by ; – while one of them exists, another program is using the card and jobs don't start. StykkerLLM creates the first one during its own jobs.";
     public const string MediaNeed = "Free graphics memory needed (GB)", MediaOpenPrompt = "Use in Prompt";
     public static string MediaRemoveAsk(string name) => $"Remove “{name}” from the list? The model's files stay on the disk.";
-    public static string MediaKindText(MediaKind k) => k switch { MediaKind.Sound => "Sounds", MediaKind.Speech => "Speech", _ => "Video" };
+    public static string MediaKindText(MediaKind k) => k switch { MediaKind.Image => "Images", MediaKind.Sound => "Sounds", MediaKind.Speech => "Speech", _ => "Video" };
 
     public static string MediaMissing(string what, string path) => path.Trim().Length == 0 ? $"{what} is not set." : $"{what} not found: {path}";
     public const string MediaNoText = "Write what the model should make.", MediaNoImage = "This model needs a start image.";
@@ -38,11 +38,11 @@ public static partial class Strings
         $"This model needs about {need.ToString("0.#", CultureInfo.InvariantCulture)} GB of free graphics memory, {free.ToString("0.0", CultureInfo.InvariantCulture)} GB are free. Stop a model server first, or start anyway (slow).";
     public static string MediaNoRam(double need, double free) =>
         $"This model needs about {need.ToString("0", CultureInfo.InvariantCulture)} GB of free RAM, {free.ToString("0.0", CultureInfo.InvariantCulture)} GB are free. Close other programs first, or start anyway (slow).";
-    public const string MediaBusy = "Another sound or video is still being made.", MediaGone = "This model is no longer saved.";
+    public const string MediaBusy = "Another job is still running.", MediaGone = "This model is no longer saved.";
     public const string MediaInterrupted = "The server ended before this was finished.";
     public static string MediaFailed(int? code) => $"The model's program ended with an error (code {code?.ToString(CultureInfo.InvariantCulture) ?? "?"}). Details are in error.log next to the result.";
 
-    public const string MediaCount = "Versions", MediaCountTip = "Makes several versions of the same sound to choose from. The model loads only once.", MediaKeep = "Keep only this";
+    public const string MediaCount = "Versions", MediaCountTip = "Makes several versions to choose from. The model loads only once.", MediaKeep = "Keep only this";
     public const string MediaKeepAsk = "Keep only this version? The other ones are deleted.";
     public const string MediaLoop = "End on the start image (loops smoothly)";
     public const string MediaVoicePick = "Saved voice", MediaVoiceUpload = "Upload a sample", MediaVoiceSave = "Save voice", MediaVoiceGone = "This voice is no longer saved.";
@@ -55,7 +55,13 @@ public static partial class Strings
     public static string MediaVersion(int n) => $"Version {n}";
     public const string MediaCreate = "Create", MediaStop = "Stop", MediaAnyway = "Start anyway", MediaDownload = "Download", MediaReuse = "Use again";
     public const string MediaReuseTip = "Put the text, the settings and the model back into the form", MediaDeleteAsk = "Delete this result and its file?";
-    public const string MediaEmpty = "Describe a sound, a sentence or a scene. Results appear here, can be played and stay saved.";
+    public const string MediaEmpty = "Describe an image, a sound, a sentence or a scene. Results appear here and stay saved.";
+    public const string MediaInputImage = "Describe the image, in English works best … (Ctrl+Enter starts)";
+    public const string MediaTemplate = "Template image (optional)", MediaTemplateHint = "It is cropped to the size below.", MediaTemplateRemove = "Without a template";
+    public const string MediaStrengthTip = "Low keeps the shapes of the template, high only its rough layout";
+    public static string MediaStrength(double s) => $"Change: {(s * 100).ToString("0", CultureInfo.InvariantCulture)} %";
+    public const string MediaToVideo = "Make a video", MediaToVideoTip = "Take this image as the start image of a video", MediaToTemplate = "Use as template", MediaToTemplateTip = "Make a new image from this one";
+    public const string MediaMingHint = "Best at interfaces, icons and text in the image. Put text in quotation marks. Smaller sizes look worse.", MediaZHint = "Best at photo-like scenes. Large sizes take several minutes.";
     public const string MediaInputSound = "Describe the sound, in English works best … (Ctrl+Enter starts)";
     public const string MediaInputSpeech = "The text to speak … (Ctrl+Enter starts)", MediaInputVideo = "What happens in the video … (Ctrl+Enter starts)";
     public const string MediaSeconds = "Length (seconds)", MediaSteps = "Steps", MediaCfg = "Guidance", MediaSeed = "Seed (−1 = random)";

@@ -97,6 +97,53 @@ public class N143_MediaTests
     }
 
     [TestMethod]
+    public void Find_Images_KnowsZImageByItsIndex_AndMingByItsFiles()
+    {
+        string[] img = { "disk", "x", "bilder" };
+        string At(params string[] p) => Touch(img.Concat(p).ToArray());
+        var py = Env(img.Append("env").ToArray(), "torch", "diffusers");
+        var comfyPy = Env(img.Append("env-comfy").ToArray(), "torch");
+        File.WriteAllText(At("modell", "model_index.json"), "{\"_class_name\":\"ZImagePipeline\"}");
+        File.WriteAllText(At("Z-Image", "model_index.json"), "{\"_class_name\":\"ZImagePipeline\"}");   // das große Modell: andere Einstellungen
+        File.WriteAllText(At("flux", "model_index.json"), "{\"_class_name\":\"FluxPipeline\"}");
+        foreach (var f in new[] { "main.py", "nodes.py" }) At("ComfyUI", f);
+        At("ComfyUI", "comfy", "a.py");
+        var design = At("ComfyUI", "models", "diffusion_models", "ming_image_0.2_design_bf16.safetensors");
+        var text = At("ComfyUI", "models", "text_encoders", "ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors");
+        var vae = At("ComfyUI", "models", "vae", "ming_image_vae_bf16.safetensors");
+
+        var found = Find();
+        Assert.AreEqual(2, found.Count, string.Join(", ", found.Select(m => m.Name)));
+        var z = found.Single(m => m.Family == MediaFamily.ZImage);
+        Assert.AreEqual(("Z-Image-Turbo", py, MediaKind.Image), (z.Name, z.Python, z.Kind));
+        Assert.IsNull(z.Problem());
+        var ming = found.Single(m => m.Family == MediaFamily.Ming);
+        Assert.AreEqual(("Ming-Image Design", comfyPy, design, text, vae), (ming.Name, ming.Python, ming.ModelPath, ming.TextEncoder, ming.Vae));
+        Assert.IsNull(ming.Problem());
+        ming.Vae = "";
+        Assert.AreEqual("VAE is not set.", ming.Problem());
+    }
+
+    [TestMethod]
+    public async Task Images_KeepLargeSizes_AndTakeATemplateOnlyWhereItWorks()
+    {
+        var s = Studio(Versions());
+        var z = Sound();
+        z.Family = MediaFamily.ZImage;
+        s.SaveModel(z);
+        var up = (await s.SaveUploadAsync(new MemoryStream(new byte[] { 1 }), "t.jpg", audio: false))!;
+        var r = await Finish(s, new MediaRequest { ModelId = z.Id, Text = "a cat", Image = up, Strength = 3, Width = 2048, Height = 9000, Count = 2 });
+        Assert.AreEqual(("done", 2, "start.jpg", 0.95), (r.Status, r.Files.Count, r.Request.Image, r.Request.Strength));
+        Assert.AreEqual((2048, 2560), (r.Request.Width, r.Request.Height));
+        r = await Finish(s, new MediaRequest { ModelId = z.Id, Text = "ohne Vorlage", Count = 2 });
+        Assert.AreEqual(("done", ""), (r.Status, r.Request.Image));
+
+        // Die Vorlage eines Ergebnisses lässt sich wieder als Eingabe nehmen (Bild → Video)
+        Assert.IsTrue(s.TakeBack(r, r.File).Length > 0);
+        Assert.AreEqual("image/png", MediaStudio.ContentType("result.png"));
+    }
+
+    [TestMethod]
     public async Task FindAgain_CompletesWhatWasMissing_AndKeepsTheRest()
     {
         Touch("disk", "tts", "models", "Qwen3-TTS-X-Base", "config.json");
@@ -456,6 +503,9 @@ public class N143_MediaTests
     [DataRow("MOSS-SoundEffect-v2.0", GpuModelKind.Sound)]
     [DataRow("Wan 2.2 image to video", GpuModelKind.Video)]
     [DataRow("wander", GpuModelKind.Unknown)]
+    [DataRow("Z-Image-Turbo", GpuModelKind.Image)]
+    [DataRow("Ming-Image Design", GpuModelKind.Image)]
+    [DataRow("docker image", GpuModelKind.Unknown)]
     public void Kinds_OnTheCard(string name, GpuModelKind kind) => Assert.AreEqual(kind, GpuModelWatch.KindOf(name));
 
     [TestMethod]

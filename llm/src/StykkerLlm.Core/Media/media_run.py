@@ -1,4 +1,4 @@
-"""One job of StykkerLLM's sound and video models. Usage: python media_run.py --model <name> job.json
+"""One job of StykkerLLM's image, sound and video models. Usage: python media_run.py --model <name> job.json
 Runs with the model's own Python. Prints one JSON object per line ({"stage": ...} or {"file": ...}); errors go to stderr."""
 import json, os, socket, subprocess, sys, time, urllib.error, urllib.request
 
@@ -140,7 +140,67 @@ def wan_graph(name):
     return g
 
 
+def ming_graph(name, seed):
+    """Ming-Image-0.2-Design in ComfyUI's API form."""
+    def n(kind, **inputs):
+        return {"class_type": kind, "inputs": inputs}
+    w, h = REQ["width"], REQ["height"]
+    return {
+        "unet": n("UNETLoader", unet_name=os.path.basename(MODEL["modelPath"]), weight_dtype="default"),
+        "clip": n("CLIPLoader", clip_name=os.path.basename(MODEL["textEncoder"]), type="qwen_image", device="default"),
+        "vae": n("VAELoader", vae_name=os.path.basename(MODEL["vae"])),
+        "pos": n("CLIPTextEncode", clip=["clip", 0], text=REQ["text"]),
+        "shift": n("ModelSamplingFlux", model=["unet", 0], max_shift=1.15, base_shift=0.5, width=w, height=h),
+        "sigmas": n("BasicScheduler", model=["shift", 0], scheduler="simple", steps=12, denoise=1.0),
+        "sampler": n("KSamplerSelect", sampler_name="euler"),
+        "noise": n("RandomNoise", noise_seed=seed),
+        "guide": n("BasicGuider", model=["shift", 0], conditioning=["pos", 0]),
+        "empty": n("EmptyLatentImage", width=w, height=h, batch_size=1),
+        "sample": n("SamplerCustomAdvanced", noise=["noise", 0], guider=["guide", 0], sampler=["sampler", 0], sigmas=["sigmas", 0], latent_image=["empty", 0]),
+        "images": n("VAEDecode", samples=["sample", 0], vae=["vae", 0]),
+        "save": n("SaveImage", images=["images", 0], filename_prefix=name),
+    }
+
+
+def zimage():
+    say(stage="loading")
+    import torch
+    from diffusers import ZImageImg2ImgPipeline, ZImagePipeline
+    template = bool(REQ["image"])
+    pipe = (ZImageImg2ImgPipeline if template else ZImagePipeline).from_pretrained(MODEL["modelPath"], torch_dtype=torch.bfloat16)
+    pipe.enable_model_cpu_offload()
+    count, size = max(1, int(REQ.get("count", 1))), (REQ["width"], REQ["height"])
+    steps, more = 9, {}
+    if template:
+        from PIL import Image, ImageOps
+        with Image.open(os.path.join(WORK, REQ["image"])) as picture:
+            more = {"image": ImageOps.fit(ImageOps.exif_transpose(picture).convert("RGB"), size, Image.LANCZOS), "strength": REQ["strength"]}
+        steps = 16
+    runs = max(1, int(steps * REQ["strength"])) if template else steps  # a template skips the first steps
+    say(stage="generating")
+    for n in range(count):
+        def progress(_pipe, step, _time, values):
+            say(percent=min(99, 100 * (n * runs + step + 1) // (count * runs)))
+            return values
+
+        picture = pipe(prompt=REQ["text"], width=size[0], height=size[1], num_inference_steps=steps, guidance_scale=0.0,
+                       generator=torch.Generator("cuda").manual_seed(SEED + n), callback_on_step_end=progress, **more).images[0]
+        name = "result.png" if count == 1 else f"result-{n + 1}.png"
+        picture.save(os.path.join(WORK, name))
+        say(file=name, seed=SEED + n)
+
+
+def ming():
+    count = max(1, int(REQ.get("count", 1)))
+    comfyui([(ming_graph(f"part{n + 1}", SEED + n), f"part{n + 1}", "result.png" if count == 1 else f"result-{n + 1}.png", SEED + n) for n in range(count)])
+
+
 def wan():
+    comfyui([(wan_graph("clip"), "clip", "result.mp4", SEED)])
+
+
+def comfyui(jobs):
+    """Runs the workflows one after the other in one ComfyUI. Each job: workflow, prefix of its file, final name, seed."""
     say(stage="starting")
     # ComfyUI learns the folders of the files from here, so they may lie anywhere
     folders = {"diffusion_models": ["modelPath", "lowNoise"], "loras": ["loraHigh", "loraLow"], "text_encoders": ["textEncoder"], "vae": ["vae"]}
@@ -150,7 +210,7 @@ def wan():
         if dirs:
             lines.append(f"  {kind}: |")
             lines += ["    " + d for d in dirs]
-    paths = os.path.join(WORK, "wan-paths.yaml")
+    paths = os.path.join(WORK, "wan-paths.yaml" if MODEL["family"] == "wan-i2v" else "image-paths.yaml")  # the GPU list reads the kind from this name
     with open(paths, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
     with socket.socket() as s:
@@ -182,35 +242,39 @@ def wan():
         else:
             raise RuntimeError("ComfyUI did not answer within 3 minutes.")
         say(stage="generating")
-        try:
-            job = call("/prompt", {"prompt": wan_graph("clip")})["prompt_id"]
-        except urllib.error.HTTPError as e:
-            raise RuntimeError("ComfyUI refused the job: " + e.read().decode("utf-8", "replace")[:1200])
-        while True:
-            alive()
+        for number, (graph, prefix, name, seed) in enumerate(jobs):
+            if number:
+                say(percent=100 * number // len(jobs))
             try:
-                done = call("/history/" + job).get(job)
-            except (OSError, ValueError):  # busy with the card, ask again
-                done = None
-            status = (done or {}).get("status", {})
-            if status.get("status_str") == "error":
-                why = [m[1].get("exception_message", "") for m in status.get("messages", []) if m[0] == "execution_error"]
-                raise RuntimeError("ComfyUI: " + ("; ".join(why).strip() or "the job failed. See comfyui.log."))
-            if status.get("completed"):
-                break
-            time.sleep(2)
-        clips = sorted(f for f in os.listdir(WORK) if f.startswith("clip") and f.endswith(".mp4"))
-        if not clips:
-            raise RuntimeError("ComfyUI finished without a video file.")
-        os.replace(os.path.join(WORK, clips[-1]), os.path.join(WORK, "result.mp4"))
-        say(file="result.mp4")
+                job = call("/prompt", {"prompt": graph})["prompt_id"]
+            except urllib.error.HTTPError as e:
+                raise RuntimeError("ComfyUI refused the job: " + e.read().decode("utf-8", "replace")[:1200])
+            while True:
+                alive()
+                try:
+                    done = call("/history/" + job).get(job)
+                except (OSError, ValueError):  # busy with the card, ask again
+                    done = None
+                status = (done or {}).get("status", {})
+                if status.get("status_str") == "error":
+                    why = [m[1].get("exception_message", "") for m in status.get("messages", []) if m[0] == "execution_error"]
+                    raise RuntimeError("ComfyUI: " + ("; ".join(why).strip() or "the job failed. See comfyui.log."))
+                if status.get("completed"):
+                    break
+                time.sleep(2)
+            made = sorted(f for f in os.listdir(WORK) if f.startswith(prefix + "_") and f.endswith(os.path.splitext(name)[1]))
+            if not made:
+                raise RuntimeError("ComfyUI finished without a file.")
+            os.replace(os.path.join(WORK, made[-1]), os.path.join(WORK, name))
+            say(file=name, seed=seed)
     finally:
         comfy.kill()
         log.close()
 
 
 try:
-    {"moss-sound": moss, "qwen-voice-design": qwen, "qwen-voice-clone": qwen, "wan-i2v": wan}[MODEL["family"]]()
+    {"moss-sound": moss, "qwen-voice-design": qwen, "qwen-voice-clone": qwen, "wan-i2v": wan,
+     "z-image": zimage, "ming-image": ming}[MODEL["family"]]()
 except Exception as e:
     import traceback
     traceback.print_exc()

@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace StykkerLlm.Core;
 
-// Findet Ton- und Videomodelle auf der Platte: MOSS-SoundEffect, Qwen3-TTS und Wan 2.2 (Bild zu Video, über ComfyUI), dazu das
+// Findet Bild-, Ton- und Videomodelle auf der Platte: Z-Image-Turbo, Ming-Image, MOSS-SoundEffect, Qwen3-TTS und Wan 2.2 (Bild zu Video), dazu das
 // Python, das sie rechnen kann. Liest nur Ordner- und Dateinamen. Was nicht eindeutig ist, bleibt leer und lässt sich eintragen.
 public static class MediaDiscovery
 {
@@ -16,7 +16,7 @@ public static class MediaDiscovery
 
     private sealed class Found
     {
-        public readonly List<string> Moss = new(), Qwen = new(), Comfy = new(), Envs = new(), Weights = new(), MossCode = new();
+        public readonly List<string> Moss = new(), ZImage = new(), Qwen = new(), Comfy = new(), Envs = new(), Weights = new(), MossCode = new();
     }
 
     // Feste Laufwerke, der Benutzerordner (dort liegt der Cache von Hugging Face) und die Modellordner aus den Einstellungen
@@ -63,6 +63,13 @@ public static class MediaDiscovery
             // Nur mit config.json: ein Projektordner heißt oft genauso, und die Modelle liegen erst darunter
             if (files.Any(p => Is(p, "config.json"))
                 && name.Contains("Qwen3-TTS", StringComparison.OrdinalIgnoreCase) && !name.Contains("Tokenizer", StringComparison.OrdinalIgnoreCase)) { f.Qwen.Add(dir); continue; }
+            // Z-Image: der Ordner heißt irgendwie, model_index.json nennt die Art. Ohne „Turbo“ im Namen ist es das große
+            // Modell, das andere Einstellungen braucht.
+            if (files.FirstOrDefault(p => Is(p, "model_index.json")) is { } index && Mentions(index, "ZImage"))
+            {
+                if (!name.Contains("Z-Image", StringComparison.OrdinalIgnoreCase) || name.Contains("Turbo", StringComparison.OrdinalIgnoreCase)) f.ZImage.Add(dir);
+                continue;
+            }
             if (depth >= MaxDepth) continue;
             foreach (var d in dirs)
             {
@@ -78,6 +85,12 @@ public static class MediaDiscovery
     }
 
     private static bool Is(string path, string name) => string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase);
+
+    private static bool Mentions(string file, string word)
+    {
+        try { return new FileInfo(file).Length < 100_000 && File.ReadAllText(file).Contains(word, StringComparison.Ordinal); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     internal static string ModelFolderName(string dir)
     {
@@ -147,23 +160,42 @@ public static class MediaDiscovery
             if (family != null) Add(new MediaModel { Name = name, Family = family, ModelPath = dir, Python = EnvFor(f, dir, "qwen_tts") });
         }
 
+        foreach (var dir in f.ZImage)
+            Add(new MediaModel { Name = ModelFolderName(dir) is var n && n.Contains("Z-Image", StringComparison.OrdinalIgnoreCase) ? n : "Z-Image-Turbo", Family = MediaFamily.ZImage, ModelPath = dir, Python = EnvFor(f, dir, "diffusers") });
+
+        // ComfyUI in der Nähe der Dateien und das Python, das es rechnen kann
+        (string Dir, string Python) Comfy(string near)
+        {
+            var comfy = f.Comfy.OrderByDescending(c => Near(c, near)).FirstOrDefault() ?? "";
+            var env = f.Envs.Where(e => comfy.Length > 0 && Near(e, comfy) > 1 && HasPackage(e, "torch"))
+                .OrderByDescending(e => AppPaths.IsUnder(e, comfy)).ThenByDescending(e => Path.GetFileName(e).Contains("comfy", StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(e => Near(e, comfy)).FirstOrDefault();
+            return (comfy, env == null ? "" : PythonOf(env)!);
+        }
         string Weight(string near, params string[] parts) =>
             f.Weights.Where(w => parts.All(p => Path.GetFileName(w).Contains(p, StringComparison.OrdinalIgnoreCase)))
                 .OrderByDescending(w => Near(w, near)).FirstOrDefault() ?? "";
         foreach (var high in f.Weights.Where(w => Path.GetFileName(w) is var n && n.Contains("wan2.2_i2v_high_noise", StringComparison.OrdinalIgnoreCase)))
         {
             var low = Path.Combine(Path.GetDirectoryName(high)!, Path.GetFileName(high).Replace("high_noise", "low_noise", StringComparison.OrdinalIgnoreCase));
-            var comfy = f.Comfy.OrderByDescending(c => Near(c, high)).FirstOrDefault() ?? "";
-            var env = f.Envs.Where(e => comfy.Length > 0 && Near(e, comfy) > 1 && HasPackage(e, "torch"))
-                .OrderByDescending(e => AppPaths.IsUnder(e, comfy)).ThenByDescending(e => Path.GetFileName(e).Contains("comfy", StringComparison.OrdinalIgnoreCase))
-                .ThenByDescending(e => Near(e, comfy)).FirstOrDefault();
+            var (comfy, python) = Comfy(high);
             string loraHigh = Weight(high, "wan2.2_i2v", "lightx2v", "high_noise"), loraLow = Weight(high, "wan2.2_i2v", "lightx2v", "low_noise");
             if (loraHigh.Length == 0 || loraLow.Length == 0) loraHigh = loraLow = "";   // nur als Paar brauchbar
             Add(new MediaModel
             {
                 Name = "Wan 2.2 image to video", Family = MediaFamily.WanImage, ModelPath = high, LowNoise = File.Exists(low) ? low : "",
                 LoraHigh = loraHigh, LoraLow = loraLow, TextEncoder = Weight(high, "umt5"), Vae = Weight(high, "wan_2.1_vae"),
-                ComfyDir = comfy, Python = env == null ? "" : PythonOf(env)!,
+                ComfyDir = comfy, Python = python,
+            });
+        }
+        var ming = f.Weights.Where(w => Path.GetFileName(w) is var n && n.Contains("ming_image", StringComparison.OrdinalIgnoreCase) && n.Contains("design", StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var file in ming)
+        {
+            var (comfy, python) = Comfy(file);
+            Add(new MediaModel
+            {
+                Name = "Ming-Image Design" + (ming.Count > 1 ? $" ({Path.GetFileNameWithoutExtension(file)})" : ""), Family = MediaFamily.Ming, ModelPath = file,
+                TextEncoder = Weight(file, "ming_image", "ling"), Vae = Weight(file, "ming_image", "vae"), ComfyDir = comfy, Python = python,
             });
         }
         return list;

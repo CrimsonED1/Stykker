@@ -177,7 +177,7 @@ public sealed partial class MediaStudio
 
     public static string ContentType(string file) => Path.GetExtension(file).ToLowerInvariant() switch
     {
-        ".wav" => "audio/wav", ".mp3" => "audio/mpeg", ".flac" => "audio/flac", ".ogg" => "audio/ogg", ".mp4" => "video/mp4", _ => "application/octet-stream",
+        ".wav" => "audio/wav", ".mp3" => "audio/mpeg", ".flac" => "audio/flac", ".ogg" => "audio/ogg", ".mp4" => "video/mp4", ".png" => "image/png", _ => "application/octet-stream",
     };
 
     public bool Delete(string id)
@@ -296,20 +296,22 @@ public sealed partial class MediaStudio
 
             var q = request.Copy();
             q.Text = q.Text.Trim();
-            q.Count = m.Kind == MediaKind.Sound ? Math.Clamp(q.Count, 1, MaxCount) : 1;
+            q.Count = m.Kind is MediaKind.Sound or MediaKind.Image ? Math.Clamp(q.Count, 1, MaxCount) : 1;
+            q.Strength = Math.Clamp(q.Strength, 0.1, 0.95);
             q.Loop &= m.NeedsImage;
             if (q.Seed < 0) q.Seed = Random.Shared.Next(1, int.MaxValue - MaxCount);
             q.Seconds = Math.Clamp(q.Seconds, 1, m.Kind == MediaKind.Video ? 5 : 30);
             q.Steps = Math.Clamp(q.Steps, 1, 200);
             q.Cfg = Math.Clamp(q.Cfg, 0, 20);
-            q.Width = Math.Clamp(q.Width, 256, 1280) / 16 * 16;
-            q.Height = Math.Clamp(q.Height, 256, 1280) / 16 * 16;
+            int side = m.Kind == MediaKind.Image ? 2560 : 1280;
+            q.Width = Math.Clamp(q.Width, 256, side) / 16 * 16;
+            q.Height = Math.Clamp(q.Height, 256, side) / 16 * 16;
 
             var now = DateTime.Now;
             var r = new MediaResult { Id = $"{now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}", ModelName = m.Name, Family = m.Family, Request = q, Created = now };
             dir = Path.Combine(_root, r.Id);
             Directory.CreateDirectory(dir);
-            q.Image = m.NeedsImage ? Take(q.Image, dir, "start") : "";
+            q.Image = m.NeedsImage || (m.TakesTemplate && Upload(q.Image) != null) ? Take(q.Image, dir, "start") : "";
             q.EndImage = q.Loop ? q.Image : m.NeedsImage && Upload(q.EndImage) != null ? Take(q.EndImage, dir, "end") : "";
             if (m.NeedsVoice && VoiceOf(q.VoiceId) is { } voice)
             {

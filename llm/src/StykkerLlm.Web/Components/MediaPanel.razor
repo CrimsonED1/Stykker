@@ -3,7 +3,7 @@
 @inject WebActions Web
 @inject WebPrompt Ask
 
-@* Die Prompt-Seite für ein Ton- oder Videomodell: Text und Einstellungen hinein, Ergebnis zum Abspielen heraus. Ergebnisse
+@* Die Prompt-Seite für ein Bild-, Ton- oder Videomodell: Text und Einstellungen hinein, Ergebnis zum Ansehen oder Abspielen heraus. Ergebnisse
    bleiben gespeichert (MediaStudio) und stehen für alle Browser gleich da. *@
 <div class="grid2">
     <div class="card">
@@ -53,6 +53,30 @@
                 @if (r.Status == "done" && r.Kind == MediaKind.Video)
                 {
                     <video controls loop playsinline preload="metadata" src="@r.UrlOf(r.Files[0])" aria-label="@r.Request.Text"></video>
+                }
+                else if (r.Status == "done" && r.Kind == MediaKind.Image)
+                {
+                    var files = r.Files;
+                    <div class="media-pics @(files.Count > 1 ? "many" : "")">
+                        @for (int i = 0; i < files.Count; i++)
+                        {
+                            var v = files[i];
+                            var label = files.Count > 1 ? Strings.MediaVersion(i + 1) : r.Request.Text;
+                            <div @key="v.File">
+                                <a href="@r.UrlOf(v)" target="_blank" rel="noopener"><img src="@r.UrlOf(v)" alt="@label" loading="lazy" /></a>
+                                @if (files.Count > 1) { <span class="small">@label <span class="muted">· seed @v.Seed</span></span> }
+                                <div class="media-acts">
+                                    @if (VideoModel is { } vm) { <button class="ib quiet txt" title="@Strings.MediaToVideoTip" @onclick="() => TakeImage(r, v, vm)"><Icon Name="play" />@Strings.MediaToVideo</button> }
+                                    @if (TemplateModel is { } tm) { <button class="ib quiet txt" title="@Strings.MediaToTemplateTip" @onclick="() => TakeImage(r, v, tm)"><Icon Name="edit" />@Strings.MediaToTemplate</button> }
+                                    @if (files.Count > 1)
+                                    {
+                                        <a class="ib quiet txt" href="@(r.UrlOf(v) + "?dl=1")" download><Icon Name="down" />@Strings.MediaDownload</a>
+                                        <button class="ib quiet txt" @onclick="() => Keep(r, v)"><Icon Name="check" />@Strings.MediaKeep</button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
                 }
                 else if (r.Status == "done")
                 {
@@ -121,10 +145,26 @@
                 <InputFile id="md-end" accept=".png,.jpg,.jpeg,.webp" OnChange="@(e => Upload(e, "end"))" />
                 @Loaded("end")
             }
+        }
+        @if (Model.TakesTemplate)
+        {
+            <label for="md-img">@Strings.MediaTemplate</label>
+            <InputFile id="md-img" accept=".png,.jpg,.jpeg,.webp" OnChange="@(e => Upload(e, "image"))" />
+            @Loaded("image")
+            @if (_q.Image.Length > 0)
+            {
+                <p class="muted small">@Strings.MediaTemplateHint <button @onclick="@(() => Set("image", "", ""))">@Strings.MediaTemplateRemove</button></p>
+                <label for="md-strength" title="@Strings.MediaStrengthTip">@Strings.MediaStrength(_q.Strength)</label>
+                <input id="md-strength" type="range" min="0.1" max="0.95" step="0.05" title="@Strings.MediaStrengthTip" @bind="_q.Strength" @bind:event="oninput" @bind:culture="CultureInfo.InvariantCulture" />
+            }
+        }
+        @if (Model.Kind is MediaKind.Video or MediaKind.Image)
+        {
             <label for="md-size">@Strings.MediaSize</label>
             <select id="md-size" @bind="Size">
-                @foreach (var s in Sizes) { <option value="@s">@s.Replace("x", " × ")</option> }
+                @foreach (var s in Sizes(Model.Family)) { <option value="@s">@s.Replace("x", " × ")</option> }
             </select>
+            @if (Model.Kind == MediaKind.Image) { <p class="muted small">@(Model.Family == MediaFamily.Ming ? Strings.MediaMingHint : Strings.MediaZHint)</p> }
         }
         @if (Model.Kind == MediaKind.Speech)
         {
@@ -174,12 +214,12 @@
             }
         }
         <div class="row" style="margin-top:8px">
-            @if (Model.Kind != MediaKind.Speech)
+            @if (Model.Kind is MediaKind.Sound or MediaKind.Video)
             {
                 <span class="media-num"><label for="md-sec">@Strings.MediaSeconds</label>
                 <input id="md-sec" type="number" min="1" max="@(Model.Kind == MediaKind.Video ? 5 : 30)" style="width:80px" @bind="_q.Seconds" /></span>
             }
-            @if (Model.Kind == MediaKind.Sound)
+            @if (Model.Kind is MediaKind.Sound or MediaKind.Image)
             {
                 <span class="media-num" title="@Strings.MediaCountTip"><label for="md-count">@Strings.MediaCount</label>
                 <select id="md-count" style="width:auto" @bind="_q.Count">
@@ -208,7 +248,15 @@
     [Parameter] public RenderFragment? Target { get; set; }
     [Parameter] public EventCallback<string> OnModel { get; set; }   // ein anderes Modell wählen („Use again“)
 
-    private static readonly string[] Sizes = { "832x480", "480x832", "640x640", "960x960", "1280x720", "720x1280" };
+    // Die erste ist die Vorgabe: die Größe, für die das Modell gemacht ist
+    private static string[] Sizes(string family) => family switch
+    {
+        MediaFamily.Ming => new[] { "2048x2048", "2560x1440", "1440x2560", "1024x1024" },
+        MediaFamily.ZImage => new[] { "1024x1024", "1280x720", "720x1280", "1664x1024", "1024x1664", "2048x2048" },
+        _ => new[] { "832x480", "480x832", "640x640", "960x960", "1280x720", "720x1280" },
+    };
+    private MediaModel? VideoModel => Studio.Models.FirstOrDefault(m => m.NeedsImage);
+    private MediaModel? TemplateModel => Model.TakesTemplate ? Model : Studio.Models.FirstOrDefault(m => m.TakesTemplate);
     private static readonly string[] Languages = { "German", "English", "French", "Italian", "Spanish", "Portuguese", "Russian", "Chinese", "Japanese", "Korean" };
 
     private MediaRequest _q = new() { Voice = Strings.MediaVoiceExample };
@@ -230,7 +278,7 @@
 
     private string InputHint => Model.Kind switch
     {
-        MediaKind.Sound => Strings.MediaInputSound, MediaKind.Speech => Strings.MediaInputSpeech, _ => Strings.MediaInputVideo,
+        MediaKind.Image => Strings.MediaInputImage, MediaKind.Sound => Strings.MediaInputSound, MediaKind.Speech => Strings.MediaInputSpeech, _ => Strings.MediaInputVideo,
     };
 
     private string Size
@@ -253,6 +301,13 @@
         _msg = _note = "";
         _q.ModelId = Model.Id;
         _q.Seconds = Model.Kind == MediaKind.Video ? 5 : 4;
+        FitSize();
+    }
+
+    // Jedes Modell hat seine Größen
+    private void FitSize()
+    {
+        if (Model.Kind is MediaKind.Video or MediaKind.Image && !Sizes(Model.Family).Contains(Size)) Size = Sizes(Model.Family)[0];
     }
 
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
@@ -302,7 +357,7 @@
         if (file.Length > 0) _names[field] = shown; else _names.Remove(field);
     }
 
-    // Text, Einstellungen und Dateien zurück ins Formular; das gerade gewählte Modell bleibt
+    // Text, Einstellungen, Dateien und Modell zurück ins Formular
     private async Task Reuse(MediaResult r)
     {
         _q = r.Request.Copy();
@@ -310,10 +365,26 @@
         // Das Modell des Ergebnisses, solange es noch gespeichert ist; _modelId zuerst, sonst setzt der Wechsel das Formular zurück
         if (Studio.Models.All(m => m.Id != _q.ModelId)) _q.ModelId = Model.Id;
         _modelId = _q.ModelId;
+        if (_q.ModelId == Model.Id) FitSize();
         if (Studio.Voices.All(v => v.Id != _q.VoiceId)) _q.VoiceId = "";
         foreach (var (field, file) in new[] { ("image", r.Request.Image), ("end", r.Request.Loop ? "" : r.Request.EndImage), ("ref", r.Request.RefAudio) })
             Set(field, Studio.TakeBack(r, file), file);
         if (_q.ModelId != Model.Id) await OnModel.InvokeAsync(_q.ModelId);
+    }
+
+    // Ein fertiges Bild als Startbild fürs Video oder als Vorlage für ein neues Bild
+    private async Task TakeImage(MediaResult r, MediaVersion v, MediaModel target)
+    {
+        bool video = target.NeedsImage;
+        _q = new MediaRequest { ModelId = target.Id, Voice = _q.Voice, Text = video ? "" : r.Request.Text, Seconds = video ? 5 : 4 };
+        _names.Clear();
+        _msg = _note = "";
+        // Das Seitenverhältnis des Bildes, so weit das Modell es kann; beim Video nur die kleinen Größen, die großen rechnen sehr lange
+        double shape = (double)r.Request.Width / r.Request.Height;
+        Size = Sizes(target.Family).Take(video ? 3 : 9).MinBy(s => { var p = s.Split('x'); return Math.Abs(Math.Log(double.Parse(p[0], CultureInfo.InvariantCulture) / double.Parse(p[1], CultureInfo.InvariantCulture) / shape)); })!;
+        Set("image", Studio.TakeBack(r, v.File), r.Name.Length > 0 ? r.Name : v.File);
+        _modelId = target.Id;
+        if (target.Id != Model.Id) await OnModel.InvokeAsync(target.Id);
     }
 
     private async Task Delete(MediaResult r)

@@ -3,7 +3,7 @@
 @inject WebActions Web
 @inject WebPrompt Ask
 
-@* Gespeicherte Ton- und Videomodelle (Seite Models): suchen, einstellen, vergessen *@
+@* Gespeicherte Bild-, Ton- und Videomodelle (Seite Models): suchen, einstellen, vergessen *@
 <div class="card" id="media">
     <div class="row">
         <h2 style="margin:0">@Strings.MediaTitle</h2>
@@ -42,11 +42,14 @@
                         <label for="mm-name">@Strings.ColName</label><input id="mm-name" @bind="_edit.Name" />
                         <label for="mm-py">@Strings.MediaPython</label><input id="mm-py" @bind="_edit.Python" />
                         <label for="mm-model">@Strings.MediaModelPath</label><input id="mm-model" @bind="_edit.ModelPath" />
-                        @if (m.Family == MediaFamily.WanImage)
+                        @if (MediaFamily.UsesComfy(m.Family))
                         {
+                          @if (m.NeedsImage)
+                          {
                             <label for="mm-low">@Strings.MediaLowNoise</label><input id="mm-low" @bind="_edit.LowNoise" />
                             <label for="mm-lh">@Strings.MediaLoraHigh</label><input id="mm-lh" @bind="_edit.LoraHigh" />
                             <label for="mm-ll">@Strings.MediaLoraLow</label><input id="mm-ll" @bind="_edit.LoraLow" />
+                          }
                             <label for="mm-te">@Strings.MediaTextEncoder</label><input id="mm-te" @bind="_edit.TextEncoder" />
                             <label for="mm-vae">@Strings.MediaVae</label><input id="mm-vae" @bind="_edit.Vae" />
                             <label for="mm-comfy">@Strings.MediaComfy</label><input id="mm-comfy" @bind="_edit.ComfyDir" />

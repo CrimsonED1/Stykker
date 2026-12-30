@@ -162,6 +162,7 @@ public sealed class GpuModelWatch
         if (words.Any(w => w is "tts" or "xtts" or "voice" or "voicedesign" or "speech" or "kokoro" or "piper" or "chatterbox" or "orpheus" or "bark")) return GpuModelKind.Speech;
         if (words.Any(w => w is "soundeffect" or "sfx" or "audiogen" or "musicgen" or "mmaudio")) return GpuModelKind.Sound;
         if (words.Any(w => w is "wan" or "ltx" or "ltxv" or "hunyuanvideo" or "cogvideox" or "mochi")) return GpuModelKind.Video;
+        if (System.Text.RegularExpressions.Regex.IsMatch(text, "(z|ming|qwen)[-_ ]image", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return GpuModelKind.Image;
         if (words.Any(w => w is "comfyui" or "diffusion" or "diffusers" or "flux" or "sdxl")) return GpuModelKind.Image;
         return GpuModelKind.Unknown;
     }

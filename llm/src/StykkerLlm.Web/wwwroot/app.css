@@ -1230,6 +1230,7 @@ html[data-theme=titan] .bench-chart .dot{stroke:var(--card)}
 /* Ton- und Videomodelle auf der Prompt-Seite (MediaPanel) */
 .media-live{margin-top:12px;padding:10px 12px;border:1px solid rgb(var(--acc-rgb)/.5);border-radius:var(--radius)}.media-live progress{display:block;width:100%;margin:8px 0;accent-color:var(--acc)}
 .media-res{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.media-text{overflow-wrap:anywhere;white-space:pre-wrap;max-height:7.5em;overflow:auto}
+.media-pics{display:grid;gap:12px;margin:8px 0}.media-pics.many{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}.media-pics img{display:block;max-width:100%;max-height:70vh;border-radius:var(--radius)}.media-pics .media-acts{display:flex;margin-top:4px}.media-pics .media-acts .ib{height:24px;font-size:11px}
 .media-res audio{display:block;width:100%;margin:8px 0}.media-res video{display:block;max-width:100%;max-height:60vh;margin:8px 0;border-radius:var(--radius);background:#000}
 .media-filter{margin-top:14px;gap:8px}.media-filter input{flex:1;min-width:140px}.media-name{display:block}.media-check{display:flex;align-items:center;gap:8px}.media-check input{width:auto;margin:0}.media-voice{display:block;width:100%;margin:8px 0}.media-ver+.media-ver{margin-top:10px}
 .media-num{display:inline-flex;align-items:center;gap:8px}.media-num label{margin:0}#media td.actions .btn{margin-right:6px}

@@ -4,26 +4,30 @@ using System.Text.Json.Serialization;
 namespace StykkerLlm.Core;
 
 [JsonConverter(typeof(JsonStringEnumConverter<MediaKind>))]
-public enum MediaKind { Sound, Speech, Video }
+public enum MediaKind { Image, Sound, Speech, Video }
 
-// Wie ein Modell gerechnet wird (Media/media_run.py kennt genau diese vier Wege)
+// Wie ein Modell gerechnet wird (Media/media_run.py kennt genau diese Wege)
 public static class MediaFamily
 {
-    public const string MossSound = "moss-sound", QwenDesign = "qwen-voice-design", QwenClone = "qwen-voice-clone", WanImage = "wan-i2v";
+    public const string MossSound = "moss-sound", QwenDesign = "qwen-voice-design", QwenClone = "qwen-voice-clone", WanImage = "wan-i2v",
+        ZImage = "z-image", Ming = "ming-image";
 
     public static MediaKind KindOf(string family) => family switch
     {
-        MossSound => MediaKind.Sound, WanImage => MediaKind.Video, _ => MediaKind.Speech,
+        MossSound => MediaKind.Sound, WanImage => MediaKind.Video, ZImage or Ming => MediaKind.Image, _ => MediaKind.Speech,
     };
 
     // Freier Grafikspeicher (GB), unter dem der Treiber auslagert und das Rechnen quälend langsam wird
-    public static double NeedGb(string family) => family switch { MossSound or WanImage => 11.5, _ => 6 };
+    public static double NeedGb(string family) => family switch { MossSound or WanImage or Ming => 11.5, ZImage => 13, _ => 6 };
+
+    // Rechnet über ComfyUI statt mit einem eigenen Paket
+    public static bool UsesComfy(string family) => family is WanImage or Ming;
 
     // Freier Arbeitsspeicher (GB): bei Wan liegen die Teile, die gerade nicht rechnen, dort
     public static double NeedRamGb(string family) => family == WanImage ? 20 : 0;
 }
 
-// Ein gespeichertes Ton- oder Videomodell (media-models.json). Es hat keinen Server: für jeden Auftrag startet StykkerLLM
+// Ein gespeichertes Bild-, Ton- oder Videomodell (media-models.json). Es hat keinen Server: für jeden Auftrag startet StykkerLLM
 // das Python des Modells, danach ist die Karte wieder frei.
 public sealed class MediaModel
 {
@@ -31,11 +35,11 @@ public sealed class MediaModel
     public string Name { get; set; } = "";
     public string Family { get; set; } = "";
     public string Python { get; set; } = "";
-    // Ordner des Modells; bei Wan die Datei des „high noise“-Teils
+    // Ordner des Modells; bei Wan die Datei des „high noise“-Teils, bei Ming die Modelldatei
     public string ModelPath { get; set; } = "";
     // Ordner, in denen Python zusätzlich nach Paketen sucht (mit ; getrennt), wenn das Paket nicht installiert ist
     public string ImportPaths { get; set; } = "";
-    // Nur Wan: der ComfyUI-Ordner und die übrigen Dateien
+    // Nur Wan und Ming: der ComfyUI-Ordner und die übrigen Dateien
     public string ComfyDir { get; set; } = "";
     public string LowNoise { get; set; } = "";
     public string LoraHigh { get; set; } = "";
@@ -51,6 +55,7 @@ public sealed class MediaModel
 
     [JsonIgnore] public MediaKind Kind => MediaFamily.KindOf(Family);
     [JsonIgnore] public bool NeedsImage => Family == MediaFamily.WanImage;
+    [JsonIgnore] public bool TakesTemplate => Family == MediaFamily.ZImage;   // ein Bild als Vorlage, freiwillig
     [JsonIgnore] public bool NeedsVoice => Family == MediaFamily.QwenClone;
 
     public MediaModel Copy() => (MediaModel)MemberwiseClone();
@@ -72,10 +77,11 @@ public sealed class MediaModel
     public string? Problem()
     {
         if (!File.Exists(Python)) return Strings.MediaMissing(Strings.MediaPython, Python);
-        if (Family != MediaFamily.WanImage)
+        if (!MediaFamily.UsesComfy(Family))
             return Directory.Exists(ModelPath) ? null : Strings.MediaMissing(Strings.MediaModelPath, ModelPath);
         if (!File.Exists(Path.Combine(ComfyDir, "main.py"))) return Strings.MediaMissing(Strings.MediaComfy, ComfyDir);
-        foreach (var (label, file) in new[] { (Strings.MediaHighNoise, ModelPath), (Strings.MediaLowNoise, LowNoise), (Strings.MediaTextEncoder, TextEncoder), (Strings.MediaVae, Vae) })
+        bool wan = Family == MediaFamily.WanImage;
+        foreach (var (label, file) in new[] { (wan ? Strings.MediaHighNoise : Strings.MediaModelPath, ModelPath), (Strings.MediaLowNoise, wan ? LowNoise : ModelPath), (Strings.MediaTextEncoder, TextEncoder), (Strings.MediaVae, Vae) })
             if (!File.Exists(file)) return Strings.MediaMissing(label, file);
         // Die beiden LoRAs machen es schneller und sind freiwillig, aber nur als Paar brauchbar
         if (LoraHigh.Trim().Length + LoraLow.Trim().Length > 0)
@@ -104,7 +110,8 @@ public sealed class MediaRequest
     public string RefAudio { get; set; } = "";
     public string VoiceId { get; set; } = "";     // gespeicherte Stimme statt RefAudio und RefText
     public bool Loop { get; set; }                // Video: das Startbild ist auch das Endbild
-    public int Count { get; set; } = 1;           // Geräusche: so viele Fassungen, das Modell lädt nur einmal
+    public double Strength { get; set; } = 0.6;   // Vorlage: wie viel sich ändern darf, 0.1 bis 0.95
+    public int Count { get; set; } = 1;           // Bilder und Geräusche: so viele Fassungen, das Modell lädt nur einmal
     public bool IgnoreMemory { get; set; }
 
     public MediaRequest Copy() => (MediaRequest)MemberwiseClone();
