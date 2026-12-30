@@ -21,8 +21,10 @@ public enum GateAction
 // ExtraHostNames: die Zusatznamen aus stykker.json ("hostNames"), die der Host-Kopf außer den Namen dieser Maschine haben darf.
 // ModuleForPath: in der Zentrale mit Modulen im Prozess gehört ein Pfad einem Modul (/display/…); die Rolle wird dann
 // für dieses Modul gelesen. null oder ein null-Ergebnis = Module.
+// Manifest: der Pfad des Web-App-Manifests, wenn das Produkt eines hat (muss ohne Anmeldung offen sein, IsOpen). Die Anmeldeseite
+// nennt es, damit eine dort auf den Home-Bildschirm gelegte App nicht für immer auf /pair startet, sondern auf start_url.
 public sealed record PairingGateOptions(string Module, string Product, string Home = "/", IReadOnlyCollection<string>? ExtraHostNames = null,
-    Func<string, string?>? ModuleForPath = null);
+    Func<string, string?>? ModuleForPath = null, string? Manifest = null);
 
 // Der Zugang zu einem Modul, für alle Module gleich (docs/plan-stykkernode.md, "gate: pairing-v1"):
 //   - Diese Maschine (Loopback) kommt ohne Anmeldung herein und ist Admin – so war es bei Hub und SYS immer.
@@ -118,7 +120,7 @@ public static class PairingGate
                     context.Response.Redirect("/pair");
                     return;
                 default:
-                    await PairAsync(context, pairing, options, path);
+                    await PairAsync(context, pairing, options, path, signedIn: !loopback && role != null);
                     return;
             }
         });
@@ -155,7 +157,9 @@ public static class PairingGate
 
     // /pair zeigt die Anmeldeseite; /pair?code=… meldet das Gerät an, legt das Cookie und führt zur Startseite.
     // /pair/request und /pair/poll sind die Kopplung andersherum (JSON).
-    private static async Task PairAsync(HttpContext context, PairingService pairing, PairingGateOptions options, string path)
+    // signedIn: das Gerät ist schon angemeldet. Es sieht /pair nie, sondern kommt zur Startseite – auch mit einem alten Code
+    // in der Adresse (Lesezeichen, App auf dem Home-Bildschirm).
+    private static async Task PairAsync(HttpContext context, PairingService pairing, PairingGateOptions options, string path, bool signedIn)
     {
         if (path.Equals("/pair/request", StringComparison.OrdinalIgnoreCase)) { await RequestAsync(context, pairing, options); return; }
         if (path.Equals("/pair/poll", StringComparison.OrdinalIgnoreCase)) { await PollAsync(context, pairing); return; }
@@ -164,7 +168,7 @@ public static class PairingGate
         response.ContentType = "text/html; charset=utf-8";
         string code = context.Request.Query["code"].ToString();
         // Ohne Kopplung (stykker.json) gibt es nichts anzumelden: die Seite führt zur Startseite
-        if (!pairing.PairingRequired)
+        if (!pairing.PairingRequired || signedIn)
         {
             response.Redirect(options.Home);
             return;
@@ -306,6 +310,7 @@ public static class PairingGate
         <meta name="theme-color" content="#0e1430">
         <title>Sign in – {{WebUtility.HtmlEncode(options.Product)}}</title>
         <link rel="icon" href="{{PairIcon}}" type="image/svg+xml">
+        {{(options.Manifest is { } manifest ? $"<link rel=\"manifest\" href=\"{WebUtility.HtmlEncode(manifest)}\">" : "")}}
         <style>
           body{margin:0;min-height:100vh;display:grid;place-items:center;background:#060916;color:#e8eeff;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
           main{box-sizing:border-box;width:min(380px,calc(100vw - 32px));padding:22px;background:#111a33;border:1px solid #4fe3ff40;border-radius:12px}

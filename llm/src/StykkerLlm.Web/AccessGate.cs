@@ -206,11 +206,22 @@ public sealed class AccessGate(AccessControl access, string key, int port, Func<
 
     private static string Arg(Dictionary<string, string> d, string name) => d.TryGetValue(name, out var v) ? v : "";
 
+    // Wohin nach der Anmeldung: nur eine Seite dieses Servers, nie „//fremd“
+    private static string NextPage(Dictionary<string, string> args) =>
+        Arg(args, "next") is { Length: > 0 } next && next.All(c => char.IsLetterOrDigit(c) || c is '/' or '-' or '_') ? "/" + next.TrimStart('/') : "/";
+
     // /pair?code=… (aus dem QR-Code) meldet das Gerät an und legt das Cookie; ohne Code die Anmeldeseite
     private async Task PairAsync(HttpContext ctx)
     {
         var args = await ArgsAsync(ctx);
         var code = Arg(args, "code");
+        // Ein schon angemeldetes Gerät sieht die Anmeldeseite nie, auch nicht mit einem alten Code in der Adresse (Lesezeichen,
+        // App auf dem Home-Bildschirm). Dieser PC schon: dort steht der Code für andere Geräte.
+        if (!IsLocal(ctx) && Auth(access, ctx) != null)
+        {
+            ctx.Response.Redirect(NextPage(args));
+            return;
+        }
         if (!string.IsNullOrWhiteSpace(code))
         {
             var paired = access.Pair(code, DeviceName(ctx, Arg(args, "name")), ctx.Connection.RemoteIpAddress?.ToString());
@@ -223,8 +234,7 @@ public sealed class AccessGate(AccessControl access, string key, int port, Func<
             }
             SetCookie(ctx, paired.Value.Token);
             // Das Fenster öffnet "/pair?code=…&next=bench", damit der Browser nach der Anmeldung dort landet
-            var next = Arg(args, "next");
-            ctx.Response.Redirect(next.Length > 0 && next.All(c => char.IsLetterOrDigit(c) || c is '/' or '-' or '_') ? "/" + next : "/");
+            ctx.Response.Redirect(NextPage(args));
             return;
         }
         ctx.Response.ContentType = "text/html; charset=utf-8";
@@ -313,8 +323,7 @@ public sealed class AccessGate(AccessControl access, string key, int port, Func<
     {
         var args = await ArgsAsync(ctx);
         var token = Arg(args, "token");
-        var next = Arg(args, "next");
-        var target = next.Length > 0 && next.All(c => char.IsLetterOrDigit(c) || c is '/' or '-' or '_') ? "/" + next.TrimStart('/') : "/";
+        var target = NextPage(args);
         if (!HttpMethods.IsPost(ctx.Request.Method) || !IsLocal(ctx) || access.RoleOf(token, ctx.Connection.RemoteIpAddress?.ToString()) == null)
         {
             ctx.Response.Redirect("/pair");

@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 #
 
 ### Fixed
+- **Code asked again:** a device that is already signed in and opens the sign-in page (an old bookmark, an app on the home screen)
+  now goes straight to the start page.
 - **Hardware bars stood still:** the bar on the right and the narrow one at the top kept the values from the moment the page
   was opened while everything else went on. They now follow every measurement; the same goes for pending device requests.
 

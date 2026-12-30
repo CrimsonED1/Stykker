@@ -145,7 +145,7 @@ ServiceForwarding.Use(app, pairing, routes, port, extraHostNames);
 modules.UsePorts(app);
 // Zugang: diese Maschine ohne Anmeldung, das Netz nur mit Netzschalter und gekoppeltem Gerät. Steht vor allem anderen.
 // Pfade eines Moduls (/display/…) prüfen die Rolle des Geräts in diesem Modul, alles andere die Rolle in "hud".
-PairingGate.Use(app, pairing, new PairingGateOptions("hud", "StykkerHub", Home: "/hub", ExtraHostNames: extraHostNames,
+PairingGate.Use(app, pairing, new PairingGateOptions("hud", "StykkerHub", Home: "/hub", Manifest: "/manifest.webmanifest", ExtraHostNames: extraHostNames,
     ModuleForPath: modules.ModuleOfPath));
 FrameAncestors.Use(app, hubPort: 0);   // die Zentrale zeigt sich nur selbst in einem Frame (den Monitor)
 // Leere 400 der Schnittstellen (Bindung) bekommen eine Meldung; nach der Zugangsprüfung, vor den Endpunkten
