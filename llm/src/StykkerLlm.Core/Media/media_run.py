@@ -9,6 +9,7 @@ with open(JOB_FILE, encoding="utf-8") as fh:
 MODEL, REQ = JOB["model"], JOB["request"]
 SEED = int(REQ["seed"])
 os.environ["HF_HUB_OFFLINE"] = "1"  # never download anything on its own
+os.environ["USE_HUB_KERNELS"] = "NO"  # transformers would fetch extra kernels for models loaded onto the card
 os.environ["TORCHDYNAMO_DISABLE"] = "1"
 sys.path[:0] = [p for p in MODEL["importPaths"].split(";") if p]
 _cache = os.path.join(os.path.dirname(MODEL["modelPath"]), "cache", "hf")  # a project's own Hugging Face cache
