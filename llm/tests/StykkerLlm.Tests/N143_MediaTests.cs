@@ -140,6 +140,7 @@ public class N143_MediaTests
 
         // Die Vorlage eines Ergebnisses lässt sich wieder als Eingabe nehmen (Bild → Video)
         Assert.IsTrue(s.TakeBack(r, r.File).Length > 0);
+        Assert.AreEqual(70, MediaStudio.TimeLimit(z, new MediaRequest { Count = 4 }).TotalMinutes, "vier große Bilder");
         Assert.AreEqual("image/png", MediaStudio.ContentType("result.png"));
     }
 

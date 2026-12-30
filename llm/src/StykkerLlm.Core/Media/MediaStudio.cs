@@ -383,7 +383,7 @@ public sealed partial class MediaStudio
 
             string error = "";
             AppLog.Write($"media job started: {m.Name} ({r.Id})");
-            var outcome = await _run(m, script, dir, TimeSpan.FromMinutes(m.Kind == MediaKind.Video ? 45 : 15), line =>
+            var outcome = await _run(m, script, dir, TimeLimit(m, r.Request), line =>
             {
                 // Bibliotheken schreiben eigene Zeilen dazwischen: nur unsere JSON-Zeilen zählen
                 if (!line.StartsWith('{')) return;
@@ -440,6 +440,10 @@ public sealed partial class MediaStudio
         try { MediaJson.Write(Path.Combine(dir, "result.json"), r); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Write($"media result not saved: {ex.Message}"); }
     }
+
+    // Großzügig, nur gegen Hänger: ein Bild in 2048 × 2048 kann neun Minuten dauern
+    internal static TimeSpan TimeLimit(MediaModel m, MediaRequest q) =>
+        TimeSpan.FromMinutes(m.Kind switch { MediaKind.Video => 45, MediaKind.Image => 10 + 15 * q.Count, _ => 15 });
 
     private static bool Marked(MediaResult r)
     {

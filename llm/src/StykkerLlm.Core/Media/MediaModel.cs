@@ -18,7 +18,7 @@ public static class MediaFamily
     };
 
     // Freier Grafikspeicher (GB), unter dem der Treiber auslagert und das Rechnen quälend langsam wird
-    public static double NeedGb(string family) => family switch { MossSound or WanImage or Ming => 11.5, ZImage => 13, _ => 6 };
+    public static double NeedGb(string family) => family switch { MossSound or WanImage => 11.5, ZImage or Ming => 13, _ => 6 };
 
     // Rechnet über ComfyUI statt mit einem eigenen Paket
     public static bool UsesComfy(string family) => family is WanImage or Ming;
