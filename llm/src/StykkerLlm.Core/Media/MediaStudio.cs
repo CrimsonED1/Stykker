@@ -18,6 +18,7 @@ public sealed partial class MediaStudio
 {
     public const long MaxUploadBytes = 30 * 1024 * 1024;
     public const int MaxText = 4000, MaxCount = 8;
+    private const string UploadsDir = "uploads";
     // Präfix der Auswahlwerte auf der Prompt-Seite (wie PromptTargets.ViaPrefix)
     public const string TargetPrefix = "media:";
 
@@ -170,6 +171,7 @@ public sealed partial class MediaStudio
             r = _results.FirstOrDefault(x => x.Id == id);
             v = id == VoicesDir ? _voices.FirstOrDefault(x => x.File == file) : null;
         }
+        if (id == UploadsDir) return Upload(file ?? "");
         if (v != null) return File.Exists(VoicePath(v)) ? VoicePath(v) : null;
         if (r == null || string.IsNullOrEmpty(file) || r.Files.All(x => x.File != file)) return null;
         var path = Path.Combine(_root, r.Id, file);
@@ -178,7 +180,7 @@ public sealed partial class MediaStudio
 
     public static string ContentType(string file) => Path.GetExtension(file).ToLowerInvariant() switch
     {
-        ".wav" => "audio/wav", ".mp3" => "audio/mpeg", ".flac" => "audio/flac", ".ogg" => "audio/ogg", ".mp4" => "video/mp4", ".png" => "image/png", _ => "application/octet-stream",
+        ".wav" => "audio/wav", ".mp3" => "audio/mpeg", ".flac" => "audio/flac", ".ogg" => "audio/ogg", ".mp4" => "video/mp4", ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".webp" => "image/webp", _ => "application/octet-stream",
     };
 
     public bool Delete(string id)
@@ -223,7 +225,7 @@ public sealed partial class MediaStudio
     {
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
         if (!(audio ? new[] { ".wav", ".mp3", ".flac", ".ogg" } : new[] { ".png", ".jpg", ".jpeg", ".webp" }).Contains(ext)) return null;
-        var dir = Path.Combine(_root, "uploads");
+        var dir = Path.Combine(_root, UploadsDir);
         Directory.CreateDirectory(dir);
         foreach (var old in Directory.GetFiles(dir).Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-1))) TryDelete(old);
         var name = Guid.NewGuid().ToString("N") + ext;
@@ -242,8 +244,14 @@ public sealed partial class MediaStudio
         try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
+    // Unter dieser Adresse zeigt die Prompt-Seite die Vorschau einer Vorlage (der Name ist zufällig und nur ihr bekannt)
+    public static string UploadUrl(string name) => $"/media/{UploadsDir}/{name}";
+
+    // Der Fortschritt gilt für alle Bilder zusammen: der Anteil am gerade entstehenden, 0 bis 99
+    public static int PartOf(int percent, int count, int ready) => Math.Clamp(percent * Math.Max(1, count) - 100 * ready, 0, 99);
+
     private string? Upload(string name) =>
-        UploadPattern().IsMatch(name) && Path.Combine(_root, "uploads", name) is var p && File.Exists(p) ? p : null;
+        UploadPattern().IsMatch(name) && Path.Combine(_root, UploadsDir, name) is var p && File.Exists(p) ? p : null;
 
     private string? Check(MediaModel m, MediaRequest q)
     {
@@ -293,8 +301,8 @@ public sealed partial class MediaStudio
         var source = Path.Combine(_root, r.Id, file);
         if (!File.Exists(source)) return "";
         var name = Guid.NewGuid().ToString("N") + Path.GetExtension(file);
-        Directory.CreateDirectory(Path.Combine(_root, "uploads"));
-        var target = Path.Combine(_root, "uploads", name);
+        Directory.CreateDirectory(Path.Combine(_root, UploadsDir));
+        var target = Path.Combine(_root, UploadsDir, name);
         File.Copy(source, target);
         File.SetLastWriteTimeUtc(target, DateTime.UtcNow);
         return name;

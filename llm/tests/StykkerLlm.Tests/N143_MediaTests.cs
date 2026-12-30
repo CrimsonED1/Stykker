@@ -29,6 +29,15 @@ public class N143_MediaTests
     private IReadOnlyList<MediaModel> Find() => MediaDiscovery.Find(new[] { Path.Combine(_dir, "disk") }, TimeSpan.FromSeconds(30));
 
     [TestMethod]
+    [DataRow(0, 4, 0, 0)]
+    [DataRow(15, 4, 0, 60)]
+    [DataRow(65, 4, 2, 60)]
+    [DataRow(50, 4, 1, 99)]    // fertig gerechnet, die Datei kommt noch
+    [DataRow(40, 1, 0, 40)]
+    public void The_progress_of_a_job_is_split_into_its_images(int percent, int count, int ready, int part) =>
+        Assert.AreEqual(part, MediaStudio.PartOf(percent, count, ready));
+
+    [TestMethod]
     public void Find_Speech_PicksThePythonThatHasThePackage()
     {
         Env(new[] { "disk", "tools", "tts", "other" }, "torch");
@@ -277,6 +286,14 @@ public class N143_MediaTests
         Assert.IsNull(again.FileOf(r.Id, "result.json"));
         Assert.IsNull(again.FileOf(r.Id, "../" + r.Id + "/result.wav"));
         Assert.IsNull(again.FileOf("..", "media-models.json"));
+
+        // Die Vorschau einer Vorlage: nur hochgeladene Dateien, nichts daneben
+        var up = (await again.SaveUploadAsync(new MemoryStream(new byte[] { 1 }), "t.jpg", audio: false))!;
+        Assert.AreEqual("/media/uploads/" + up, MediaStudio.UploadUrl(up));
+        Assert.IsNotNull(again.FileOf("uploads", up));
+        Assert.AreEqual("image/jpeg", MediaStudio.ContentType(up));
+        Assert.IsNull(again.FileOf("uploads", "../" + r.Id + "/result.wav"));
+        Assert.IsNull(again.FileOf("uploads", null));
         Assert.IsTrue(again.Delete(r.Id));
         Assert.IsFalse(Directory.Exists(Path.Combine(_dir, "data", "media", r.Id)));
         Assert.IsFalse(again.Delete("../../m"));

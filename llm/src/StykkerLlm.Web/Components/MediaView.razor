@@ -1,0 +1,128 @@
+@inject MediaStudio Studio
+@inject IJSRuntime JS
+
+@* Ein Ergebnis groß, mit allen seinen Knöpfen: Bild, Video oder Töne. Pfeile und Streifen blättern durch die gezeigten Ergebnisse.
+   Tastatur: Pfeile blättern, Escape schließt. *@
+<div class="media-view" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1" id="md-view" @onkeydown="Key">
+    <div class="mv-bar">
+        <button class="ib quiet txt" @onclick="OnClose"><Icon Name="left" />@Strings.MediaBack</button>
+        <span class="muted small" style="margin-left:auto">@Strings.MediaPosition(At + 1, Items.Count)</span>
+        <button class="ib quiet" title="@Strings.MediaPrev" aria-label="@Strings.MediaPrev" disabled="@(At <= 0)" @onclick="() => Go(At - 1)"><Icon Name="left" /></button>
+        <button class="ib quiet" title="@Strings.MediaNext" aria-label="@Strings.MediaNext" disabled="@(At >= Items.Count - 1)" @onclick="() => Go(At + 1)"><Icon Name="right" /></button>
+    </div>
+    <div class="mv-pic @(R.Kind is MediaKind.Image or MediaKind.Video ? "" : "snd")" @key="@(R.Id + V.File)">
+        @if (R.Kind == MediaKind.Image) { <a href="@R.UrlOf(V)" target="_blank" rel="noopener"><img src="@R.UrlOf(V)" alt="@R.Request.Text" /></a> }
+        else if (R.Kind == MediaKind.Video) { <video controls loop playsinline preload="metadata" src="@R.UrlOf(V)" aria-label="@R.Request.Text"></video> }
+        else { <MediaKindIcon Kind="R.Kind" Tile="true" /><audio controls preload="metadata" src="@R.UrlOf(V)" aria-label="@R.Request.Text"></audio> }
+    </div>
+    @if (Items.Count > 1)
+    {
+        <div class="mv-strip">
+            @foreach (var group in Near.GroupBy(x => x.Item.R.Id))
+            {
+                <div @key="group.Key">
+                    @foreach (var (item, i) in group)
+                    {
+                        <button class="@(i == At ? "on" : "")" aria-current="@(i == At ? "true" : null)" aria-label="@Strings.MediaPosition(i + 1, Items.Count)" @onclick="() => Go(i)">
+                            @if (item.R.Kind == MediaKind.Image) { <img src="@item.R.UrlOf(item.V)" alt="" loading="lazy" /> } else { <MediaKindIcon Kind="item.R.Kind" /> }
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    }
+    <div class="mv-info">
+        @if (R.Name.Length > 0) { <h2>@R.Name</h2> }
+        <div class="media-text">@R.Request.Text</div>
+        <p class="muted small">@Strings.MediaStats(R)@(R.Files.Count > 1 ? $" · {Strings.MediaVersion(R.Files.ToList().IndexOf(V) + 1)} · seed {V.Seed}" : "")</p>
+        @if (R.Error.Length > 0) { <p class="small warn">@R.Error</p> }
+        @if (Message.Length > 0) { <p class="small warn" role="alert">@Message</p> }
+    </div>
+    <div class="mv-act card">
+        @if (_form is { } voice)
+        {
+            <div class="row" style="margin-bottom:10px">
+                <input id="mv-name" maxlength="@MediaStudio.MaxName" placeholder="@Strings.MediaName" aria-label="@Strings.MediaName" @bind="_name" @bind:event="oninput" @onkeydown="FormKey" @onkeydown:stopPropagation="true" />
+                <button class="good" @onclick="Save">@Strings.BtnSave</button>
+                <button @onclick="() => _form = null">@Strings.PxCancel</button>
+            </div>
+        }
+        <div class="mv-two">
+            <button class="mv-big" @onclick="() => OnReuse.InvokeAsync(R)"><span><Icon Name="restart" />@Strings.MediaReuse</span><small>@Strings.MediaReuseSub</small></button>
+            @if (R.Kind == MediaKind.Image && CanTemplate) { <button class="mv-big" @onclick="() => OnTemplate.InvokeAsync((R, V))"><span><Icon Name="m-image" />@Strings.MediaToTemplate</span><small>@Strings.MediaToTemplateSub</small></button> }
+        </div>
+        <div class="mv-more">
+            @if (R.Kind == MediaKind.Image && CanVideo) { <button title="@Strings.MediaToVideoTip" @onclick="() => OnVideo.InvokeAsync((R, V))"><Icon Name="m-video" />@Strings.MediaToVideo</button> }
+            <a href="@(R.UrlOf(V) + "?dl=1")" download><Icon Name="dl" />@Strings.MediaDownload</a>
+            @if (R.Files.Count > 1) { <button @onclick="() => OnKeep.InvokeAsync((R, V))"><Icon Name="check" />@Strings.MediaKeep</button> }
+            <button title="@Strings.MediaRenameTip" @onclick="() => Open(false)"><Icon Name="edit" />@Strings.MediaRename</button>
+            @if (R.Kind == MediaKind.Speech) { <button title="@Strings.MediaVoiceSaveTip" @onclick="() => Open(true)"><Icon Name="save" />@Strings.MediaVoiceSave</button> }
+            <button class="del" @onclick="() => OnDelete.InvokeAsync(R)"><Icon Name="trash" />@Strings.BtnRemove</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public sealed record Item(MediaResult R, MediaVersion V);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = Array.Empty<Item>();
+    [Parameter, EditorRequired] public int At { get; set; }
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public bool CanTemplate { get; set; }
+    [Parameter] public bool CanVideo { get; set; }
+    [Parameter] public EventCallback<Item> OnShow { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<MediaResult> OnReuse { get; set; }
+    [Parameter] public EventCallback<(MediaResult, MediaVersion)> OnTemplate { get; set; }
+    [Parameter] public EventCallback<(MediaResult, MediaVersion)> OnVideo { get; set; }
+    [Parameter] public EventCallback<(MediaResult, MediaVersion)> OnKeep { get; set; }
+    [Parameter] public EventCallback<MediaResult> OnDelete { get; set; }
+    // Name und ob er eine Stimme benennt; liefert, ob es geklappt hat
+    [Parameter] public Func<MediaResult, bool, string, Task<bool>> OnName { get; set; } = (_, _, _) => Task.FromResult(true);
+
+    private bool? _form;   // offenes Namensfeld: umbenennen (false) oder Stimme speichern (true)
+    private string _name = "";
+
+    private MediaResult R => Items[At].R;
+    private MediaVersion V => Items[At].V;
+    private string Title => R.Name.Length > 0 ? R.Name : R.Request.Text;
+
+    // Der Streifen zeigt nur die Nachbarn, sonst lädt er alle Bilder in voller Größe
+    private IEnumerable<(Item Item, int Index)> Near => Items.Select((x, i) => (x, i)).Where(x => Math.Abs(x.i - At) <= 5);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { await JS.InvokeVoidAsync("stykkerFocus", "md-view"); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { }
+    }
+
+    private Task Go(int i)
+    {
+        if (i < 0 || i >= Items.Count) return Task.CompletedTask;
+        _form = null;
+        return OnShow.InvokeAsync(Items[i]);
+    }
+
+    private Task Key(KeyboardEventArgs e) => e.Key switch
+    {
+        "Escape" => OnClose.InvokeAsync(), "ArrowLeft" => Go(At - 1), "ArrowRight" => Go(At + 1), _ => Task.CompletedTask,
+    };
+
+    private void Open(bool voice)
+    {
+        _form = _form == voice ? null : voice;
+        _name = R.Name;
+    }
+
+    private async Task FormKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Save();
+        else if (e.Key == "Escape") _form = null;
+    }
+
+    private async Task Save()
+    {
+        if (_form is bool voice && await OnName(R, voice, _name)) _form = null;
+    }
+}

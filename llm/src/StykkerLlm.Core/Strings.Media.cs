@@ -58,7 +58,7 @@ public static partial class Strings
     public const string MediaAll = "All", MediaSearch = "Search results", MediaNoMatch = "No result matches.";
     public static string MediaVersion(int n) => $"Version {n}";
     // Am Handy: die Einstellungen in einer Zeile
-    public const string MediaOptsShow = "Change", MediaOptsHide = "Close", MediaTemplateShort = "with template";
+    public const string MediaOptsShow = "Change";
 
     // Geladen lassen
     public const string MediaLoad = "Load", MediaUnload = "Unload", MediaLoadedShort = "Loaded";
@@ -71,19 +71,29 @@ public static partial class Strings
     public static string FreeVramMediaLine(string name) => $"• unload {name}";
 
     public const string MediaCreate = "Create", MediaStop = "Stop", MediaAnyway = "Start anyway", MediaDownload = "Download", MediaReuse = "Reuse prompt";
-    public static string MediaReuseNote(long seed) => $"Text and settings are back. The next result will be a new one; for exactly the same one, enter {seed} as the seed.";
+    public const string MediaReuseNote = "Text, model and settings are back. The next result will be a new one.", MediaReuseSub = "Text, model, settings", MediaUndo = "Undo";
+    public const string MediaTemplateNote = "This image is the template now. Text and size are back.", MediaTemplateNoteEdit = "This image is the template now. Say what should change.", MediaToTemplateSub = "As template for the next one";
+    public const string MediaTemplateShortName = "Template", MediaChange = "Change", MediaEndShort = "End image", MediaSecondShort = "2nd image", MediaSecondRemove = "Remove the second image";
+    public const string MediaBack = "Results", MediaPrev = "Previous", MediaNext = "Next", MediaWaiting = "Waiting", MediaInputShort = "Write a prompt …";
+    public static string MediaCreateCount(int n) => $"Create {n}";
+    public static string MediaLiveOf(int n, int of) => $"{n} of {of}";
+    public static string MediaPosition(int n, int of) => $"{n} of {of}";
+    public static string MediaOpen(string name) => $"Open: {name}";
+    public static string MediaPercent(double s) => $"{(s * 100).ToString("0", CultureInfo.InvariantCulture)} %";
+    public static string MediaFromImage(int n, string when) => $"Image {n} from {when}";
+    public static string MediaFromResult(string when) => $"From {when}";
+    public static string MediaTypical(double? typical) => typical is double s ? $"last ones took about {MediaTime(s)}" : "";
     public const string MediaReuseTip = "Put the text, the settings and the model back into the form", MediaDeleteAsk = "Delete this result and its file?";
     public const string MediaEmpty = "Describe an image, a sound, a sentence or a scene. Results appear here and stay saved.";
     public const string MediaInputImage = "Describe the image, in English works best … (Ctrl+Enter starts)";
-    public const string MediaTemplate = "Template image (optional)", MediaTemplateHint = "It is cropped to the size below. A change of 40 % keeps the shapes, 70 % makes something clearly different.", MediaTemplateRemove = "Without a template";
+    public const string MediaTemplate = "Template image (optional)", MediaTemplateRemove = "Without a template";
     public const string MediaEditImage = "Image to change (optional)", MediaEditImage2 = "Second image (optional)";
     public const string MediaEditHint = "Say what should change, for example: \"Change the background to a beach\". The result keeps the shape of the image.";
     public const string MediaEditHint2 = "In the text, the images are <image1> and <image2>.";
     public const string MediaTransparent = "Transparent background";
     public const string MediaQwenHint = "Good at text in the image and at changing images.";
     public const string MediaStrengthTip = "Low keeps the shapes of the template, high only its rough layout";
-    public static string MediaStrength(double s) => $"Change: {(s * 100).ToString("0", CultureInfo.InvariantCulture)} %";
-    public const string MediaToVideo = "Make a video", MediaToVideoTip = "Take this image as the start image of a video", MediaToTemplate = "Use this image", MediaToTemplateTip = "Make a new image from this one";
+    public const string MediaToVideo = "Make a video", MediaToVideoTip = "Take this image as the start image of a video", MediaToTemplate = "Use this image";
     public const string MediaMotionHint = "Now describe the motion, for example: “The spaceship flies past the camera with glowing engines, the camera follows it.”";
     public const string MediaMingHint = "Best at interfaces, icons and text in the image. Put text in quotation marks. Smaller sizes look worse.", MediaZHint = "Best at photo-like scenes. 2048 × 2048 fills a 16 GB card and takes more than ten minutes.";
     public const string MediaInputSound = "Describe the sound, in English works best … (Ctrl+Enter starts)";

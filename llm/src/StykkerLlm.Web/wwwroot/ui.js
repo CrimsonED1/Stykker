@@ -199,6 +199,17 @@
     let lastFocus = null;
     window.stykkerRestoreFocus = function () { if (lastFocus && document.contains(lastFocus)) lastFocus.focus(); lastFocus = null; };
     window.stykkerScrollTo = function (id) { const el = document.getElementById(id); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } };
+    // Prompt-Seite für Bilder: ist die Eingabe nach oben weggescrollt, zeigt html[data-md-away] die schmale Leiste
+    let awayDue = false;
+    function mediaAway() {
+        awayDue = false;
+        const el = document.getElementById('md-in');
+        const away = !!el && el.getBoundingClientRect().bottom < 90;
+        if (away !== ('mdAway' in root.dataset)) { if (away) root.dataset.mdAway = ''; else delete root.dataset.mdAway; }
+    }
+    const awaySoon = () => { if (!awayDue) { awayDue = true; requestAnimationFrame(mediaAway); } };
+    window.addEventListener('scroll', awaySoon, { passive: true });
+    window.addEventListener('resize', awaySoon);
     window.stykkerFocus = function (id) { const el = document.getElementById(id); if (el) { el.focus(); if (el.select) el.select(); } };
     document.addEventListener('keydown', function (e) {
         const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
