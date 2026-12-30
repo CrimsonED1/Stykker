@@ -1,0 +1,49 @@
+@implements IDisposable
+@inject MediaStudio Studio
+@inject WebActions Web
+
+@* Bild-, Ton- und Videomodelle auf dem Monitor, unter den gespeicherten Profilen: suchen (speichert, was sie findet) und benutzen.
+   Einstellen und vergessen auf der Seite Models (MediaModels.razor) *@
+<h3 class="sec">@Strings.SectionMedia</h3>
+<div class="card pf-card">
+    @if (Studio.Models.Count == 0) { <p class="muted small" style="margin-top:0">@Strings.MediaNoModels</p> }
+    else
+    {
+        <div class="pfs">
+            @foreach (var m in Studio.Models)
+            {
+                var problem = m.Problem();
+                var live = Studio.Current is { } c && c.Result.Request.ModelId == m.Id ? c : null;
+                <div @key="m.Id" class="pf @(live != null ? "on" : "")" style="--b:var(--acc)">
+                    <div class="pf-hd">
+                        <span class="ttl" title="@m.Name">
+                            <span class="name">@m.Name</span>
+                            <span class="sub @(problem != null ? "warn" : "")">@(live != null ? Progress(live) : problem ?? Strings.MediaReady)</span>
+                        </span>
+                        <span class="chipi">@Strings.MediaKindText(m.Kind)</span>
+                    </div>
+                    <div class="pf-act">
+                        @if (problem == null) { <a class="btn ib txt primary" href="@($"prompt?server={MediaStudio.TargetPrefix}{m.Id}")"><Icon Name="chat" />@Strings.MediaOpenPrompt</a> }
+                        <a class="btn ib" style="margin-left:auto" href="models#media" title="@Strings.BtnEdit" aria-label="@Strings.BtnEdit"><Icon Name="edit" /></a>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    <div class="pf-act">
+        @if (Web.CanWrite) { <button class="ib txt @(Studio.Models.Count == 0 ? "primary" : "")" disabled="@Studio.Finding" @onclick="Find"><Icon Name="search" />@Strings.MediaFind</button> }
+        <span class="muted small" role="status">@(Studio.Finding ? Strings.MediaSearching : _msg)</span>
+    </div>
+</div>
+
+@code {
+    private string _msg = "";
+
+    protected override void OnInitialized() => Studio.Changed += Refresh;
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Studio.Changed -= Refresh;
+
+    private static string Progress(MediaLive live) => Strings.MediaStage(live.Stage) + (live.Percent is int p ? $" {p} %" : " …");
+
+    private async Task Find() => _msg = (await Web.RunAsync(new ActionRequest { Action = "media.find" })).Message;
+}

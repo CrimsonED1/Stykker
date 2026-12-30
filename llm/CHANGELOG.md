@@ -13,8 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   was opened while everything else went on. They now follow every measurement; the same goes for pending device requests.
 
 ## Added
-- **Image, sound and video models:** *Models* finds Z-Image-Turbo, Ming-Image, MOSS-SoundEffect, Qwen3-TTS (describe or
-  copy a voice) and Wan 2.2 (image to video) on the drives and saves them. On the *Prompt* page they stand in the same
+- **Image, sound and video models:** *Models* and the monitor (below the saved profiles) find Z-Image-Turbo, Ming-Image, MOSS-SoundEffect, Qwen3-TTS (describe or
+  copy a voice) and Wan 2.2 (image to video) on the drives and save them. On the *Prompt* page they stand in the same
   list as the language models; results play right there, stay saved, can be downloaded or used again. One job at a time,
   with progress, *Stop* and a check of the free memory. The model's own Python runs only during the job. On the GPU list
   they are named *Image*, *Sound* and *Video*. An image can be the template of the next one (Z-Image) or the start of a

@@ -5,6 +5,7 @@ namespace StykkerLlm.Core;
 // Texte zu Bild-, Ton- und Videomodellen (Media/)
 public static partial class Strings
 {
+    public const string SectionMedia = "IMAGE, SOUND AND VIDEO MODELS";
     public const string MediaGroup = "Images, sound and video", MediaTitle = "Image, sound and video models", MediaFind = "Find image, sound and video models";
     public const string MediaIntro = "Models that make images, sounds, speech or videos. They have no server: StykkerLLM starts one for each job and frees the graphics card afterwards. Saved models can be picked on the Prompt page.";
     public const string MediaNoModels = "None saved yet. The search looks for Z-Image-Turbo, Ming-Image, MOSS-SoundEffect, Qwen3-TTS and Wan 2.2 on the drives of this PC and saves what it finds.";
