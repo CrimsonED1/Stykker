@@ -736,9 +736,19 @@ public static class ActionApi
                 {
                     var q = req.Get("json") is { } text ? JsonSerializer.Deserialize<MediaRequest>(text, MediaJson.Options) : null;
                     if (ctx.Media == null || q == null) return ActionResult.Fail("request missing");
+                    // „queue“: läuft schon etwas, stellt sich der Auftrag an, statt abgelehnt zu werden
+                    if (req.Get("queue") == "true")
+                    {
+                        var (qid, text2, queued) = ctx.Media.Submit(q);
+                        return qid == null ? ActionResult.Fail(text2) : Ok(queued ? text2 : "", qid);
+                    }
                     var (id, message) = ctx.Media.Start(q);
                     return id == null ? ActionResult.Fail(message) : Ok("ok", id);
                 }
+                case "media.queue.remove":   // ohne Arg: alle wartenden
+                    return ctx.Media?.RemoveQueued(req.Arg ?? "") == true ? Ok() : ActionResult.Fail(Strings.MediaQueueGone);
+                case "media.queue.anyway":
+                    return ctx.Media?.QueuedAnyway(req.Arg ?? "") == true ? Ok() : ActionResult.Fail(Strings.MediaQueueGone);
                 case "media.rename":
                     return ctx.Media?.Rename(req.Arg ?? "", req.Get("name") ?? "") == true ? Ok() : ActionResult.Fail("result not found");
                 case "media.keep":

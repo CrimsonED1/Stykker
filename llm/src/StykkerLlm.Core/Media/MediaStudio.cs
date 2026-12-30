@@ -9,6 +9,7 @@ public sealed class MediaLive
     public required MediaResult Result { get; init; }
     public string Stage { get; set; } = "";   // starting | loading | generating
     public int? Percent { get; set; }         // nur bei Modellen, die ihre Schritte melden
+    internal MediaRequest Asked { get; init; } = new();   // wie er bestellt wurde, mit den Namen der Uploads
     internal CancellationTokenSource Cts { get; } = new();
 }
 
@@ -55,6 +56,8 @@ public sealed partial class MediaStudio
         _models = LoadModels();
         _results = LoadResults();
         _voices = LoadVoices();
+        _queueFile = Path.Combine(paths.Root, "media-queue.json");
+        _queue = LoadQueue();
         ReleaseKeepBusy();
     }
 
@@ -233,7 +236,7 @@ public sealed partial class MediaStudio
         if (!(audio ? new[] { ".wav", ".mp3", ".flac", ".ogg" } : new[] { ".png", ".jpg", ".jpeg", ".webp" }).Contains(ext)) return null;
         var dir = Path.Combine(_root, UploadsDir);
         Directory.CreateDirectory(dir);
-        foreach (var old in Directory.GetFiles(dir).Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-1))) TryDelete(old);
+        foreach (var old in Directory.GetFiles(dir).Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-1) && !IsQueuedUpload(Path.GetFileName(f)))) TryDelete(old);
         var name = Guid.NewGuid().ToString("N") + ext;
         var path = Path.Combine(dir, name);
         try
@@ -268,7 +271,9 @@ public sealed partial class MediaStudio
     private string? Upload(string name) =>
         UploadPattern().IsMatch(name) && Path.Combine(_root, UploadsDir, name) is var p && File.Exists(p) ? p : null;
 
-    private string? Check(MediaModel m, MediaRequest q)
+    private string? Check(MediaModel m, MediaRequest q) => CheckInput(m, q) ?? CheckCard(m, q.IgnoreMemory);
+
+    private string? CheckInput(MediaModel m, MediaRequest q)
     {
         if (m.Problem() is { } missing) return missing;
         if (q.Text.Trim().Length == 0) return Strings.MediaNoText;
@@ -277,7 +282,7 @@ public sealed partial class MediaStudio
         if (m.Family == MediaFamily.QwenDesign && q.Voice.Trim().Length == 0) return Strings.MediaNoVoice;
         if (m.NeedsVoice && q.VoiceId.Length > 0 && VoiceOf(q.VoiceId) == null) return Strings.MediaVoiceGone;
         if (m.NeedsVoice && q.VoiceId.Length == 0 && (Upload(q.RefAudio) == null || q.RefText.Trim().Length == 0)) return Strings.MediaNoRef;
-        return CheckCard(m, q.IgnoreMemory);
+        return null;
     }
 
     // Ist die Karte frei für dieses Modell?
@@ -326,52 +331,57 @@ public sealed partial class MediaStudio
     // Startet einen Auftrag. Id = null: abgelehnt, die Meldung sagt warum.
     public (string? Id, string Message) Start(MediaRequest request)
     {
-        MediaModel? m;
-        MediaLive live;
-        MediaLoaded? kept;
-        string dir;
+        Action run;
+        string id;
         lock (_gate)
         {
             if (_live != null) return (null, Strings.MediaBusy);
-            m = _models.FirstOrDefault(x => x.Id == request.ModelId);
-            if (m == null) return (null, Strings.MediaGone);
+            if (_models.FirstOrDefault(x => x.Id == request.ModelId) is not { } m) return (null, Strings.MediaGone);
             if (Check(m, request) is { } problem) return (null, problem);
-
-            var q = request.Copy();
-            q.Text = q.Text.Trim();
-            q.Count = m.Kind is MediaKind.Sound or MediaKind.Image ? Math.Clamp(q.Count, 1, MaxCount) : 1;
-            q.Strength = Math.Clamp(q.Strength, 0.1, 0.95);
-            q.Loop &= m.NeedsImage;
-            q.Transparent &= m.EditsImages;
-            if (q.Seed < 0) q.Seed = Random.Shared.Next(1, int.MaxValue - MaxCount);
-            q.Seconds = Math.Clamp(q.Seconds, 1, m.Kind == MediaKind.Video ? 5 : 30);
-            q.Steps = Math.Clamp(q.Steps, 1, 200);
-            q.Cfg = Math.Clamp(q.Cfg, 0, 20);
-            int side = m.Kind == MediaKind.Image ? 2560 : 1280;
-            q.Width = Math.Clamp(q.Width, 256, side) / 16 * 16;
-            q.Height = Math.Clamp(q.Height, 256, side) / 16 * 16;
-
-            var now = DateTime.Now;
-            var r = new MediaResult { Id = $"{now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}", ModelName = m.Name, Family = m.Family, Request = q, Created = now, Kept = _loaded != null };
-            dir = Path.Combine(_root, r.Id);
-            Directory.CreateDirectory(dir);
-            q.Image = m.NeedsImage || (m.TakesTemplate && Upload(q.Image) != null) ? Take(q.Image, dir, "start") : "";
-            q.EndImage = q.Loop ? q.Image : (m.NeedsImage || (m.EditsImages && q.Image.Length > 0)) && Upload(q.EndImage) != null ? Take(q.EndImage, dir, "end") : "";
-            if (m.NeedsVoice && VoiceOf(q.VoiceId) is { } voice)
-            {
-                q.RefText = voice.Text;
-                q.RefAudio = "voice" + Path.GetExtension(voice.File);
-                File.Copy(VoicePath(voice), Path.Combine(dir, q.RefAudio));
-            }
-            else (q.RefAudio, q.VoiceId) = (m.NeedsVoice ? Take(q.RefAudio, dir, "voice") : "", "");
-            MediaJson.Write(Path.Combine(dir, "result.json"), r);
-            _results.Insert(0, r);
-            _live = live = new MediaLive { Result = r, Stage = "starting" };
-            kept = _loaded;   // geladen ist hier nur noch dieses Modell (CheckCard)
+            run = Begin(m, request, id = NewId(DateTime.Now));
         }
         Changed?.Invoke();
-        _job = Task.Run(() => ExecuteAsync(m, live, kept, dir));
-        return (live.Result.Id, "");
+        run();
+        return (id, "");
+    }
+
+    private static string NewId(DateTime now) => $"{now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}";
+
+    // Legt den geprüften Auftrag an (unter _gate); der Rückgabewert rechnet ihn, außerhalb von _gate aufzurufen
+    private Action Begin(MediaModel m, MediaRequest request, string id)
+    {
+        var q = request.Copy();
+        q.Text = q.Text.Trim();
+        q.Count = m.Kind is MediaKind.Sound or MediaKind.Image ? Math.Clamp(q.Count, 1, MaxCount) : 1;
+        q.Strength = Math.Clamp(q.Strength, 0.1, 0.95);
+        q.Loop &= m.NeedsImage;
+        q.Transparent &= m.EditsImages;
+        if (q.Seed < 0) q.Seed = Random.Shared.Next(1, int.MaxValue - MaxCount);
+        q.Seconds = Math.Clamp(q.Seconds, 1, m.Kind == MediaKind.Video ? 5 : 30);
+        q.Steps = Math.Clamp(q.Steps, 1, 200);
+        q.Cfg = Math.Clamp(q.Cfg, 0, 20);
+        int side = m.Kind == MediaKind.Image ? 2560 : 1280;
+        q.Width = Math.Clamp(q.Width, 256, side) / 16 * 16;
+        q.Height = Math.Clamp(q.Height, 256, side) / 16 * 16;
+
+        var now = DateTime.Now;
+        var r = new MediaResult { Id = id, ModelName = m.Name, Family = m.Family, Request = q, Created = now, Kept = _loaded != null };
+        var dir = Path.Combine(_root, r.Id);
+        Directory.CreateDirectory(dir);
+        q.Image = m.NeedsImage || (m.TakesTemplate && Upload(q.Image) != null) ? Take(q.Image, dir, "start") : "";
+        q.EndImage = q.Loop ? q.Image : (m.NeedsImage || (m.EditsImages && q.Image.Length > 0)) && Upload(q.EndImage) != null ? Take(q.EndImage, dir, "end") : "";
+        if (m.NeedsVoice && VoiceOf(q.VoiceId) is { } voice)
+        {
+            q.RefText = voice.Text;
+            q.RefAudio = "voice" + Path.GetExtension(voice.File);
+            File.Copy(VoicePath(voice), Path.Combine(dir, q.RefAudio));
+        }
+        else (q.RefAudio, q.VoiceId) = (m.NeedsVoice ? Take(q.RefAudio, dir, "voice") : "", "");
+        MediaJson.Write(Path.Combine(dir, "result.json"), r);
+        _results.Insert(0, r);
+        var live = _live = new MediaLive { Result = r, Stage = "starting", Asked = request.Copy() };
+        var kept = _loaded;   // geladen ist hier nur noch dieses Modell (CheckCard)
+        return () => _job = Task.Run(() => ExecuteAsync(m, live, kept, dir));
     }
 
     // Kopie statt Verschieben: dasselbe Bild soll für den nächsten Versuch noch da sein
@@ -393,6 +403,20 @@ public sealed partial class MediaStudio
     // Beim Ende des Servers: Auftrag abbrechen und entladen
     public void StopAll()
     {
+        lock (_gate)
+        {
+            // Die Liste geht nach dem nächsten Start weiter, und was gerade rechnet, stellt sich mit dem fehlenden Rest vorn an.
+            // Nach einem Absturz nicht: vielleicht war es dieser Auftrag.
+            if (!_closing && _live is { Cts.IsCancellationRequested: false } live && live.Asked.Count - live.Result.Files.Count is > 0 and var rest)
+            {
+                var q = live.Asked.Copy();
+                q.Count = rest;
+                _queue.Insert(0, new MediaQueued { Id = NewId(DateTime.Now), ModelName = live.Result.ModelName, Family = live.Result.Family, Request = q, Added = DateTime.Now });
+                SaveQueue();
+            }
+            _closing = true;
+        }
+        _queueTimer?.Dispose();
         Stop();
         Loaded?.Cts.Cancel();
     }
@@ -481,6 +505,7 @@ public sealed partial class MediaStudio
             live.Cts.Dispose();
             Changed?.Invoke();
             if (!stopped) Finished?.Invoke(r);
+            AfterJob();
         }
     }
 

@@ -11,6 +11,7 @@ public sealed class MediaLoaded
     public bool Ready { get; internal set; }   // false = lädt noch
     public DateTime LastUsed { get; internal set; } = DateTime.Now;
 
+    internal bool ByQueue;                     // nur für die Warteschlange geladen: danach wieder entladen
     internal bool Leaving;                     // wird gerade entladen, nimmt nichts mehr an
     internal string BusyFile = "", Error = "";
     internal readonly Channel<string> Jobs = Channel.CreateUnbounded<string>();
@@ -50,15 +51,21 @@ public sealed partial class MediaStudio
         {
             if (_live != null) return (false, Strings.MediaBusy);
             if (_models.FirstOrDefault(x => x.Id == modelId) is not { } m) return (false, Strings.MediaGone);
-            if (_loaded is { Leaving: false } same && same.ModelId == modelId) return (true, "");
+            if (_loaded is { Leaving: false } same && same.ModelId == modelId) { same.ByQueue = false; return (true, ""); }
             if (!MediaFamily.CanKeep(m.Family)) return (false, Strings.MediaCannotKeep);
             if ((m.Problem() ?? CheckCard(m, ignoreMemory)) is { } problem) return (false, problem);
-            _loadError = ("", "");
-            var k = _loaded = new MediaLoaded { ModelId = m.Id, ModelName = m.Name };
-            k.Task = Task.Run(() => KeepAsync(m, k));
+            LoadLocked(m);
         }
         Changed?.Invoke();
         return (true, "");
+    }
+
+    private MediaLoaded LoadLocked(MediaModel m)
+    {
+        _loadError = ("", "");
+        var k = _loaded = new MediaLoaded { ModelId = m.Id, ModelName = m.Name };
+        k.Task = Task.Run(() => KeepAsync(m, k));
+        return k;
     }
 
     // Fehlt zum Laden nur Speicher? Dann lohnt „Start anyway“
@@ -135,6 +142,7 @@ public sealed partial class MediaStudio
             job?.TrySetResult(new AgentProcessOutcome(outcome?.ExitCode, false, false, k.Error));
             AppLog.Write($"media model unloaded: {m.Name} {k.Error}");
             Changed?.Invoke();
+            Pump();
         }
     }
 

@@ -139,12 +139,12 @@
         @if (Model.Kind is MediaKind.Sound or MediaKind.Image)
         {
             <div class="media-count" role="group" aria-label="@Strings.MediaCountOf(Model.Kind)" title="@Strings.MediaCountTip">
-                <div class="mc-hd"><b>@(live is { } l && l.Result.Request.Count > 1 ? Strings.MediaLiveOf(LiveAt.At + 1, l.Result.Request.Count) : Strings.MediaCountOf(Model.Kind))</b></div>
+                <div class="mc-hd"><b>@Strings.MediaCountOf(Model.Kind)</b></div>
                 <div class="mc-row">
                     @for (int i = 1; i <= MediaStudio.MaxCount; i++)
                     {
                         int n = i;
-                        <button class="@CountClass(n)" style="@(live != null && n == LiveAt.At + 1 ? $"--f:{LiveAt.Part}%" : null)" aria-pressed="@(n == _q.Count ? "true" : "false")" disabled="@(live != null)" @onclick="() => _q.Count = n">@n</button>
+                        <button class="@CountClass(n)" aria-pressed="@(n == _q.Count ? "true" : "false")" @onclick="() => _q.Count = n">@n</button>
                     }
                 </div>
             </div>
@@ -174,6 +174,25 @@
     </div>
 </div>
 
+@if (queue.Count > 0)
+{
+    <section class="card media-queue" aria-label="@Strings.MediaQueueTitle">
+        <div class="cdlg-hd"><b>@Strings.MediaQueueTitle · @queue.Count</b>
+            @if (queue.Count > 1) { <button class="ib quiet txt" @onclick="ClearQueue">@Strings.MediaQueueClear</button> }</div>
+        <ol>
+            @foreach (var w in queue)
+            {
+                <li @key="w.Id"><MediaKindIcon Kind="w.Kind" />
+                    <span><b class="clip">@w.Request.Text</b><small class="muted clip">@w.ModelName · @Settings(w.Kind, w.Request)</small></span>
+                    <button class="ib quiet" title="@Strings.BtnRemove" aria-label="@Strings.MediaQueueRemove(w.Request.Text)" @onclick="@(() => Run("media.queue.remove", w.Id))"><Icon Name="trash" /></button></li>
+            }
+        </ol>
+        @if (live == null && Studio.QueueWaiting is { Length: > 0 } why)
+        {
+            <p class="small warn" role="status">@why @if (Studio.QueueOnlyMemoryMissing) { <button @onclick="@(() => Run("media.queue.anyway", queue[0].Id))">@Strings.MediaAnyway</button> }</p>
+        }
+    </section>
+}
 @if (done.Count > 1)
 {
     <div class="row media-filter">
@@ -302,6 +321,7 @@
 
     private MediaLive? live => Studio.Current;
     private MediaLoaded? loaded => Studio.Loaded;
+    private IReadOnlyList<MediaQueued> queue => Studio.Queue;
     private IReadOnlyList<MediaResult> done => Studio.Results.Where(r => r.Status != "running").ToList();
 
     private IReadOnlyList<MediaResult> shown => done.Where(r => (_kind == null || r.Kind == _kind)
@@ -339,16 +359,12 @@
         _msg = _said = "";
     }
 
-    private string CountClass(int n)
-    {
-        if (live == null) return n == _q.Count ? "on sel" : n < _q.Count ? "on" : "";
-        int ready = live.Result.Files.Count;
-        return n > live.Result.Request.Count ? "" : n <= ready ? "done" : n == LiveAt.At + 1 ? "now" : "wait";
-    }
+    private string CountClass(int n) => n == _q.Count ? "on sel" : n < _q.Count ? "on" : "";
 
     private RenderFragment CreateButton => __builder =>
     {
         if (live != null) { <button class="bad" @onclick="@(() => Run("media.stop"))">@Strings.MediaStop</button> }
+        if (live != null || queue.Count > 0) { <button class="good" title="@Strings.MediaQueueTip" disabled="@(_uploading || _q.Text.Trim().Length == 0)" @onclick="() => Create(false)">@Strings.MediaQueueAdd</button> }
         else { <button class="good" disabled="@(_uploading || _q.Text.Trim().Length == 0)" @onclick="() => Create(false)">@(Model.Kind is MediaKind.Sound or MediaKind.Image ? Strings.MediaCreateCount(_q.Count) : Strings.MediaCreate)</button> }
     };
 
@@ -493,7 +509,7 @@
 
     private async Task Key(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter" && e.CtrlKey && live == null && !_uploading) await Create(false);
+        if (e.Key == "Enter" && e.CtrlKey && !_uploading) await Create(false);
     }
 
     private Task<ActionResult> Run(string action, string? arg = null) => Web.RunAsync(new ActionRequest { Action = action, Arg = arg });
@@ -504,12 +520,15 @@
         _undo = null;
         var q = _q.Copy();
         q.IgnoreMemory = ignoreMemory;
-        var r = await Web.RunAsync(MediaStudio.RunAction(q));
+        var action = MediaStudio.RunAction(q);
+        action.Values["queue"] = "true";
+        var r = await Web.RunAsync(action);
         _msg = r.Ok ? "" : r.Message;
         _memory = !r.Ok && Studio.OnlyMemoryMissing(q);
         _loadAsked = false;
         _opts = !r.Ok && !_memory && Missing;
         if (!r.Ok) return;
+        _note = r.Message;   // nur, wenn er sich angestellt hat
         q.IgnoreMemory = false;
         History.Add(new PromptEntry { When = DateTime.Now, Target = MediaStudio.TargetPrefix + q.ModelId, TargetName = Model.Name, Text = q.Text.Trim(), Kind = Model.Kind, Media = q, ResultId = r.Data ?? "" });
     }
@@ -521,6 +540,11 @@
         _msg = r.Ok ? "" : r.Message;
         _memory = !r.Ok && Studio.OnlyMemoryMissingToLoad(Model.Id);
         _loadAsked = true;
+    }
+
+    private async Task ClearQueue()
+    {
+        if (await Ask.ConfirmAsync(Strings.MediaQueueTitle, Strings.MediaQueueClearAsk)) await Run("media.queue.remove");
     }
 
     private async Task Unload() => Tell(await Run("media.unload"));

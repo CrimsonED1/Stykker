@@ -71,6 +71,12 @@ public static partial class Strings
     public static string FreeVramMediaLine(string name) => $"• unload {name}";
 
     public const string MediaCreate = "Create", MediaStop = "Stop", MediaAnyway = "Start anyway", MediaDownload = "Download", MediaReuse = "Reuse prompt";
+    // Warteschlange
+    public const string MediaQueueAdd = "Add to queue", MediaQueueTitle = "Queue", MediaQueueClear = "Remove all", MediaQueueGone = "This job is no longer waiting.";
+    public const string MediaQueueTip = "Runs when the jobs before it are done. The queue goes on after a restart.", MediaQueueClearAsk = "Remove all waiting jobs? The running one goes on.";
+    public static string MediaQueueFull(int max) => $"The queue is full ({max} jobs).";
+    public static string MediaQueuedAt(int n) => n == 1 ? "Added to the queue, it runs next." : $"Added to the queue as number {n}.";
+    public static string MediaQueueRemove(string text) => "Remove from the queue: " + (text.Length > 40 ? text[..40] + "…" : text);
     public const string MediaReuseLost = "Text and settings are back. The image or voice sample is gone with its result, add it again.";
     public static string MediaTimes(int n) => n + " versions";
     public const string MediaReuseNote = "Text, model and settings are back. The next result will be a new one.", MediaReuseSub = "Text, model, settings", MediaUndo = "Undo";
@@ -81,7 +87,6 @@ public static partial class Strings
     public static string MediaDeleteAllAsk(int n) => $"Delete this result with all {n} files?";
     public static string MediaDeleteAll(int n) => $"Remove all {n}";
     public static string MediaCreateCount(int n) => $"Create {n}";
-    public static string MediaLiveOf(int n, int of) => $"{n} of {of}";
     public static string MediaPosition(int n, int of) => $"{n} of {of}";
     public static string MediaOpen(string name) => $"Open: {name}";
     public static string MediaPercent(double s) => $"{(s * 100).ToString("0", CultureInfo.InvariantCulture)} %";

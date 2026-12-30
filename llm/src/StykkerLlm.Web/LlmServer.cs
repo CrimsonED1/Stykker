@@ -278,7 +278,7 @@ public static class LlmServer
         {
             var shutdown = engineHost.Holds.Outlook(DateTime.Now, leaving ?? "", ownPages ?? 0,
                 keepRunning: stayArg || engineHost.Engine.Settings.KeepServerRunning,
-                busy: engineHost.Queue?.Running == true || engineHost.Benchmarks.Running || media.Running,
+                busy: engineHost.Queue?.Running == true || engineHost.Benchmarks.Running || media.Running || media.Queue.Count > 0,
                 proxyActive: engineHost.Engine.Proxies.All.Sum(proxy => proxy.ActiveRequests));
             var hint = shutdown.Hint();
             return Results.Json(new { wouldStop = shutdown.WouldStop, note = hint.Note, warning = hint.Warning, proxyActive = shutdown.ProxyActive });
@@ -497,6 +497,7 @@ public static class LlmServer
         // Antwort auf die Suche anderer Stykker (Hosts koppeln) – nur solange Home/VPN an ist
         using var discovery = new DiscoveryResponder(() => engineHost.Access.RemoteEnabled, () => NodeDiscovery.Reply(port, engineHost.Access.RemoteEnabled));
         discovery.Start();
+        media.StartQueue();
         host?.Started?.Invoke(engineHost);
         if (!noBrowser) ServerUi.OpenBrowser(PairUrl(paths, port, platform, pairingFile));
 
@@ -532,7 +533,7 @@ public static class LlmServer
             {
                 if (stayArg || engineHost.Engine.Settings.KeepServerRunning) return;
                 var now = DateTime.Now;
-                bool busy = engineHost.Queue?.Running == true || engineHost.Benchmarks.Running || media.Running || media.Loaded != null;
+                bool busy = engineHost.Queue?.Running == true || engineHost.Benchmarks.Running || media.Running || media.Queue.Count > 0 || media.Loaded != null;
                 if (engineHost.Holds.ShouldStop(now, busy))
                 {
                     AppLog.Write(Strings.ServerAutoStop(engineHost.Holds.Describe(now)));
