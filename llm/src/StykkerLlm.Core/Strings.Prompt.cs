@@ -37,6 +37,16 @@ public static partial class Strings
     public const string PromptChooseFolder = "Choose folder…", PromptUseFolder = "Use this folder", PromptFolderCancel = "Cancel";
     public const string PromptFolderUp = "Up one level", PromptFolderDrives = "Drives", PromptFolderEmpty = "No subfolders here.";
     public const string PromptFolderFailed = "This folder can't be opened.", PromptAdvanced = "Advanced";
+    // Frühere Prompts (PromptHistory)
+    public const string RecentBtn = "Recent", RecentPrompts = "Recent prompts", RecentTip = "Earlier prompts with their model and settings. Kept on this PC, also after a restart.";
+    public const string RecentEmpty = "Nothing yet. Every prompt you send is kept here with its model and settings.";
+    public const string RecentSearch = "Search text or model", RecentNoMatch = "No prompt matches.", RecentClear = "Clear all";
+    public const string RecentClearAsk = "Forget all recent prompts? Images, sounds and videos stay.";
+    public const string RecentWhere = "Kept on this PC, the newest 60.";
+    public static string RecentRemove(string text) => "Remove from the list: " + (text.Length > 40 ? text[..40] + "…" : text);
+    public static string RecentText(double temperature, int maxTokens) => FormattableString.Invariant($"temperature {temperature:0.##} · {maxTokens} tokens");
+    public static string RecentGone(string name) => $"{name} is not available right now. Text and settings are filled in for the chosen model.";
+    public static string RecentNoModel(string name) => $"{name} is no longer saved under Models, and no other model of this kind is.";
     public static string ToolNotFound(string path) => $"Not found: {path}";
     public static string ToolTooBig(int bytes) => $"File is larger than {bytes / 1000} KB – read it with offset and limit.";
     public static string ToolWritten(string path, int chars) => $"Wrote {path} ({chars} chars).";

@@ -1,0 +1,59 @@
+@inject PromptHistory History
+@inject WebPrompt Ask
+
+@* Frühere Prompts mit Modell und Einstellungen: antippen holt alles zurück ins Formular *@
+<div class="modal-back" @onclick="OnClose">
+    <div class="modal precent" role="dialog" aria-modal="true" aria-labelledby="precent-title" tabindex="-1" @ref="_box"
+         @onclick:stopPropagation="true" @onkeydown='k => { if (k.Key == "Escape") _ = OnClose.InvokeAsync(); }'>
+        <div class="cdlg-hd">
+            <h2 id="precent-title">@Strings.RecentPrompts</h2>
+            <button class="ib quiet" title="@Strings.Close" aria-label="@Strings.Close" @onclick="OnClose"><Icon Name="x" /></button>
+        </div>
+        @{ var all = History.Entries; var shown = all.Where(Matches).ToList(); }
+        @if (all.Count == 0) { <p class="muted small">@Strings.RecentEmpty</p> }
+        else
+        {
+            <input type="search" placeholder="@Strings.RecentSearch" aria-label="@Strings.RecentSearch" @bind="_find" @bind:event="oninput" />
+            @if (shown.Count == 0) { <p class="muted small">@Strings.RecentNoMatch</p> }
+            <ul class="pr-list">
+                @foreach (var e in shown)
+                {
+                    <li @key="e.Id">
+                        <button class="pr-use" @onclick="() => OnUse.InvokeAsync(e)">
+                            @if (e.Media != null) { <MediaKindIcon Kind="e.Kind" /> } else { <Icon Name="chat" /> }
+                            <span><b>@e.Text</b><small class="muted">@Line(e)</small></span></button>
+                        <button class="ib quiet" title="@Strings.BtnRemove" aria-label="@Strings.RecentRemove(e.Text)" @onclick="() => History.Remove(e.Id)"><Icon Name="trash" /></button>
+                    </li>
+                }
+            </ul>
+            <div class="row"><span class="muted small">@Strings.RecentWhere</span><button style="margin-left:auto" @onclick="ClearAll">@Strings.RecentClear</button></div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<PromptEntry> OnUse { get; set; }
+
+    private ElementReference _box;
+    private string _find = "";
+
+    private bool Matches(PromptEntry e) => _find.Trim().Length == 0 || (e.Text + " " + e.TargetName + " " + e.Model).Contains(_find.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string Line(PromptEntry e) => string.Join(" · ", new[]
+    {
+        e.TargetName, e.Media is { } q ? MediaPanel.Settings(e.Kind, q) : Strings.RecentText(e.Temperature, e.MaxTokens),
+        e.When.ToString(e.When.Date == DateTime.Today ? "HH:mm" : "yyyy-MM-dd", CultureInfo.InvariantCulture),
+    }.Where(s => s.Length > 0));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { await _box.FocusAsync(); } catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { }
+    }
+
+    private async Task ClearAll()
+    {
+        if (await Ask.ConfirmAsync(Strings.RecentPrompts, Strings.RecentClearAsk)) History.Clear();
+    }
+}

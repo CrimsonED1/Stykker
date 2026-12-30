@@ -4,11 +4,17 @@
 @inject ViewerSession Viewer
 @inject IJSRuntime JS
 @inject MediaStudio Studio
+@inject PromptHistory History
 @implements IDisposable
 
 @* Mini-Harness: ein geladenes Modell direkt anprompten (Knopf „Prompt“ an der Serverkarte). Das Gespräch gehört
-   dieser Browser-Sitzung; der Server merkt sich nichts davon. *@
-<h2>@Strings.PromptTitle</h2>
+   dieser Browser-Sitzung. Abgeschickte Prompts mit Modell und Einstellungen und die letzte Wahl merkt sich der Server
+   (PromptHistory), den angefangenen Text der Browser. *@
+<div class="pr-hd"><h2>@Strings.PromptTitle</h2>
+    @if (Viewer.Known && Viewer.CanWrite) { <button title="@Strings.RecentTip" aria-haspopup="dialog" disabled="@Busy" @onclick="() => _recent = true"><Icon Name="timer" />@Strings.RecentBtn</button> }
+</div>
+@if (_recent) { <PromptRecent OnClose="() => _recent = false" OnUse="Use" /> }
+@if (_recentMsg.Length > 0) { <p class="small warn" role="alert">@_recentMsg</p> }
 @if (Media == null) { <p class="muted small">@Strings.PromptHint</p> }
 
 @if (!Viewer.Known)
@@ -21,7 +27,7 @@ else if (!Viewer.CanWrite)
 }
 else if (Media is { } media)
 {
-    <MediaPanel Model="media" Target="TargetSelect" OnModel="@(id => ServerKey = MediaStudio.TargetPrefix + id)" />
+    <MediaPanel Model="media" Target="TargetSelect" OnModel="@(id => ServerKey = MediaStudio.TargetPrefix + id)" Take="_take" Show="@ShowId" />
 }
 else
 {
@@ -128,10 +134,10 @@ else
             <details class="small" style="margin-top:14px">
                 <summary class="muted">@Strings.PromptAdvanced</summary>
                 <label for="pr-system">@Strings.PromptSystem</label>
-                <textarea id="pr-system" rows="4" @bind="_session.Options.System"></textarea>
+                <textarea id="pr-system" rows="4" @bind="_session.Options.System" @bind:after="RememberLast"></textarea>
                 <div class="row">
-                    <label for="pr-temp" style="margin:0">@Strings.PromptTemperature</label><input id="pr-temp" type="number" step="0.1" min="0" max="2" style="width:80px" @bind="_session.Options.Temperature" />
-                    <label for="pr-max" style="margin:0">@Strings.PromptMaxTokens</label><input id="pr-max" type="number" min="1" max="32768" style="width:90px" @bind="_session.Options.MaxTokens" />
+                    <label for="pr-temp" style="margin:0">@Strings.PromptTemperature</label><input id="pr-temp" type="number" step="0.1" min="0" max="2" style="width:80px" @bind="_session.Options.Temperature" @bind:after="RememberLast" />
+                    <label for="pr-max" style="margin:0">@Strings.PromptMaxTokens</label><input id="pr-max" type="number" min="1" max="32768" style="width:90px" @bind="_session.Options.MaxTokens" @bind:after="RememberLast" />
                 </div>
                 @if (!IsVia)
                 {
@@ -145,6 +151,72 @@ else
 
 @code {
     [SupplyParameterFromQuery(Name = "server")] public string? Initial { get; set; }
+    [SupplyParameterFromQuery(Name = "show")] public string? ShowId { get; set; }   // ein Ergebnis groß öffnen (Meldung am Handy)
+
+    private const string DraftKey = "stykker.promptDraft";
+    private bool _recent, _draftReady;   // _recent: die Liste früherer Prompts ist offen
+    private string _recentMsg = "", _draft = "";
+    private PromptEntry? _take;          // ein früherer Auftrag für das Feld der Bild- und Tonmodelle
+    private CancellationTokenSource? _saving;
+
+    private void RememberLast()
+    {
+        if (!Viewer.CanWrite || Host.ReadOnly) return;
+        History.SetLast(new PromptLast { Target = _serverKey, System = _session.Options.System, Temperature = _session.Options.Temperature, MaxTokens = _session.Options.MaxTokens });
+    }
+
+    // Ein früherer Prompt: Ziel, Text und Einstellungen zurück. Läuft sein Modell nicht, bleibt das gewählte.
+    private void Use(PromptEntry e)
+    {
+        _recent = false;
+        _recentMsg = "";
+        if (e.Media is { } q)
+        {
+            var model = Studio.Models.FirstOrDefault(m => m.Id == q.ModelId) ?? Studio.Models.FirstOrDefault(m => m.Kind == e.Kind);
+            if (model == null) { _recentMsg = Strings.RecentNoModel(e.TargetName); return; }
+            if (model.Id != q.ModelId) _recentMsg = Strings.RecentGone(e.TargetName);
+            _take = e;
+            ServerKey = MediaStudio.TargetPrefix + model.Id;
+            return;
+        }
+        bool there = PromptTargets.IsVia(e.Target) ? ProxyOptions.Any(o => o.Value == e.Target) : Servers.Any(s => s.Key == e.Target);
+        if (there) ServerKey = e.Target;
+        else
+        {
+            _recentMsg = Strings.RecentGone(e.TargetName);
+            if (Media != null) ServerKey = Servers.FirstOrDefault()?.Key ?? ProxyOptions.FirstOrDefault().Value ?? "";
+        }
+        _input = e.Text;
+        _session.Options.System = e.System;
+        _session.Options.Temperature = e.Temperature;
+        _session.Options.MaxTokens = e.MaxTokens;
+        if (there && e.Model.Length > 0 && IsVia) _session.Options.Model = e.Model;
+        RememberLast();
+    }
+
+    // Der angefangene Text: je Gerät im Browser, kurz nach der letzten Änderung gesichert
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                if (!string.IsNullOrEmpty(ShowId)) await JS.InvokeVoidAsync("stykkerQuery", "show", "");   // ein Neuladen öffnet es nicht noch einmal
+                var saved = await JS.InvokeAsync<string>("stykkerDraft", null, DraftKey);
+                _draft = saved;
+                _draftReady = true;
+                if (_input.Length == 0 && saved.Length > 0) { _input = saved; StateHasChanged(); }
+                return;
+            }
+            if (!_draftReady || _input == _draft) return;
+            _draft = _input;
+            _saving?.Cancel();
+            var mine = _saving = new CancellationTokenSource();
+            if (_input.Length > 0) await Task.Delay(400, mine.Token);
+            await JS.InvokeVoidAsync("stykkerDraft", _draft, DraftKey);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or OperationCanceledException) { }
+    }
 
     // Eine Verbindung für alle Seiten: lange Antworten dürfen dauern, gestoppt wird über den Knopf
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
@@ -366,6 +438,7 @@ else
         {
             _serverKey = value;
             _ = RememberAsync(value);
+            RememberLast();
             _proxyMsg = "";
             _session.Clear();
             _sessionB.Clear();   // im Vergleich laufen beide Gespräche gleich: neues Ziel, beide neu
@@ -387,7 +460,11 @@ else
 
     protected override void OnInitialized()
     {
-        _serverKey = Initial ?? "";
+        var last = History.Last;
+        _serverKey = Initial is { Length: > 0 } asked ? asked : Known(last.Target) ? last.Target : "";
+        _session.Options.System = last.System;
+        _session.Options.Temperature = last.Temperature;
+        _session.Options.MaxTokens = last.MaxTokens;
         // Läuft kein Sprachmodell, ist ein gespeichertes Ton- oder Videomodell das Einzige, was sofort geht
         if (_serverKey.Length == 0 && Servers.Count == 0 && Studio.Models.Count > 0) _serverKey = MediaStudio.TargetPrefix + Studio.Models[0].Id;
         _tools = Host.Engine.Settings.PromptToolsOn;
@@ -395,6 +472,11 @@ else
         if (IsVia) _session.Options.Model = PromptTargets.ModelOf(_serverKey, ProxyChoices) ?? "";
         else if (Server is { } s) _session.Options.Model = PromptHarness.ModelFor(s);
     }
+
+    // Gibt es das zuletzt gewählte Ziel noch? Ein Server, der gerade nicht läuft, zählt nicht: dann das nächste, was da ist
+    private bool Known(string target) => target.StartsWith(MediaStudio.TargetPrefix, StringComparison.Ordinal)
+        ? Studio.Models.Any(m => m.Id == target[MediaStudio.TargetPrefix.Length..])
+        : PromptTargets.IsVia(target) ? ProxyOptions.Any(o => o.Value == target) : Servers.Any(s => s.Key == target);
 
     private async Task Key(KeyboardEventArgs e)
     {
@@ -440,6 +522,10 @@ else
         var text = _input.Trim();
         _input = "";
         _restored = false;
+        _recentMsg = "";
+        var opt = _session.Options;
+        if (!Host.ReadOnly)
+            History.Add(new PromptEntry { When = DateTime.Now, Target = ServerKey, TargetName = NameOf(ServerKey), Text = text, Model = opt.Model, System = opt.System, Temperature = opt.Temperature, MaxTokens = opt.MaxTokens });
         int before = _session.Turns.Count, beforeB = _sessionB.Turns.Count;
         _cts = new CancellationTokenSource();
         Action paint = () =>
@@ -477,5 +563,5 @@ else
 
     private void Clear() { if (!Busy) { _session.Clear(); _sessionB.Clear(); _restored = false; } }
 
-    public void Dispose() { _approval?.TrySetResult(false); _cts?.Cancel(); }
+    public void Dispose() { _approval?.TrySetResult(false); _cts?.Cancel(); _saving?.Cancel(); }
 }

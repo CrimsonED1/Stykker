@@ -211,14 +211,15 @@
     window.addEventListener('scroll', awaySoon, { passive: true });
     window.addEventListener('resize', awaySoon);
     // Der Entwurf der Bildseite je Gerät: ohne Wert lesen, leer = löschen. Und die Adresse der gewählten Seite, damit ein Neuladen dort landet.
-    window.stykkerDraft = function (value) {
+    window.stykkerDraft = function (value, key) {
+        key = key || 'stykker.mediaDraft';
         try {
-            if (value === undefined || value === null) return localStorage.getItem('stykker.mediaDraft') || '';
-            if (value) localStorage.setItem('stykker.mediaDraft', value); else localStorage.removeItem('stykker.mediaDraft');
+            if (value === undefined || value === null) return localStorage.getItem(key) || '';
+            if (value) localStorage.setItem(key, value); else localStorage.removeItem(key);
         } catch (e) { }
         return '';
     };
-    window.stykkerQuery = function (name, value) { const u = new URL(location.href); u.searchParams.set(name, value); history.replaceState(history.state, '', u); };
+    window.stykkerQuery = function (name, value) { const u = new URL(location.href); if (value) u.searchParams.set(name, value); else u.searchParams.delete(name); history.replaceState(history.state, '', u); };
     window.stykkerFocus = function (id) { const el = document.getElementById(id); if (el) { el.focus(); if (el.select) el.select(); } };
     document.addEventListener('keydown', function (e) {
         const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);

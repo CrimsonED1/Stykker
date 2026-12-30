@@ -71,6 +71,8 @@ public static partial class Strings
     public static string FreeVramMediaLine(string name) => $"• unload {name}";
 
     public const string MediaCreate = "Create", MediaStop = "Stop", MediaAnyway = "Start anyway", MediaDownload = "Download", MediaReuse = "Reuse prompt";
+    public const string MediaReuseLost = "Text and settings are back. The image or voice sample is gone with its result, add it again.";
+    public static string MediaTimes(int n) => n + " versions";
     public const string MediaReuseNote = "Text, model and settings are back. The next result will be a new one.", MediaReuseSub = "Text, model, settings", MediaUndo = "Undo";
     public const string MediaTemplateNote = "This image is the template now. Text and size are back.", MediaTemplateNoteEdit = "This image is the template now. Say what should change.", MediaToTemplateSub = "As template for the next one";
     public const string MediaTemplateShortName = "Template", MediaChange = "Change", MediaEndShort = "End image", MediaSecondShort = "2nd image", MediaSecondRemove = "Remove the second image";

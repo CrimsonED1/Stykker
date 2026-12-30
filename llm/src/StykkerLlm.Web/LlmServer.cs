@@ -131,6 +131,7 @@ public static class LlmServer
 #endif
         builder.Services.AddSingleton<EngineHost>(sp => new EngineHost(paths, platform, sim, pairingFile));
         builder.Services.AddSingleton(sp => new EvalQueue(paths));
+        builder.Services.AddSingleton(sp => new PromptHistory(paths));   // frühere Prompts und die letzte Wahl
         // Agent-Läufe (Pi und andere): nur einer gleichzeitig, nicht während Modelltests (siehe AgentRunQueue)
         builder.Services.AddSingleton(sp => new AgentRunQueue(paths, sp.GetRequiredService<EngineHost>().Engine,
             () => sp.GetRequiredService<EvalQueue>().Running));

@@ -4,6 +4,7 @@
 @inject WebActions Web
 @inject WebPrompt Ask
 @inject IJSRuntime JS
+@inject PromptHistory History
 
 @* Die Prompt-Seite für ein Bild-, Ton- oder Videomodell: Text und Einstellungen hinein, Ergebnis zum Ansehen oder Abspielen heraus. Ergebnisse
    bleiben gespeichert (MediaStudio) und stehen für alle Browser gleich da. *@
@@ -226,7 +227,7 @@
         else if (r.Kind is MediaKind.Sound or MediaKind.Speech)
         {
             <article class="mg-snd" @key="r.Id">
-                <div class="mg-hd"><button class="mg-open" @onclick="() => Show(r, r.Files[0])"><MediaKindIcon Kind="r.Kind" /><span><b>@NameOf(r)</b><small class="clip">@r.ModelName · @TimeOf(r)</small></span><Icon Name="right" /></button>
+                <div class="mg-hd"><button class="mg-open" @onclick="() => Open(r, r.Files[0])"><MediaKindIcon Kind="r.Kind" /><span><b>@NameOf(r)</b><small class="clip">@r.ModelName · @TimeOf(r)</small></span><Icon Name="right" /></button>
                     <button class="mg-re" title="@Strings.MediaReuseTip" @onclick="() => Reuse(r)">@Strings.MediaReuse</button></div>
                 @if (r.Error.Length > 0) { <p class="small warn">@r.Error</p> }
                 @foreach (var v in r.Files) { <audio @key="v.File" controls preload="metadata" src="@r.UrlOf(v)" aria-label="@NameOf(r)"></audio> }
@@ -259,7 +260,7 @@
 @if (_big != null && Items is { Count: > 0 } items && items.FindIndex(x => (x.R.Id, x.V.File) == _big) is var at and >= 0)
 {
     <MediaView Items="items" At="at" Message="@_msg" Note="@_said" CanTemplate="TemplateModel != null" CanVideo="VideoModel != null"
-               OnShow="@(x => Show(x.R, x.V))" OnClose="@(() => { _big = null; _msg = ""; })" OnReuse="Reuse"
+               OnShow="@(x => Open(x.R, x.V))" OnClose="@(() => { _big = null; _msg = ""; })" OnReuse="Reuse"
                OnTemplate="@(x => TakeImage(x.Item1, x.Item2, TemplateModel!))" OnVideo="@(x => TakeImage(x.Item1, x.Item2, VideoModel!))"
                OnKeep="@(x => Keep(x.Item1, x.Item2))" OnDelete="Delete" OnDeleteOne="@(x => DeleteOne(x.Item1, x.Item2))" OnName="SaveName" />
 }
@@ -269,6 +270,8 @@
     // Die Auswahl des Modells, von der Prompt-Seite
     [Parameter] public RenderFragment? Target { get; set; }
     [Parameter] public EventCallback<string> OnModel { get; set; }   // ein anderes Modell wählen („Use again“)
+    [Parameter] public PromptEntry? Take { get; set; }   // ein früherer Auftrag aus der Liste „Recent“
+    [Parameter] public string? Show { get; set; }        // dieses Ergebnis gleich groß zeigen
 
     // Die erste ist die Vorgabe: die Größe, für die das Modell gemacht ist
     private static string[] Sizes(string family) => family switch
@@ -330,7 +333,7 @@
 
     private bool UsesImage => _q.Image.Length > 0 && (Model.TakesTemplate || Model.NeedsImage);
 
-    private void Show(MediaResult r, MediaVersion v)
+    private void Open(MediaResult r, MediaVersion v)
     {
         _big = (r.Id, v.File);
         _msg = _said = "";
@@ -352,7 +355,7 @@
     private RenderFragment Tile(MediaResult r, MediaVersion v, bool caption) => __builder =>
     {
         bool own = _from == (r.Id, v.File) && UsesImage;
-        <button @key="@(r.Id + v.File)" class="mg-t @(r.Request.Width != r.Request.Height ? "wide" : "") @(own ? "src" : "")" aria-label="@Strings.MediaOpen(NameOf(r))" @onclick="() => Show(r, v)">
+        <button @key="@(r.Id + v.File)" class="mg-t @(r.Request.Width != r.Request.Height ? "wide" : "") @(own ? "src" : "")" aria-label="@Strings.MediaOpen(NameOf(r))" @onclick="() => Open(r, v)">
             @if (r.Kind == MediaKind.Video) { <video muted playsinline preload="metadata" src="@(r.UrlOf(v) + "#t=0.1")"></video><span class="mg-play"><Icon Name="play" /></span> }
             else { <img src="@(!caption && r.Files.Count == 1 ? r.UrlOf(v) : r.ThumbUrlOf(v))" alt="" loading="lazy" /> }
             @if (own) { <span class="mg-mark">@Strings.MediaTemplateShortName</span> }
@@ -362,10 +365,9 @@
 
     // Die Einstellungen in einer Zeile
     private bool OwnSize => Model.EditsImages && _q.Image.Length > 0;   // das Ergebnis bekommt die Form der Vorlage
-    private string Summary => string.Join(" · ", new[]
-    {
-        OwnSize ? "" : Model.Kind is MediaKind.Video or MediaKind.Image ? $"{_q.Width} × {_q.Height}" : Model.Kind == MediaKind.Speech ? _q.Language : $"{_q.Seconds} s",
-    }.Where(s => s.Length > 0));
+    private string Summary => OwnSize ? "" : Main(Model.Kind, _q);
+    private static string Main(MediaKind kind, MediaRequest q) => kind is MediaKind.Video or MediaKind.Image ? $"{q.Width} × {q.Height}" : kind == MediaKind.Speech ? q.Language : $"{q.Seconds} s";
+    internal static string Settings(MediaKind kind, MediaRequest q) => Main(kind, q) + (q.Count > 1 ? " · " + Strings.MediaTimes(q.Count) : "");
 
     // Ohne Startbild oder Stimme geht es nicht los: dann gleich aufgeklappt zeigen
     private bool Missing => Model.Problem() != null || Model.NeedsImage && _q.Image.Length == 0 || Model.NeedsVoice && _q.VoiceId.Length == 0 && _q.RefAudio.Length == 0
@@ -389,6 +391,32 @@
     }
 
     protected override void OnParametersSet()
+    {
+        SetModel();
+        if (Take is { } t && t != _taken) { _taken = t; TakeEntry(t); }
+        if (Show is { Length: > 0 } id && id != _showed)
+        {
+            _showed = id;
+            if (Studio.Results.FirstOrDefault(r => r.Id == id) is { Status: "done", Files.Count: > 0 } r) Open(r, r.Files[0]);
+        }
+    }
+
+    private PromptEntry? _taken;
+    private string _showed = "";
+
+    // Ein früherer Auftrag: Vorlage und Stimmprobe kommen aus seinem Ergebnis, solange es das noch gibt
+    private void TakeEntry(PromptEntry e)
+    {
+        if (_q.Text.Trim().Length > 0 || _q.Image.Length > 0) Remember();
+        var result = Studio.Results.FirstOrDefault(r => r.Id == e.ResultId);
+        _big = null;
+        _msg = "";
+        Fill(e.Media!, result, Model.Id);
+        bool lost = result == null && e.Media!.Image.Length + e.Media.RefAudio.Length > 0;
+        _note = lost ? Strings.MediaReuseLost : Strings.MediaReuseNote;
+    }
+
+    private void SetModel()
     {
         if (_modelId == Model.Id) return;
         _modelId = Model.Id;
@@ -481,6 +509,9 @@
         _memory = !r.Ok && Studio.OnlyMemoryMissing(q);
         _loadAsked = false;
         _opts = !r.Ok && !_memory && Missing;
+        if (!r.Ok) return;
+        q.IgnoreMemory = false;
+        History.Add(new PromptEntry { When = DateTime.Now, Target = MediaStudio.TargetPrefix + q.ModelId, TargetName = Model.Name, Text = q.Text.Trim(), Kind = Model.Kind, Media = q, ResultId = r.Data ?? "" });
     }
 
     private async Task Load(bool ignoreMemory)
@@ -521,23 +552,30 @@
     private async Task Reuse(MediaResult r)
     {
         Remember();
-        _q = r.Request.Copy();
-        _q.Count = Math.Max(1, _q.Count);
         _msg = "";
         _note = Strings.MediaReuseNote;
         _big = null;
-        _from = default;
-        _q.Seed = -1;
-        // Das Modell des Ergebnisses, solange es noch gespeichert ist; _modelId zuerst, sonst setzt der Wechsel das Formular zurück
-        if (Studio.Models.All(m => m.Id != _q.ModelId)) _q.ModelId = Model.Id;
-        _modelId = _q.ModelId;
-        if (_q.ModelId == Model.Id) FitSize();
-        if (Studio.Voices.All(v => v.Id != _q.VoiceId)) _q.VoiceId = "";
-        foreach (var (field, file) in new[] { ("image", r.Request.Image), ("end", r.Request.Loop ? "" : r.Request.EndImage), ("ref", r.Request.RefAudio) })
-            Set(field, Studio.TakeBack(r, file), Strings.MediaFromResult(TimeOf(r)));
+        // Das Modell des Ergebnisses, solange es noch gespeichert ist
+        Fill(r.Request, r, Studio.Models.Any(m => m.Id == r.Request.ModelId) ? r.Request.ModelId : Model.Id);
         if (_q.ModelId != Model.Id) await OnModel.InvokeAsync(_q.ModelId);
         _opts = Missing;
         await ToTop();
+    }
+
+    // Einen früheren Auftrag ins Formular. r: sein Ergebnis mit den Dateien dazu, null = die Dateien fehlen
+    private void Fill(MediaRequest q, MediaResult? r, string modelId)
+    {
+        _q = q.Copy();
+        _q.Count = Math.Clamp(_q.Count, 1, MediaStudio.MaxCount);
+        _q.Seed = -1;
+        _from = default;
+        _q.ModelId = _modelId = modelId;   // _modelId zuerst, sonst setzt der Wechsel das Formular zurück
+        if (modelId == Model.Id) FitSize();
+        if (Studio.Voices.All(v => v.Id != _q.VoiceId)) _q.VoiceId = "";
+        // Die Namen der Dateien stehen im Ergebnis, nicht im Auftrag aus der Liste
+        foreach (var (field, file) in new[] { ("image", r?.Request.Image), ("end", r?.Request.Loop == true ? "" : r?.Request.EndImage), ("ref", r?.Request.RefAudio) })
+            Set(field, r == null ? "" : Studio.TakeBack(r, file ?? ""), r == null ? "" : Strings.MediaFromResult(TimeOf(r)));
+        _opts = Missing;
     }
 
     // Ein fertiges Bild als Startbild fürs Video oder als Vorlage für ein neues Bild
