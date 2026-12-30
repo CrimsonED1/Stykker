@@ -187,6 +187,44 @@ def ming_graph(name, seed):
     }
 
 
+# Fixed by the makers: these eight steps are what the Turbo version was trained on
+QWEN_SIGMAS = "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0"
+
+
+def qwen_image_graph(name, seed, images):
+    """Qwen-Image 2.1 Turbo in ComfyUI's API form. images: files in ComfyUI's input folder; the first one is changed, the others help."""
+    def n(kind, **inputs):
+        return {"class_type": kind, "inputs": inputs}
+    text = REQ["text"]
+    if REQ.get("transparent"):
+        text = f"This is an RGBA format image with transparency. {text.rstrip('. ')}. The image has an alpha channel and a transparent background."
+    g = {
+        "unet": n("UNETLoader", unet_name=os.path.basename(MODEL["modelPath"]), weight_dtype="default"),
+        "clip": n("CLIPLoader", clip_name=os.path.basename(MODEL["textEncoder"]), type="qwen_image", device="default"),
+        "vae": n("VAELoader", vae_name=os.path.basename(MODEL["vae"])),
+        "pos": n("TextEncodeQwenImage21", clip=["clip", 0], vae=["vae", 0], prompt=text, negative_prompt="", resolution=1024),
+        "cache": n("QwenImage21Cache", model=["unet", 0], device="auto", dtype="default"),
+        "guide": n("CFGGuider", model=["cache", 0], positive=["pos", 0], negative=["pos", 1], cfg=1.0),
+        "sigmas": n("ManualSigmas", sigmas=QWEN_SIGMAS),
+        "sampler": n("KSamplerSelect", sampler_name="euler"),
+        "noise": n("RandomNoise", noise_seed=seed),
+        "empty": n("EmptyLatentImage", width=REQ["width"], height=REQ["height"], batch_size=1),
+        "sample": n("SamplerCustomAdvanced", noise=["noise", 0], guider=["guide", 0], sampler=["sampler", 0], sigmas=["sigmas", 0], latent_image=["empty", 0]),
+        "images": n("VAEDecode", samples=["sample", 0], vae=["vae", 0]),
+        "save": n("SaveImage", images=["images", 0], filename_prefix=name),
+    }
+    for i, file in enumerate(images, 1):
+        g[f"image{i}"] = n("LoadImage", image=file)
+        g["pos"]["inputs"][f"images.image_{i}"] = [f"image{i}", 0]
+    if images:  # any other size than the image's own would shift the picture
+        g["sample"]["inputs"]["latent_image"] = ["pos", 2]
+    return g
+
+
+def image_graph(name, seed, images):
+    return qwen_image_graph(name, seed, images) if MODEL["family"] == "qwen-image" else ming_graph(name, seed)
+
+
 def zimage():
     """One part after the other, each straight onto the card: together they fill the RAM of a 32 GB PC completely."""
     say(stage="loading")
@@ -357,12 +395,13 @@ def zimage_kept():
     return job
 
 
-def ming():
+def comfy_image():
     count = max(1, int(REQ.get("count", 1)))
-    comfyui([(ming_graph(f"part{n + 1}", SEED + n), f"part{n + 1}", "result.png" if count == 1 else f"result-{n + 1}.png", SEED + n) for n in range(count)])
+    images = [REQ[k] for k in ("image", "endImage") if REQ.get(k)]
+    comfyui([(image_graph(f"part{n + 1}", SEED + n, images), f"part{n + 1}", "result.png" if count == 1 else f"result-{n + 1}.png", SEED + n) for n in range(count)])
 
 
-def ming_kept():
+def comfy_image_kept():
     """ComfyUI keeps running and holds the model after the first job; its files come from its own folder."""
     folder, number = WORK, 0
     comfy = Comfy(folder)
@@ -373,7 +412,12 @@ def ming_kept():
         number += 1
         count = max(1, int(REQ.get("count", 1)))
         say(stage="generating")
-        comfy.run([(ming_graph(f"job{number}-{n + 1}", SEED + n), f"job{number}-{n + 1}", "result.png" if count == 1 else f"result-{n + 1}.png", SEED + n)
+        images = []
+        for key in ("image", "endImage"):  # ComfyUI only reads its own folder; a new name each time, or it would show the old picture
+            if REQ.get(key):
+                images.append(f"in{number}-{REQ[key]}")
+                shutil.copy(os.path.join(WORK, REQ[key]), os.path.join(folder, images[-1]))
+        comfy.run([(image_graph(f"job{number}-{n + 1}", SEED + n, images), f"job{number}-{n + 1}", "result.png" if count == 1 else f"result-{n + 1}.png", SEED + n)
                    for n in range(count)])
 
     return job
@@ -498,7 +542,8 @@ def keep():
     global WORK, REQ, SEED
     home = WORK
     say(stage="loading")
-    job = {"moss-sound": moss_kept, "qwen-voice-design": qwen, "qwen-voice-clone": qwen, "z-image": zimage_kept, "ming-image": ming_kept}[MODEL["family"]]()
+    job = {"moss-sound": moss_kept, "qwen-voice-design": qwen, "qwen-voice-clone": qwen, "z-image": zimage_kept, "ming-image": comfy_image_kept,
+           "qwen-image": comfy_image_kept}[MODEL["family"]]()
     say(loaded=True)
     while True:
         line = sys.stdin.buffer.readline()
@@ -531,7 +576,7 @@ try:
         keep()
     else:
         {"moss-sound": moss, "qwen-voice-design": qwen, "qwen-voice-clone": qwen, "wan-i2v": wan,
-         "z-image": zimage, "ming-image": ming}[MODEL["family"]]()
+         "z-image": zimage, "ming-image": comfy_image, "qwen-image": comfy_image}[MODEL["family"]]()
 except Exception as e:
     say(error=explain(e))
     sys.exit(1)

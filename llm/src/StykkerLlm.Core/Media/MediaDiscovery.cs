@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace StykkerLlm.Core;
 
-// Findet Bild-, Ton- und Videomodelle auf der Platte: Z-Image-Turbo, Ming-Image, MOSS-SoundEffect, Qwen3-TTS und Wan 2.2 (Bild zu Video), dazu das
+// Findet Bild-, Ton- und Videomodelle auf der Platte: Z-Image-Turbo, Ming-Image, Qwen-Image 2.1 Turbo, MOSS-SoundEffect, Qwen3-TTS und Wan 2.2 (Bild zu Video), dazu das
 // Python, das sie rechnen kann. Liest nur Ordner- und Dateinamen. Was nicht eindeutig ist, bleibt leer und lässt sich eintragen.
 public static class MediaDiscovery
 {
@@ -196,6 +196,17 @@ public static class MediaDiscovery
             {
                 Name = "Ming-Image Design" + (ming.Count > 1 ? $" ({Path.GetFileNameWithoutExtension(file)})" : ""), Family = MediaFamily.Ming, ModelPath = file,
                 TextEncoder = Weight(file, "ming_image", "ling"), Vae = Weight(file, "ming_image", "vae"), ComfyDir = comfy, Python = python,
+            });
+        }
+        // Nur die Turbo-Fassung: die große braucht andere Einstellungen. LoRA und ControlNet heißen ähnlich.
+        var qwen = f.Weights.Where(w => Path.GetFileName(w) is var n && n.StartsWith("qwen_image_2.1_turbo", StringComparison.OrdinalIgnoreCase) && !n.Contains("lora", StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var file in qwen)
+        {
+            var (comfy, python) = Comfy(file);
+            Add(new MediaModel
+            {
+                Name = "Qwen-Image 2.1 Turbo" + (qwen.Count > 1 ? $" ({Path.GetFileNameWithoutExtension(file)})" : ""), Family = MediaFamily.QwenImage, ModelPath = file,
+                TextEncoder = Weight(file, "qwen3vl_8b"), Vae = Weight(file, "qwen_image_2.1_vae"), ComfyDir = comfy, Python = python,
             });
         }
         return list;

@@ -125,6 +125,45 @@ public class N143_MediaTests
     }
 
     [TestMethod]
+    public void Find_QwenImage_OnAnotherDriveThanComfyUi()
+    {
+        var py = Env(new[] { "disk", "c", "bilder", "env-comfy" }, "torch");
+        foreach (var f in new[] { "main.py", "nodes.py" }) Touch("disk", "c", "bilder", "ComfyUI", f);
+        Touch("disk", "c", "bilder", "ComfyUI", "comfy", "a.py");
+        string At(string kind, string file) => Touch("disk", "e", "qwen-image-2.1", kind, file);
+        var unet = At("diffusion_models", "qwen_image_2.1_turbo_int8_convrot.safetensors");
+        At("diffusion_models", "qwen_image_2.1_int8_convrot.safetensors");
+        At("loras", "qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors");
+        var text = At("text_encoders", "qwen3vl_8b_int8_convrot.safetensors");
+        var vae = At("vae", "qwen_image_2.1_vae_bf16.safetensors");
+        var m = Find().Single();
+        Assert.AreEqual(("Qwen-Image 2.1 Turbo", MediaFamily.QwenImage, py, unet, text, vae), (m.Name, m.Family, m.Python, m.ModelPath, m.TextEncoder, m.Vae));
+        Assert.IsNull(m.Problem());
+        Assert.AreEqual((MediaKind.Image, true, true), (m.Kind, m.TakesTemplate, MediaFamily.CanKeep(m.Family)));
+    }
+
+    [TestMethod]
+    public async Task QwenImage_TakesASecondImageAndTransparency_OthersDoNot()
+    {
+        var s = Studio(Makes());
+        var q = Sound();
+        (q.Family, q.ModelPath, q.TextEncoder, q.Vae, q.ComfyDir) = (MediaFamily.QwenImage, Touch("unet"), Touch("te"), Touch("vae"), Path.GetDirectoryName(Touch("comfy", "main.py"))!);
+        var z = Sound();
+        z.Family = MediaFamily.ZImage;
+        s.SaveModel(q);
+        s.SaveModel(z);
+        async Task<string> Up() => (await s.SaveUploadAsync(new MemoryStream(new byte[] { 1 }), "t.png", audio: false))!;
+        async Task<MediaRequest> Run(MediaModel m, bool first) =>
+            (await Finish(s, new MediaRequest { ModelId = m.Id, Text = "x", Image = first ? await Up() : "", EndImage = await Up(), Transparent = true })).Request;
+        var r = await Run(q, true);
+        Assert.AreEqual(("start.png", "end.png", true), (r.Image, r.EndImage, r.Transparent));
+        r = await Run(q, false);
+        Assert.AreEqual(("", ""), (r.Image, r.EndImage), "ohne das erste Bild zählt das zweite nicht");
+        r = await Run(z, true);
+        Assert.AreEqual(("start.png", "", false), (r.Image, r.EndImage, r.Transparent));
+    }
+
+    [TestMethod]
     public async Task Images_KeepLargeSizes_AndTakeATemplateOnlyWhereItWorks()
     {
         var s = Studio(Versions());

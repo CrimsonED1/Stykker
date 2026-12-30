@@ -8,7 +8,7 @@ public static partial class Strings
     public const string SectionMedia = "IMAGE, SOUND AND VIDEO MODELS";
     public const string MediaGroup = "Images, sound and video", MediaTitle = "Image, sound and video models", MediaFind = "Find image, sound and video models";
     public const string MediaIntro = "Models that make images, sounds, speech or videos. They have no server: StykkerLLM starts one for each job and frees the graphics card afterwards. Saved models can be picked on the Prompt page.";
-    public const string MediaNoModels = "None saved yet. The search looks for Z-Image-Turbo, Ming-Image, MOSS-SoundEffect, Qwen3-TTS and Wan 2.2 on the drives of this PC and saves what it finds.";
+    public const string MediaNoModels = "None saved yet. The search looks for Z-Image-Turbo, Ming-Image, Qwen-Image 2.1 Turbo, MOSS-SoundEffect, Qwen3-TTS and Wan 2.2 on the drives of this PC and saves what it finds.";
     public const string MediaSearching = "Searching the drives, up to two minutes …", MediaNothingNew = "No new image, sound or video models found.";
     public static string MediaFoundNew(int n) => n == 1 ? "1 model found and saved." : $"{n} models found and saved.";
     public static string MediaFindResult(int added, int completed, bool timedOut)
@@ -74,6 +74,11 @@ public static partial class Strings
     public const string MediaEmpty = "Describe an image, a sound, a sentence or a scene. Results appear here and stay saved.";
     public const string MediaInputImage = "Describe the image, in English works best … (Ctrl+Enter starts)";
     public const string MediaTemplate = "Template image (optional)", MediaTemplateHint = "It is cropped to the size below. A change of 40 % keeps the shapes, 70 % makes something clearly different.", MediaTemplateRemove = "Without a template";
+    public const string MediaEditImage = "Image to change (optional)", MediaEditImage2 = "Second image (optional)";
+    public const string MediaEditHint = "Say what should change, for example: \"Change the background to a beach\". The result keeps the shape of the image.";
+    public const string MediaEditHint2 = "In the text, the images are <image1> and <image2>.";
+    public const string MediaTransparent = "Transparent background";
+    public const string MediaQwenHint = "Good at text in the image and at changing images.";
     public const string MediaStrengthTip = "Low keeps the shapes of the template, high only its rough layout";
     public static string MediaStrength(double s) => $"Change: {(s * 100).ToString("0", CultureInfo.InvariantCulture)} %";
     public const string MediaToVideo = "Make a video", MediaToVideoTip = "Take this image as the start image of a video", MediaToTemplate = "Use as template", MediaToTemplateTip = "Make a new image from this one";

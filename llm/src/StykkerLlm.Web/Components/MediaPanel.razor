@@ -61,23 +61,34 @@
         }
         @if (Model.TakesTemplate)
         {
-            <label for="md-img">@Strings.MediaTemplate</label>
+            <label for="md-img">@(Model.EditsImages ? Strings.MediaEditImage : Strings.MediaTemplate)</label>
             <InputFile id="md-img" accept=".png,.jpg,.jpeg,.webp" OnChange="@(e => Upload(e, "image"))" />
             @Loaded("image")
             @if (_q.Image.Length > 0)
             {
-                <p class="muted small">@Strings.MediaTemplateHint <button @onclick="@(() => Set("image", "", ""))">@Strings.MediaTemplateRemove</button></p>
+                <p class="muted small">@(Model.EditsImages ? Strings.MediaEditHint : Strings.MediaTemplateHint) <button @onclick="@(() => { Set("image", "", ""); Set("end", "", ""); })">@Strings.MediaTemplateRemove</button></p>
+                @if (Model.EditsImages)
+                {
+                    <label for="md-end">@Strings.MediaEditImage2</label>
+                    <InputFile id="md-end" accept=".png,.jpg,.jpeg,.webp" OnChange="@(e => Upload(e, "end"))" />
+                    @Loaded("end")
+                    @if (_q.EndImage.Length > 0) { <p class="muted small">@Strings.MediaEditHint2</p> }
+                }
+                else
+                {
                 <label for="md-strength" title="@Strings.MediaStrengthTip">@Strings.MediaStrength(_q.Strength)</label>
                 <input id="md-strength" type="range" min="0.1" max="0.95" step="0.05" title="@Strings.MediaStrengthTip" @bind="_q.Strength" @bind:event="oninput" @bind:culture="CultureInfo.InvariantCulture" />
+                }
             }
         }
-        @if (Model.Kind is MediaKind.Video or MediaKind.Image)
+        @if (Model.EditsImages) { <label class="media-check"><input type="checkbox" @bind="_q.Transparent" /> @Strings.MediaTransparent</label> }
+        @if (Model.Kind is MediaKind.Video or MediaKind.Image && !OwnSize)
         {
             <label for="md-size">@Strings.MediaSize</label>
             <select id="md-size" @bind="Size">
                 @foreach (var s in Sizes(Model.Family)) { <option value="@s">@s.Replace("x", " × ")</option> }
             </select>
-            @if (Model.Kind == MediaKind.Image) { <p class="muted small">@(Model.Family == MediaFamily.Ming ? Strings.MediaMingHint : Strings.MediaZHint)</p> }
+            @if (Model.Kind == MediaKind.Image) { <p class="muted small">@(Model.Family switch { MediaFamily.Ming => Strings.MediaMingHint, MediaFamily.QwenImage => Strings.MediaQwenHint, _ => Strings.MediaZHint })</p> }
         }
         @if (Model.Kind == MediaKind.Speech)
         {
@@ -266,6 +277,7 @@
     private static string[] Sizes(string family) => family switch
     {
         MediaFamily.Ming => new[] { "2048x2048", "2560x1440", "1440x2560", "1024x1024" },
+        MediaFamily.QwenImage => new[] { "1024x1024", "1344x768", "768x1344", "1536x1024", "1024x1536", "2048x2048", "2560x1440", "1440x2560" },
         MediaFamily.ZImage => new[] { "1024x1024", "1280x720", "720x1280", "1664x1024", "1024x1664", "2048x2048" },
         _ => new[] { "832x480", "480x832", "640x640", "960x960", "1280x720", "720x1280" },
     };
@@ -297,10 +309,11 @@
     };
 
     // Die Einstellungen in einer Zeile
+    private bool OwnSize => Model.EditsImages && _q.Image.Length > 0;   // das Ergebnis bekommt die Form der Vorlage
     private string Summary => string.Join(" · ", new[]
     {
         Model.Name,
-        Model.Kind is MediaKind.Video or MediaKind.Image ? $"{_q.Width} × {_q.Height}" : Model.Kind == MediaKind.Speech ? _q.Language : $"{_q.Seconds} s",
+        OwnSize ? "" : Model.Kind is MediaKind.Video or MediaKind.Image ? $"{_q.Width} × {_q.Height}" : Model.Kind == MediaKind.Speech ? _q.Language : $"{_q.Seconds} s",
         Model.Kind is MediaKind.Sound or MediaKind.Image && _q.Count > 1 ? $"{Strings.MediaCount}: {_q.Count}" : "",
         Model.TakesTemplate && _q.Image.Length > 0 ? Strings.MediaTemplateShort : "",
     }.Where(s => s.Length > 0));
@@ -423,10 +436,10 @@
     private async Task TakeImage(MediaResult r, MediaVersion v, MediaModel target)
     {
         bool video = target.NeedsImage;
-        _q = new MediaRequest { ModelId = target.Id, Voice = _q.Voice, Text = video ? "" : r.Request.Text, Seconds = video ? 5 : 4 };
+        _q = new MediaRequest { ModelId = target.Id, Voice = _q.Voice, Text = video || target.EditsImages ? "" : r.Request.Text, Seconds = video ? 5 : 4 };
         _names.Clear();
         _msg = "";
-        _note = video ? Strings.MediaMotionHint : "";
+        _note = video ? Strings.MediaMotionHint : target.EditsImages ? Strings.MediaEditHint : "";
         // Das Seitenverhältnis des Bildes, so weit das Modell es kann; beim Video nur die kleinen Größen, die großen rechnen sehr lange
         double shape = (double)r.Request.Width / r.Request.Height;
         Size = Sizes(target.Family).Take(video ? 3 : 9).MinBy(s => { var p = s.Split('x'); return Math.Abs(Math.Log(double.Parse(p[0], CultureInfo.InvariantCulture) / double.Parse(p[1], CultureInfo.InvariantCulture) / shape)); })!;

@@ -13,13 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   was opened while everything else went on. They now follow every measurement; the same goes for pending device requests.
 
 ## Added
-- **Image, sound and video models:** *Models* and the monitor (below the saved profiles) find Z-Image-Turbo, Ming-Image, MOSS-SoundEffect, Qwen3-TTS (describe or
+- **Image, sound and video models:** *Models* and the monitor (below the saved profiles) find Z-Image-Turbo, Ming-Image, Qwen-Image 2.1 Turbo, MOSS-SoundEffect, Qwen3-TTS (describe or
   copy a voice) and Wan 2.2 (image to video) on the drives and save them. On the *Prompt* page they stand in the same
   list as the language models; results play right there, stay saved, can be downloaded or used again. One job at a time,
   with progress, *Stop* and a check of the free memory. The model's own Python runs only during the job, or stays with
   *Load* until *Unload* (or 15 minutes without a job), so that the next images, sounds or voices start right away.
   Each kind of model has its own symbol and colour. On phones the settings fold into one line and the buttons are large enough to tap. On the GPU list
-  they are named *Image*, *Sound* and *Video*. An image can be the template of the next one (Z-Image) or the start of a
+  they are named *Image*, *Sound* and *Video*. An image can be the template of the next one (Z-Image), be changed by words (Qwen-Image, also with a second image or a transparent background) or the start of a
   video. Up to four versions of an image or a sound in one go, voices saved under a name, videos that end on their start
   image, names and a filter for the results, and a browser alert when a video or a long job is finished.
 - **Load times:** the server card, the profile and the history show how long a model took to load, last start and longest of

@@ -10,29 +10,29 @@ public enum MediaKind { Image, Sound, Speech, Video }
 public static class MediaFamily
 {
     public const string MossSound = "moss-sound", QwenDesign = "qwen-voice-design", QwenClone = "qwen-voice-clone", WanImage = "wan-i2v",
-        ZImage = "z-image", Ming = "ming-image";
+        ZImage = "z-image", Ming = "ming-image", QwenImage = "qwen-image";
 
     public static MediaKind KindOf(string family) => family switch
     {
-        MossSound => MediaKind.Sound, WanImage => MediaKind.Video, ZImage or Ming => MediaKind.Image, _ => MediaKind.Speech,
+        MossSound => MediaKind.Sound, WanImage => MediaKind.Video, ZImage or Ming or QwenImage => MediaKind.Image, _ => MediaKind.Speech,
     };
 
     // Freier Grafikspeicher (GB), unter dem der Treiber auslagert und das Rechnen quälend langsam wird
-    public static double NeedGb(string family) => family switch { MossSound or WanImage => 11.5, ZImage or Ming => 13, _ => 6 };
+    public static double NeedGb(string family) => family switch { MossSound or WanImage => 11.5, ZImage or Ming => 13, QwenImage => 10.5, _ => 6 };
 
     // Rechnet über ComfyUI statt mit einem eigenen Paket
-    public static bool UsesComfy(string family) => family is WanImage or Ming;
+    public static bool UsesComfy(string family) => family is WanImage or Ming or QwenImage;
 
-    // Freier Arbeitsspeicher (GB): bei Wan und Ming liegen die Teile, die gerade nicht rechnen, dort. Bei Z-Image geht jede
+    // Freier Arbeitsspeicher (GB): bei Wan, Ming und Qwen-Image liegen die Teile, die gerade nicht rechnen, dort. Bei Z-Image geht jede
     // Modelldatei (bis 10 GB) auf dem Weg zur Karte hindurch.
-    public static double NeedRamGb(string family) => family switch { WanImage or Ming => 20, ZImage => 14, _ => 0 };
+    public static double NeedRamGb(string family) => family switch { WanImage or Ming => 20, ZImage or QwenImage => 14, _ => 0 };
 
     // Kann zwischen den Aufträgen geladen bleiben. Wan nicht: es füllt schon für einen Film fast den ganzen Arbeitsspeicher.
     public static bool CanKeep(string family) => family != WanImage;
 
     // Arbeitsspeicher und Auslagerungsdatei zusammen (GB, „Commit“). Geht er aus, stürzen auch andere Programme ab.
-    // Gemessen: Wan braucht 38, Ming 32, Z-Image 22.
-    public static double NeedCommitGb(string family) => family switch { WanImage => 38, Ming => 32, ZImage => 22, _ => 0 };
+    // Gemessen: Wan braucht 38, Ming 32, Z-Image 22. Qwen-Image ist aus den Dateigrößen (17 GB) geschätzt.
+    public static double NeedCommitGb(string family) => family switch { WanImage => 38, Ming => 32, ZImage or QwenImage => 22, _ => 0 };
 }
 
 // Ein gespeichertes Bild-, Ton- oder Videomodell (media-models.json). Es hat keinen Server: für jeden Auftrag startet StykkerLLM
@@ -43,11 +43,11 @@ public sealed class MediaModel
     public string Name { get; set; } = "";
     public string Family { get; set; } = "";
     public string Python { get; set; } = "";
-    // Ordner des Modells; bei Wan die Datei des „high noise“-Teils, bei Ming die Modelldatei
+    // Ordner des Modells; bei Wan die Datei des „high noise“-Teils, bei Ming und Qwen-Image die Modelldatei
     public string ModelPath { get; set; } = "";
     // Ordner, in denen Python zusätzlich nach Paketen sucht (mit ; getrennt), wenn das Paket nicht installiert ist
     public string ImportPaths { get; set; } = "";
-    // Nur Wan und Ming: der ComfyUI-Ordner und die übrigen Dateien
+    // Nur Wan, Ming und Qwen-Image: der ComfyUI-Ordner und die übrigen Dateien
     public string ComfyDir { get; set; } = "";
     public string LowNoise { get; set; } = "";
     public string LoraHigh { get; set; } = "";
@@ -63,7 +63,9 @@ public sealed class MediaModel
 
     [JsonIgnore] public MediaKind Kind => MediaFamily.KindOf(Family);
     [JsonIgnore] public bool NeedsImage => Family == MediaFamily.WanImage;
-    [JsonIgnore] public bool TakesTemplate => Family == MediaFamily.ZImage;   // ein Bild als Vorlage, freiwillig
+    [JsonIgnore] public bool TakesTemplate => Family is MediaFamily.ZImage or MediaFamily.QwenImage;   // ein Bild als Vorlage, freiwillig
+    // Mit Vorlage sagt der Text, was sich ändern soll („make the sky red“); eine zweite kann etwas beisteuern. Kann auch durchsichtige Bilder.
+    [JsonIgnore] public bool EditsImages => Family == MediaFamily.QwenImage;
     [JsonIgnore] public bool NeedsVoice => Family == MediaFamily.QwenClone;
 
     public MediaModel Copy() => (MediaModel)MemberwiseClone();
@@ -119,6 +121,7 @@ public sealed class MediaRequest
     public string VoiceId { get; set; } = "";     // gespeicherte Stimme statt RefAudio und RefText
     public bool Loop { get; set; }                // Video: das Startbild ist auch das Endbild
     public double Strength { get; set; } = 0.6;   // Vorlage: wie viel sich ändern darf, 0.1 bis 0.95
+    public bool Transparent { get; set; }         // Bild mit durchsichtigem Hintergrund
     public int Count { get; set; } = 1;           // Bilder und Geräusche: so viele Fassungen, das Modell lädt nur einmal
     public bool IgnoreMemory { get; set; }
 

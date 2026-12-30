@@ -311,6 +311,7 @@ public sealed partial class MediaStudio
             q.Count = m.Kind is MediaKind.Sound or MediaKind.Image ? Math.Clamp(q.Count, 1, MaxCount) : 1;
             q.Strength = Math.Clamp(q.Strength, 0.1, 0.95);
             q.Loop &= m.NeedsImage;
+            q.Transparent &= m.EditsImages;
             if (q.Seed < 0) q.Seed = Random.Shared.Next(1, int.MaxValue - MaxCount);
             q.Seconds = Math.Clamp(q.Seconds, 1, m.Kind == MediaKind.Video ? 5 : 30);
             q.Steps = Math.Clamp(q.Steps, 1, 200);
@@ -324,7 +325,7 @@ public sealed partial class MediaStudio
             dir = Path.Combine(_root, r.Id);
             Directory.CreateDirectory(dir);
             q.Image = m.NeedsImage || (m.TakesTemplate && Upload(q.Image) != null) ? Take(q.Image, dir, "start") : "";
-            q.EndImage = q.Loop ? q.Image : m.NeedsImage && Upload(q.EndImage) != null ? Take(q.EndImage, dir, "end") : "";
+            q.EndImage = q.Loop ? q.Image : (m.NeedsImage || (m.EditsImages && q.Image.Length > 0)) && Upload(q.EndImage) != null ? Take(q.EndImage, dir, "end") : "";
             if (m.NeedsVoice && VoiceOf(q.VoiceId) is { } voice)
             {
                 q.RefText = voice.Text;
