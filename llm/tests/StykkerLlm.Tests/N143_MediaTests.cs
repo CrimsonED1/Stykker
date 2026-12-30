@@ -29,13 +29,17 @@ public class N143_MediaTests
     private IReadOnlyList<MediaModel> Find() => MediaDiscovery.Find(new[] { Path.Combine(_dir, "disk") }, TimeSpan.FromSeconds(30));
 
     [TestMethod]
-    [DataRow(0, 4, 0, 0)]
-    [DataRow(15, 4, 0, 60)]
-    [DataRow(65, 4, 2, 60)]
-    [DataRow(50, 4, 1, 99)]    // fertig gerechnet, die Datei kommt noch
-    [DataRow(40, 1, 0, 40)]
-    public void The_progress_of_a_job_is_split_into_its_images(int percent, int count, int ready, int part) =>
-        Assert.AreEqual(part, MediaStudio.PartOf(percent, count, ready));
+    [DataRow(0, 4, 0, 0, 0)]
+    [DataRow(15, 4, 0, 0, 60)]
+    [DataRow(65, 4, 2, 2, 60)]
+    [DataRow(65, 4, 0, 2, 60)]    // Z-Image schreibt alle Dateien erst am Ende
+    [DataRow(99, 4, 0, 3, 96)]
+    [DataRow(25, 4, 1, 1, 0)]     // Ming und Qwen melden nur zwischen den Bildern
+    [DataRow(33, 3, 1, 1, 0)]
+    [DataRow(99, 4, 4, 3, 96)]
+    [DataRow(40, 1, 0, 0, 40)]
+    public void The_progress_of_a_job_is_split_into_its_images(int percent, int count, int ready, int at, int part) =>
+        Assert.AreEqual((at, part), MediaStudio.Progress(percent, count, ready));
 
     [TestMethod]
     public void Find_Speech_PicksThePythonThatHasThePackage()
@@ -291,6 +295,7 @@ public class N143_MediaTests
         var up = (await again.SaveUploadAsync(new MemoryStream(new byte[] { 1 }), "t.jpg", audio: false))!;
         Assert.AreEqual("/media/uploads/" + up, MediaStudio.UploadUrl(up));
         Assert.IsNotNull(again.FileOf("uploads", up));
+        Assert.IsTrue(again.HasUpload(up) && !again.HasUpload("") && !again.HasUpload("../m.jpg"));
         Assert.AreEqual("image/jpeg", MediaStudio.ContentType(up));
         Assert.IsNull(again.FileOf("uploads", "../" + r.Id + "/result.wav"));
         Assert.IsNull(again.FileOf("uploads", null));
@@ -386,6 +391,31 @@ public class N143_MediaTests
         Assert.IsNull(again.FileOf(r.Id, "result-1.wav"));
         Assert.AreEqual("Tür- auf.wav", again.DownloadName(r.Id, "result-3.wav"));
         Assert.AreEqual(1, Directory.GetFiles(Path.Combine(_dir, "data", "media", r.Id), "*.wav").Length);
+    }
+
+    [TestMethod]
+    public async Task One_of_several_versions_can_be_deleted_with_its_preview()
+    {
+        var s = Studio(Versions());
+        var m = Sound();
+        s.SaveModel(m);
+        var r = await Finish(s, new MediaRequest { ModelId = m.Id, Text = "x", Seed = 7, Count = 3 });
+        var dir = Path.Combine(_dir, "data", "media", r.Id);
+        File.WriteAllText(Path.Combine(dir, "result-1.thumb.webp"), "klein");
+        Assert.AreEqual("result-1.thumb.webp", Path.GetFileName(s.ThumbOf(r.Id, "result-1.wav")));
+        Assert.AreEqual("result-2.wav", Path.GetFileName(s.ThumbOf(r.Id, "result-2.wav")), "ohne Vorschau die Datei selbst");
+        Assert.IsNull(s.ThumbOf(r.Id, "result-1.thumb.webp"));
+
+        Assert.IsFalse(s.DeleteVersion(r.Id, "job.json"));
+        Assert.IsTrue(s.DeleteVersion(r.Id, "result-1.wav"));
+        Assert.IsFalse(File.Exists(Path.Combine(dir, "result-1.wav")) || File.Exists(Path.Combine(dir, "result-1.thumb.webp")));
+        var again = Studio(Versions()).Results.Single();
+        Assert.AreEqual((2, "result-2.wav"), (again.Files.Count, again.File));
+
+        Assert.IsTrue(s.DeleteVersion(r.Id, "result-3.wav"));
+        again = Studio(Versions()).Results.Single();
+        Assert.AreEqual((1, "result-2.wav", 8L, 3), (again.Files.Count, again.File, again.Request.Seed, again.Request.Count));
+        Assert.IsFalse(s.DeleteVersion(r.Id, "result-2.wav"), "die letzte geht mit dem ganzen Ergebnis");
     }
 
     [TestMethod]

@@ -20,7 +20,37 @@ if os.path.isdir(_cache):
     os.environ["HF_HOME"] = _cache
 
 
+def thumb(path):
+    """A small preview beside the picture, for the gallery. Without Pillow the page shows the picture itself."""
+    small = os.path.splitext(path)[0] + ".thumb.webp"
+    if os.path.exists(small):
+        return
+    try:
+        from PIL import Image
+        with Image.open(path) as picture:
+            picture.thumbnail((512, 512))
+            picture.save(small + ".part", "WEBP", quality=80)
+        os.replace(small + ".part", small)
+    except Exception as e:
+        print(f"no preview for {path}: {e}", file=sys.stderr)
+
+
+def old_thumbs():
+    """Previews for pictures from before there were any, a few per job."""
+    if MODEL["family"] not in ("z-image", "ming-image", "qwen-image"):
+        return
+    with contextlib.suppress(OSError):
+        root = os.path.dirname(WORK)
+        missing = [os.path.join(root, d, f) for d in sorted(os.listdir(root), reverse=True) if os.path.isfile(os.path.join(root, d, "result.json"))
+                   for f in os.listdir(os.path.join(root, d)) if f.startswith("result") and f.endswith(".png")
+                   and not os.path.exists(os.path.join(root, d, f[:-4] + ".thumb.webp"))]
+        for path in missing[:24]:
+            thumb(path)
+
+
 def say(**kw):
+    if str(kw.get("file", "")).endswith(".png"):
+        thumb(os.path.join(WORK, kw["file"]))
     print(json.dumps(kw), flush=True)
     check_stop()
 
@@ -572,6 +602,7 @@ def keep():
             gc.collect()
             sys.modules["torch"].cuda.empty_cache()
         say(**end)
+        old_thumbs()
 
 
 try:
@@ -580,6 +611,7 @@ try:
     else:
         {"moss-sound": moss, "qwen-voice-design": qwen, "qwen-voice-clone": qwen, "wan-i2v": wan,
          "z-image": zimage, "ming-image": comfy_image, "qwen-image": comfy_image}[MODEL["family"]]()
+        old_thumbs()
 except Exception as e:
     say(error=explain(e))
     sys.exit(1)

@@ -178,6 +178,12 @@ public sealed partial class MediaStudio
         return File.Exists(path) ? path : null;
     }
 
+    // Das kleine Vorschaubild, das media_run.py neben jedes Bild legt; ohne eines das Bild selbst
+    public string? ThumbOf(string? id, string? file) =>
+        FileOf(id, file) is { } path ? File.Exists(ThumbPath(path)) ? ThumbPath(path) : path : null;
+
+    private static string ThumbPath(string path) => Path.ChangeExtension(path, ".thumb.webp");
+
     public static string ContentType(string file) => Path.GetExtension(file).ToLowerInvariant() switch
     {
         ".wav" => "audio/wav", ".mp3" => "audio/mpeg", ".flac" => "audio/flac", ".ogg" => "audio/ogg", ".mp4" => "video/mp4", ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".webp" => "image/webp", _ => "application/octet-stream",
@@ -247,8 +253,17 @@ public sealed partial class MediaStudio
     // Unter dieser Adresse zeigt die Prompt-Seite die Vorschau einer Vorlage (der Name ist zufällig und nur ihr bekannt)
     public static string UploadUrl(string name) => $"/media/{UploadsDir}/{name}";
 
-    // Der Fortschritt gilt für alle Bilder zusammen: der Anteil am gerade entstehenden, 0 bis 99
-    public static int PartOf(int percent, int count, int ready) => Math.Clamp(percent * Math.Max(1, count) - 100 * ready, 0, 99);
+    // Der Fortschritt gilt für alle Bilder zusammen: das wievielte gerade entsteht (ab 0) und sein Anteil, 0 bis 99.
+    // Manche Modelle rechnen erst alle und schreiben die Dateien am Ende, darum zählen nicht nur die fertigen Dateien.
+    public static (int At, int Part) Progress(int percent, int count, int ready)
+    {
+        count = Math.Max(1, count);
+        int at = Math.Clamp(Math.Max(ready, percent * count / 100), 0, count - 1);
+        return (at, Math.Clamp(percent * count - 100 * at, 0, 99));
+    }
+
+    // Ist die Datei einer Vorlage noch da? Alte räumt SaveUploadAsync weg.
+    public bool HasUpload(string name) => name.Length > 0 && Upload(name) != null;
 
     private string? Upload(string name) =>
         UploadPattern().IsMatch(name) && Path.Combine(_root, UploadsDir, name) is var p && File.Exists(p) ? p : null;

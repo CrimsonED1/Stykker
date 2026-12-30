@@ -1,3 +1,4 @@
+@using System.Text.Json
 @implements IDisposable
 @inject MediaStudio Studio
 @inject WebActions Web
@@ -137,12 +138,12 @@
         @if (Model.Kind is MediaKind.Sound or MediaKind.Image)
         {
             <div class="media-count" role="group" aria-label="@Strings.MediaCountOf(Model.Kind)" title="@Strings.MediaCountTip">
-                <div class="mc-hd"><b>@(live is { } l && l.Result.Request.Count > 1 ? Strings.MediaLiveOf(Math.Min(l.Result.Files.Count + 1, l.Result.Request.Count), l.Result.Request.Count) : Strings.MediaCountOf(Model.Kind))</b></div>
+                <div class="mc-hd"><b>@(live is { } l && l.Result.Request.Count > 1 ? Strings.MediaLiveOf(LiveAt.At + 1, l.Result.Request.Count) : Strings.MediaCountOf(Model.Kind))</b></div>
                 <div class="mc-row">
                     @for (int i = 1; i <= MediaStudio.MaxCount; i++)
                     {
                         int n = i;
-                        <button class="@CountClass(n)" style="@(live != null && n == live.Result.Files.Count + 1 ? $"--f:{LivePart ?? 0}%" : null)" aria-pressed="@(n == _q.Count ? "true" : "false")" disabled="@(live != null)" @onclick="() => _q.Count = n">@n</button>
+                        <button class="@CountClass(n)" style="@(live != null && n == LiveAt.At + 1 ? $"--f:{LiveAt.Part}%" : null)" aria-pressed="@(n == _q.Count ? "true" : "false")" disabled="@(live != null)" @onclick="() => _q.Count = n">@n</button>
                     }
                 </div>
             </div>
@@ -150,7 +151,7 @@
         <div class="media-go" id="md-go">
             <button class="media-mod" aria-expanded="@(_opts ? "true" : "false")" title="@Strings.MediaOptsShow" @onclick="() => _opts = !_opts"><MediaKindIcon Kind="Model.Kind" /><span><span class="clip">@Model.Name</span><small class="clip">@Summary</small></span><Icon Name="@(_opts ? "x" : "chev")" /></button>
             @if (loaded == null && live == null && MediaFamily.CanKeep(Model.Family)) { <button title="@Strings.MediaLoadTip" disabled="@(Model.Problem() != null)" @onclick="() => Load(false)">@Strings.MediaLoad</button> }
-            @if (loaded != null && live == null) { <button disabled="@(!loaded.Ready)" @onclick="Unload">@Strings.MediaUnload</button> }
+            @if (loaded != null && live == null) { <button @onclick="Unload">@Strings.MediaUnload</button> }
             @CreateButton
         </div>
         @if (_msg.Length > 0 && live == null && _memory) { <button @onclick="() => _loadAsked ? Load(true) : Create(true)">@Strings.MediaAnyway</button> }
@@ -196,8 +197,9 @@
         <div class="mg-run n@(total)" style="@RunStyle(total)">
             @for (int i = 0; i < total; i++)
             {
-                if (i < ready) { <a class="mg-t" href="@run.Result.UrlOf(run.Result.Files[i])" target="_blank" rel="noopener"><img src="@run.Result.UrlOf(run.Result.Files[i])" alt="@Strings.MediaVersion(i + 1)" /></a> }
-                else if (i == ready) { <div class="mg-t busy" style="--f:@(LivePart ?? 0)%"><span>@(LivePart is int part ? part + " %" : Strings.MediaStage(run.Stage) + " …")</span></div> }
+                if (i < ready) { <a class="mg-t" href="@run.Result.UrlOf(run.Result.Files[i])" target="_blank" rel="noopener"><img src="@run.Result.ThumbUrlOf(run.Result.Files[i])" alt="@Strings.MediaVersion(i + 1)" /></a> }
+                else if (i < LiveAt.At) { <div class="mg-t busy" style="--f:100%"><span class="mg-say">@Strings.MediaDrawn …</span></div> }
+                else if (i == LiveAt.At) { <div class="mg-t busy" style="--f:@(LiveAt.Part)%"><span class="@(LiveAt.Part > 0 ? "" : "mg-say")">@(LiveAt.Part > 0 ? LiveAt.Part + " %" : Strings.MediaStage(run.Stage) + " …")</span></div> }
                 else { <div class="mg-t wait"><span>@Strings.MediaWaiting</span></div> }
             }
         </div>
@@ -205,6 +207,7 @@
             <b class="mg-sec">@Strings.MediaTime((DateTime.Now - run.Result.Created).TotalSeconds)</b>
             <small>@Strings.MediaTypical(Studio.TypicalSeconds(run.Result.Request.ModelId, total, run.Result.Kept))</small>
             <p>@run.Result.Request.Text</p>
+            <button class="mg-re" title="@Strings.MediaReuseTip" @onclick="() => Reuse(run.Result)">@Strings.MediaReuse</button>
         </div>
     }
     @{ bool first = live == null; }
@@ -223,8 +226,9 @@
         else if (r.Kind is MediaKind.Sound or MediaKind.Speech)
         {
             <article class="mg-snd" @key="r.Id">
-                <div class="mg-hd"><button class="mg-open" @onclick="() => _big = (r.Id, r.Files[0].File)"><MediaKindIcon Kind="r.Kind" /><span><b>@NameOf(r)</b><small class="clip">@r.ModelName · @TimeOf(r)</small></span><Icon Name="right" /></button>
+                <div class="mg-hd"><button class="mg-open" @onclick="() => Show(r, r.Files[0])"><MediaKindIcon Kind="r.Kind" /><span><b>@NameOf(r)</b><small class="clip">@r.ModelName · @TimeOf(r)</small></span><Icon Name="right" /></button>
                     <button class="mg-re" title="@Strings.MediaReuseTip" @onclick="() => Reuse(r)">@Strings.MediaReuse</button></div>
+                @if (r.Error.Length > 0) { <p class="small warn">@r.Error</p> }
                 @foreach (var v in r.Files) { <audio @key="v.File" controls preload="metadata" src="@r.UrlOf(v)" aria-label="@NameOf(r)"></audio> }
             </article>
         }
@@ -246,7 +250,7 @@
 @* Am Handy, sobald die Eingabe weggescrollt ist (ui.js setzt html[data-md-away]): Text antippen springt nach oben *@
 <div class="media-mini">
     <button class="mm-text" onclick="stykkerScrollTo('md-text')">
-        @if (_q.Image.Length > 0) { <img src="@MediaStudio.UploadUrl(_q.Image)" alt="" /> }
+        @if (UsesImage) { <img src="@MediaStudio.UploadUrl(_q.Image)" alt="" /> }
         <span><span class="clip">@(_q.Text.Trim().Length > 0 ? _q.Text : Strings.MediaInputShort)</span><small class="clip">@(Model.TakesTemplate && !Model.EditsImages && _q.Image.Length > 0 ? Strings.MediaPercent(_q.Strength) + " · " : "")@Model.Name</small></span>
     </button>
     @CreateButton
@@ -254,10 +258,10 @@
 
 @if (_big != null && Items is { Count: > 0 } items && items.FindIndex(x => (x.R.Id, x.V.File) == _big) is var at and >= 0)
 {
-    <MediaView Items="items" At="at" Message="@_msg" CanTemplate="TemplateModel != null" CanVideo="VideoModel != null"
-               OnShow="@(x => { _big = (x.R.Id, x.V.File); _msg = ""; })" OnClose="@(() => { _big = null; _msg = ""; })" OnReuse="Reuse"
+    <MediaView Items="items" At="at" Message="@_msg" Note="@_said" CanTemplate="TemplateModel != null" CanVideo="VideoModel != null"
+               OnShow="@(x => Show(x.R, x.V))" OnClose="@(() => { _big = null; _msg = ""; })" OnReuse="Reuse"
                OnTemplate="@(x => TakeImage(x.Item1, x.Item2, TemplateModel!))" OnVideo="@(x => TakeImage(x.Item1, x.Item2, VideoModel!))"
-               OnKeep="@(x => Keep(x.Item1, x.Item2))" OnDelete="Delete" OnName="SaveName" />
+               OnKeep="@(x => Keep(x.Item1, x.Item2))" OnDelete="Delete" OnDeleteOne="@(x => DeleteOne(x.Item1, x.Item2))" OnName="SaveName" />
 }
 
 @code {
@@ -287,8 +291,10 @@
     private (string Id, string File) _from;         // aus welchem Ergebnis die Vorlage stammt
     private (MediaRequest Q, Dictionary<string, string> Names, (string, string) From)? _undo;   // das Formular vor „Reuse prompt“ oder „Use this image“
     private string _voiceName = "";
-    private bool _uploading, _memory, _loadAsked, _opts, _search;   // _opts: Einstellungen am Handy aufgeklappt
+    private bool _uploading, _memory, _loadAsked, _opts, _search, _restored;   // _opts: Einstellungen am Handy aufgeklappt
     private int _show = 24;
+    private string _said = "", _draft = "";   // Meldung in der Großansicht; der zuletzt gesicherte Entwurf
+    private CancellationTokenSource? _saving;
     private Timer? _clock;
 
     private MediaLive? live => Studio.Current;
@@ -319,14 +325,22 @@
 
     private string LiveTime => live == null ? "" : Strings.MediaElapsed(DateTime.Now - live.Result.Created, Studio.TypicalSeconds(live.Result.Request.ModelId, live.Result.Request.Count, live.Result.Kept));
 
-    // Der Fortschritt gilt für den ganzen Auftrag; hier der Anteil am gerade entstehenden Bild
-    private int? LivePart => live?.Percent is int p ? MediaStudio.PartOf(p, live.Result.Request.Count, live.Result.Files.Count) : null;
+    // Das wievielte Bild gerade entsteht und sein Anteil
+    private (int At, int Part) LiveAt => live is { } l ? MediaStudio.Progress(l.Percent ?? 0, l.Result.Request.Count, l.Result.Files.Count) : default;
+
+    private bool UsesImage => _q.Image.Length > 0 && (Model.TakesTemplate || Model.NeedsImage);
+
+    private void Show(MediaResult r, MediaVersion v)
+    {
+        _big = (r.Id, v.File);
+        _msg = _said = "";
+    }
 
     private string CountClass(int n)
     {
         if (live == null) return n == _q.Count ? "on sel" : n < _q.Count ? "on" : "";
         int ready = live.Result.Files.Count;
-        return n > live.Result.Request.Count ? "" : n <= ready ? "done" : n == ready + 1 ? "now" : "wait";
+        return n > live.Result.Request.Count ? "" : n <= ready ? "done" : n == LiveAt.At + 1 ? "now" : "wait";
     }
 
     private RenderFragment CreateButton => __builder =>
@@ -337,12 +351,12 @@
 
     private RenderFragment Tile(MediaResult r, MediaVersion v, bool caption) => __builder =>
     {
-        bool own = _from == (r.Id, v.File) && _q.Image.Length > 0;
-        <button @key="@(r.Id + v.File)" class="mg-t @(r.Request.Width != r.Request.Height ? "wide" : "") @(own ? "src" : "")" aria-label="@Strings.MediaOpen(NameOf(r))" @onclick="() => _big = (r.Id, v.File)">
+        bool own = _from == (r.Id, v.File) && UsesImage;
+        <button @key="@(r.Id + v.File)" class="mg-t @(r.Request.Width != r.Request.Height ? "wide" : "") @(own ? "src" : "")" aria-label="@Strings.MediaOpen(NameOf(r))" @onclick="() => Show(r, v)">
             @if (r.Kind == MediaKind.Video) { <video muted playsinline preload="metadata" src="@(r.UrlOf(v) + "#t=0.1")"></video><span class="mg-play"><Icon Name="play" /></span> }
-            else { <img src="@r.UrlOf(v)" alt="" loading="lazy" /> }
+            else { <img src="@(!caption && r.Files.Count == 1 ? r.UrlOf(v) : r.ThumbUrlOf(v))" alt="" loading="lazy" /> }
             @if (own) { <span class="mg-mark">@Strings.MediaTemplateShortName</span> }
-            @if (caption) { <span class="mg-cap"><span>@NameOf(r)</span><small>@TimeOf(r)</small></span> }
+            @if (caption) { <span class="mg-cap"><span>@NameOf(r)</span><small>@if (r.Error.Length > 0) { <Icon Name="warn" Title="@r.Error" /> } @TimeOf(r)</small></span> }
         </button>
     };
 
@@ -386,6 +400,56 @@
         FitSize();
     }
 
+    // Text, Vorlage und Einstellungen übersteht ein Neuladen: je Gerät im Browser gesichert, kurz nach der letzten Änderung
+    private sealed record Draft(MediaRequest Q, Dictionary<string, string> Names, string FromId, string FromFile);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                var saved = await JS.InvokeAsync<string>("stykkerDraft");
+                if (_q.Text.Length == 0 && _q.Image.Length == 0 && saved.Length > 0) Restore(saved);
+                _draft = saved;
+                _restored = true;
+                return;
+            }
+            if (!_restored) return;
+            var now = _q.Text.Trim().Length + _q.Image.Length + _q.RefAudio.Length == 0 ? "" : JsonSerializer.Serialize(new Draft(_q, _names, _from.Id ?? "", _from.File ?? ""));
+            if (now == _draft) return;
+            _draft = now;
+            _saving?.Cancel();
+            var mine = _saving = new CancellationTokenSource();
+            await Task.Delay(400, mine.Token);
+            await JS.InvokeVoidAsync("stykkerDraft", now);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or OperationCanceledException) { }
+    }
+
+    private void Restore(string saved)
+    {
+        try
+        {
+            if (JsonSerializer.Deserialize<Draft>(saved) is not { Q: { } q, Names: { } names } d) return;
+            q.ModelId = Model.Id;
+            q.Count = Math.Clamp(q.Count, 1, MediaStudio.MaxCount);
+            // Dateien, die es nicht mehr gibt, still weglassen
+            if (!Studio.HasUpload(q.Image)) { q.Image = ""; names.Remove("image"); }
+            if (!Studio.HasUpload(q.EndImage)) { q.EndImage = ""; names.Remove("end"); }
+            if (!Studio.HasUpload(q.RefAudio)) { q.RefAudio = ""; names.Remove("ref"); }
+            if (Studio.Voices.All(v => v.Id != q.VoiceId)) q.VoiceId = "";
+            _q = q;
+            _names.Clear();
+            foreach (var (field, name) in names) _names[field] = name;
+            _from = q.Image.Length > 0 && d.FromId.Length > 0 ? (d.FromId, d.FromFile) : default;
+            FitSize();
+            _opts = Missing;
+            StateHasChanged();
+        }
+        catch (JsonException) { }
+    }
+
     // Jedes Modell hat seine Größen
     private void FitSize()
     {
@@ -398,9 +462,6 @@
     {
         if (_names.TryGetValue(field, out var name)) { <p class="muted small"><Icon Name="r-ok" /> @name</p> }
     };
-
-    private RenderFragment ReuseButton(MediaResult r) =>
-        @<button class="ib quiet txt main" title="@Strings.MediaReuseTip" @onclick="() => Reuse(r)"><Icon Name="restart" />@Strings.MediaReuse</button>;
 
     private async Task Key(KeyboardEventArgs e)
     {
@@ -452,7 +513,7 @@
 
     private void Set(string field, string file, string shown)
     {
-        if (field == "image") { _q.Image = file; if (file.Length == 0 || _from != default) _from = default; } else if (field == "end") _q.EndImage = file; else _q.RefAudio = file;
+        if (field == "image") { _q.Image = file; _from = default; } else if (field == "end") _q.EndImage = file; else _q.RefAudio = file;
         if (file.Length > 0) _names[field] = shown; else _names.Remove(field);
     }
 
@@ -489,11 +550,11 @@
         _msg = "";
         _note = video ? Strings.MediaMotionHint : target.EditsImages ? Strings.MediaTemplateNoteEdit : Strings.MediaTemplateNote;
         _big = null;
-        _from = (r.Id, v.File);
         // Das Seitenverhältnis des Bildes, so weit das Modell es kann; beim Video nur die kleinen Größen, die großen rechnen sehr lange
         double shape = (double)r.Request.Width / r.Request.Height;
         Size = Sizes(target.Family).Take(video ? 3 : 9).MinBy(s => { var p = s.Split('x'); return Math.Abs(Math.Log(double.Parse(p[0], CultureInfo.InvariantCulture) / double.Parse(p[1], CultureInfo.InvariantCulture) / shape)); })!;
         Set("image", Studio.TakeBack(r, v.File), r.Name.Length > 0 ? r.Name : r.Files.Count > 1 ? Strings.MediaFromImage(r.Files.ToList().IndexOf(v) + 1, TimeOf(r)) : Strings.MediaFromResult(TimeOf(r)));
+        _from = (r.Id, v.File);
         _modelId = target.Id;
         if (target.Id != Model.Id) await OnModel.InvokeAsync(target.Id);
         _opts = false;
@@ -526,7 +587,7 @@
 
     private async Task Delete(MediaResult r)
     {
-        if (!await Ask.ConfirmAsync(Strings.MediaTitle, Strings.MediaDeleteAsk)) return;
+        if (!await Ask.ConfirmAsync(Strings.MediaTitle, r.Files.Count > 1 ? Strings.MediaDeleteAllAsk(r.Files.Count) : Strings.MediaDeleteAsk)) return;
         // Groß geöffnet: danach das nächste Ergebnis zeigen, sonst zurück zur Galerie
         var items = Items;
         int at = _big is { } b && b.Id == r.Id ? items.FindIndex(x => x.R.Id == r.Id) : -1;
@@ -534,6 +595,17 @@
         var result = await Run("media.delete", r.Id);
         if (result.Ok && at >= 0) _big = next is null ? null : (next.R.Id, next.V.File);
         _msg = result.Ok ? "" : result.Message;
+    }
+
+    // Eine von mehreren Fassungen; danach ihre Nachbarin zeigen
+    private async Task DeleteOne(MediaResult r, MediaVersion v)
+    {
+        var files = r.Files.ToList();
+        if (!await Ask.ConfirmAsync(Strings.MediaTitle, Strings.MediaDeleteOneAsk(files.Count - 1))) return;
+        int at = files.IndexOf(v);
+        var result = await Web.RunAsync(new ActionRequest { Action = "media.delete", Arg = r.Id, Values = { ["file"] = v.File } });
+        if (result.Ok) _big = (r.Id, files[at + 1 < files.Count ? at + 1 : at - 1].File);
+        Tell(result);
     }
 
     private async Task Keep(MediaResult r, MediaVersion v)
@@ -545,7 +617,8 @@
     private async Task<bool> SaveName(MediaResult r, bool voice, string name)
     {
         var result = await Web.RunAsync(new ActionRequest { Action = voice ? "media.voice.save" : "media.rename", Arg = r.Id, Values = { ["name"] = name } });
-        Tell(result, voice);
+        Tell(result);
+        _said = result.Ok && voice ? result.Message : "";
         return result.Ok;
     }
 
@@ -579,5 +652,6 @@
     {
         Studio.Changed -= Refresh;
         _clock?.Dispose();
+        _saving?.Cancel();
     }
 }

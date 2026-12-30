@@ -365,6 +365,7 @@ else
         set
         {
             _serverKey = value;
+            _ = RememberAsync(value);
             _proxyMsg = "";
             _session.Clear();
             _sessionB.Clear();   // im Vergleich laufen beide Gespräche gleich: neues Ziel, beide neu
@@ -375,6 +376,13 @@ else
             }
             else _session.Options.Model = Server is { } s ? PromptHarness.ModelFor(s) : "";
         }
+    }
+
+    // Die Wahl in der Adresse: ein Neuladen (am Telefon nach dem Sperren) landet beim selben Modell
+    private async Task RememberAsync(string value)
+    {
+        try { await JS.InvokeVoidAsync("stykkerQuery", "server", value); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { }
     }
 
     protected override void OnInitialized()

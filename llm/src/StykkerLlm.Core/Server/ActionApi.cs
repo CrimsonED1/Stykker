@@ -764,7 +764,9 @@ public static class ActionApi
                     return ctx.Media?.Unload() == true ? Ok() : ActionResult.Fail(ctx.Media?.Running == true ? Strings.MediaBusy : Strings.MediaNotLoaded);
                 case "media.stop":
                     return ctx.Media?.Stop() == true ? Ok() : ActionResult.Fail("nothing is running");
+                // Mit „file“ nur diese eine von mehreren Fassungen
                 case "media.delete":
+                    if (req.Get("file") is { Length: > 0 } version) return ctx.Media?.DeleteVersion(req.Arg ?? "", version) == true ? Ok() : ActionResult.Fail("result not found");
                     try { return ctx.Media?.Delete(req.Arg ?? "") == true ? Ok() : ActionResult.Fail("result not found"); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ActionResult.Fail(Strings.MediaInUse); }
                 case "notice":

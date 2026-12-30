@@ -135,13 +135,37 @@ public sealed partial class MediaStudio
             if (r == null || _live?.Result == r || r.Files.FirstOrDefault(v => v.File == file) is not { } keep) return false;
             var rest = r.Files.Where(v => v != keep).ToList();
             (r.File, r.Bytes, r.Versions) = (keep.File, keep.Bytes, new());
-            r.Request.Seed = keep.Seed;
-            r.Request.Count = 1;
+            r.Request.Seed = keep.Seed;   // Count bleibt: die Dauer gilt für den ganzen Auftrag
             MediaJson.Write(Path.Combine(_root, r.Id, "result.json"), r);
             // Was gerade noch abgespielt wird, bleibt als Rest im Ordner und geht mit dem Ergebnis
-            foreach (var v in rest) TryDelete(Path.Combine(_root, r.Id, v.File));
+            foreach (var v in rest) DeleteFile(r, v);
         }
         Changed?.Invoke();
         return true;
+    }
+
+    // Von mehreren Fassungen nur diese löschen; die letzte geht mit dem ganzen Ergebnis (Delete)
+    public bool DeleteVersion(string id, string file)
+    {
+        lock (_gate)
+        {
+            var r = _results.FirstOrDefault(x => x.Id == id);
+            if (r == null || _live?.Result == r || r.Versions.Count < 2 || r.Versions.FirstOrDefault(v => v.File == file) is not { } gone) return false;
+            r.Versions = r.Versions.Where(v => v != gone).ToList();
+            var first = r.Versions[0];
+            (r.File, r.Bytes) = (first.File, first.Bytes);
+            if (r.Versions.Count == 1) (r.Versions, r.Request.Seed) = (new(), first.Seed);
+            MediaJson.Write(Path.Combine(_root, r.Id, "result.json"), r);
+            DeleteFile(r, gone);
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    private void DeleteFile(MediaResult r, MediaVersion v)
+    {
+        var path = Path.Combine(_root, r.Id, v.File);
+        TryDelete(path);
+        TryDelete(ThumbPath(path));
     }
 }

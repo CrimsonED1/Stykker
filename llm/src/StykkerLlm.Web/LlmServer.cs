@@ -465,11 +465,11 @@ public static class LlmServer
         });
 
         // Töne und Videos abspielen und herunterladen (?dl=1). Mit Teilabrufen (Range): ohne sie spielt Safari nichts ab.
-        app.MapGet("/media/{id}/{file}", (string id, string file, string? dl, HttpContext ctx) =>
+        app.MapGet("/media/{id}/{file}", (string id, string file, string? dl, string? thumb, HttpContext ctx) =>
         {
-            if (media.FileOf(id, file) is not { } path) return Results.NotFound();
+            if ((thumb == null ? media.FileOf(id, file) : media.ThumbOf(id, file)) is not { } path) return Results.NotFound();
             ctx.Response.Headers.XContentTypeOptions = "nosniff";
-            return Results.File(path, MediaStudio.ContentType(file), dl == null ? null : media.DownloadName(id, file), enableRangeProcessing: true);
+            return Results.File(path, MediaStudio.ContentType(path), dl == null ? null : media.DownloadName(id, file), enableRangeProcessing: true);
         });
 
         // Das gemeinsame Design-System unter /ds (wie in StykkerSYS): die Hardware-Bausteine und ihre Stile kommen von dort.

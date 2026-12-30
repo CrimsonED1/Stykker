@@ -74,7 +74,10 @@ public static partial class Strings
     public const string MediaReuseNote = "Text, model and settings are back. The next result will be a new one.", MediaReuseSub = "Text, model, settings", MediaUndo = "Undo";
     public const string MediaTemplateNote = "This image is the template now. Text and size are back.", MediaTemplateNoteEdit = "This image is the template now. Say what should change.", MediaToTemplateSub = "As template for the next one";
     public const string MediaTemplateShortName = "Template", MediaChange = "Change", MediaEndShort = "End image", MediaSecondShort = "2nd image", MediaSecondRemove = "Remove the second image";
-    public const string MediaBack = "Results", MediaPrev = "Previous", MediaNext = "Next", MediaWaiting = "Waiting", MediaInputShort = "Write a prompt …";
+    public const string MediaBack = "Results", MediaPrev = "Previous", MediaNext = "Next", MediaWaiting = "Waiting", MediaDrawn = "Almost done", MediaInputShort = "Write a prompt …";
+    public static string MediaDeleteOneAsk(int rest) => $"Delete only this one? {(rest == 1 ? "The other one stays." : $"The other {rest} stay.")}";
+    public static string MediaDeleteAllAsk(int n) => $"Delete this result with all {n} files?";
+    public static string MediaDeleteAll(int n) => $"Remove all {n}";
     public static string MediaCreateCount(int n) => $"Create {n}";
     public static string MediaLiveOf(int n, int of) => $"{n} of {of}";
     public static string MediaPosition(int n, int of) => $"{n} of {of}";

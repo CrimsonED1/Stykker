@@ -154,6 +154,7 @@ public sealed class MediaResult
     [JsonIgnore] public IReadOnlyList<MediaVersion> Files =>
         Versions.Count > 0 ? Versions : File.Length > 0 ? new[] { new MediaVersion(File, Request.Seed, Bytes) } : Array.Empty<MediaVersion>();
     public string UrlOf(MediaVersion v) => $"/media/{Id}/{v.File}";
+    public string ThumbUrlOf(MediaVersion v) => UrlOf(v) + "?thumb=1";
 }
 
 internal static class MediaJson

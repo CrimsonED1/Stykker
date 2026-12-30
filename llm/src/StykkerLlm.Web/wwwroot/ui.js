@@ -210,6 +210,15 @@
     const awaySoon = () => { if (!awayDue) { awayDue = true; requestAnimationFrame(mediaAway); } };
     window.addEventListener('scroll', awaySoon, { passive: true });
     window.addEventListener('resize', awaySoon);
+    // Der Entwurf der Bildseite je Gerät: ohne Wert lesen, leer = löschen. Und die Adresse der gewählten Seite, damit ein Neuladen dort landet.
+    window.stykkerDraft = function (value) {
+        try {
+            if (value === undefined || value === null) return localStorage.getItem('stykker.mediaDraft') || '';
+            if (value) localStorage.setItem('stykker.mediaDraft', value); else localStorage.removeItem('stykker.mediaDraft');
+        } catch (e) { }
+        return '';
+    };
+    window.stykkerQuery = function (name, value) { const u = new URL(location.href); u.searchParams.set(name, value); history.replaceState(history.state, '', u); };
     window.stykkerFocus = function (id) { const el = document.getElementById(id); if (el) { el.focus(); if (el.select) el.select(); } };
     document.addEventListener('keydown', function (e) {
         const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
