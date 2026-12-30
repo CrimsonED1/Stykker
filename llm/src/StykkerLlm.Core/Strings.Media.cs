@@ -45,7 +45,8 @@ public static partial class Strings
     public const string MediaInterrupted = "The server ended before this was finished.";
     public static string MediaFailed(int? code) => $"The model's program ended with an error (code {code?.ToString(CultureInfo.InvariantCulture) ?? "?"}). Details are in error.log next to the result.";
 
-    public const string MediaCount = "Versions", MediaCountTip = "Makes several versions to choose from. The model loads only once.", MediaKeep = "Keep only this";
+    public const string MediaCountTip = "Makes several versions to choose from. The model loads only once.", MediaKeep = "Keep only this";
+    public static string MediaCountOf(MediaKind kind) => kind == MediaKind.Image ? "Images" : "Versions";
     public const string MediaKeepAsk = "Keep only this version? The other ones are deleted.";
     public const string MediaLoop = "End on the start image (loops smoothly)";
     public const string MediaVoicePick = "Saved voice", MediaVoiceUpload = "Upload a sample", MediaVoiceSave = "Save voice", MediaVoiceGone = "This voice is no longer saved.";
@@ -69,7 +70,8 @@ public static partial class Strings
     public static string MediaKeepEnded(int? code) => $"The loaded model ended unexpectedly (code {code?.ToString(CultureInfo.InvariantCulture) ?? "?"}).";
     public static string FreeVramMediaLine(string name) => $"• unload {name}";
 
-    public const string MediaCreate = "Create", MediaStop = "Stop", MediaAnyway = "Start anyway", MediaDownload = "Download", MediaReuse = "Use again";
+    public const string MediaCreate = "Create", MediaStop = "Stop", MediaAnyway = "Start anyway", MediaDownload = "Download", MediaReuse = "Reuse prompt";
+    public static string MediaReuseNote(long seed) => $"Text and settings are back. The next result will be a new one; for exactly the same one, enter {seed} as the seed.";
     public const string MediaReuseTip = "Put the text, the settings and the model back into the form", MediaDeleteAsk = "Delete this result and its file?";
     public const string MediaEmpty = "Describe an image, a sound, a sentence or a scene. Results appear here and stay saved.";
     public const string MediaInputImage = "Describe the image, in English works best … (Ctrl+Enter starts)";
@@ -81,7 +83,7 @@ public static partial class Strings
     public const string MediaQwenHint = "Good at text in the image and at changing images.";
     public const string MediaStrengthTip = "Low keeps the shapes of the template, high only its rough layout";
     public static string MediaStrength(double s) => $"Change: {(s * 100).ToString("0", CultureInfo.InvariantCulture)} %";
-    public const string MediaToVideo = "Make a video", MediaToVideoTip = "Take this image as the start image of a video", MediaToTemplate = "Use as template", MediaToTemplateTip = "Make a new image from this one";
+    public const string MediaToVideo = "Make a video", MediaToVideoTip = "Take this image as the start image of a video", MediaToTemplate = "Use this image", MediaToTemplateTip = "Make a new image from this one";
     public const string MediaMotionHint = "Now describe the motion, for example: “The spaceship flies past the camera with glowing engines, the camera follows it.”";
     public const string MediaMingHint = "Best at interfaces, icons and text in the image. Put text in quotation marks. Smaller sizes look worse.", MediaZHint = "Best at photo-like scenes. 2048 × 2048 fills a 16 GB card and takes more than ten minutes.";
     public const string MediaInputSound = "Describe the sound, in English works best … (Ctrl+Enter starts)";

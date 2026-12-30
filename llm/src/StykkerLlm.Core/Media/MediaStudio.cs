@@ -17,7 +17,7 @@ public sealed class MediaLive
 public sealed partial class MediaStudio
 {
     public const long MaxUploadBytes = 30 * 1024 * 1024;
-    public const int MaxText = 4000, MaxCount = 4;
+    public const int MaxText = 4000, MaxCount = 8;
     // Präfix der Auswahlwerte auf der Prompt-Seite (wie PromptTargets.ViaPrefix)
     public const string TargetPrefix = "media:";
 

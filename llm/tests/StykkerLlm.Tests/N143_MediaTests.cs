@@ -355,8 +355,8 @@ public class N143_MediaTests
         var m = Sound();
         s.SaveModel(m);
         var r = await Finish(s, new MediaRequest { ModelId = m.Id, Text = "x", Seed = 7, Count = 9 });
-        Assert.AreEqual((4, "result-1.wav", "done"), (r.Files.Count, r.File, r.Status));
-        CollectionAssert.AreEqual(new long[] { 7, 8, 9, 10 }, r.Files.Select(v => v.Seed).ToArray());
+        Assert.AreEqual((MediaStudio.MaxCount, "result-1.wav", "done"), (r.Files.Count, r.File, r.Status));
+        CollectionAssert.AreEqual(new long[] { 7, 8, 9, 10, 11, 12, 13, 14 }, r.Files.Select(v => v.Seed).ToArray());
         Assert.IsTrue(s.Rename(r.Id, "  Tür:  auf "));
         Assert.AreEqual("Tür- auf-3.wav", s.DownloadName(r.Id, "result-3.wav"));
 
