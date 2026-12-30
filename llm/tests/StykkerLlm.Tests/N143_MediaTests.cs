@@ -147,7 +147,7 @@ public class N143_MediaTests
     // Ohne Arbeitsspeicher und Auslagerungsdatei stürzen auch fremde Programme ab: lieber vorher fragen
     [TestMethod]
     [DataRow(MediaFamily.ZImage, 13.0, 50.0, "14 GB of free RAM,")]
-    [DataRow(MediaFamily.ZImage, 20.0, 15.0, "16 GB of free RAM and page file")]
+    [DataRow(MediaFamily.ZImage, 20.0, 21.0, "22 GB of free RAM and page file")]
     [DataRow(MediaFamily.Ming, 20.0, 31.0, "32 GB of free RAM and page file")]
     public void Images_NeedFreeRamAndPageFile(string family, double ram, double commit, string message)
     {

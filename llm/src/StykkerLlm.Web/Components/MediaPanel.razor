@@ -284,7 +284,11 @@
     private string Size
     {
         get => $"{_q.Width}x{_q.Height}";
-        set { var p = value.Split('x'); _q.Width = int.Parse(p[0], CultureInfo.InvariantCulture); _q.Height = int.Parse(p[1], CultureInfo.InvariantCulture); }
+        set
+        {
+            // Der Browser kann auch einen leeren Wert schicken
+            if (value?.Split('x') is [var w, var h] && int.TryParse(w, out var width) && int.TryParse(h, out var height)) (_q.Width, _q.Height) = (width, height);
+        }
     }
 
     protected override void OnInitialized()
