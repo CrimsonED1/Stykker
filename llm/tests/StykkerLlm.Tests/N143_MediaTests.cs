@@ -502,6 +502,8 @@ public class N143_MediaTests
         Assert.AreEqual("stopped", s.Results[0].Status);
         Assert.AreEqual("done", (await Finish(s, new MediaRequest { ModelId = m.Id, Text = "two" })).Status);
         Assert.AreEqual((1, 4), (kept.Loads, kept.Jobs));
+        Assert.IsNotNull(s.TypicalSeconds(m.Id, kept: true));
+        Assert.IsNull(s.TypicalSeconds(m.Id), "Zeiten mit und ohne Laden mischen sich nicht");
 
         Assert.AreEqual(Strings.MediaOtherLoaded(m.Name), s.Start(new MediaRequest { ModelId = other.Id, Text = "x" }).Message);
         Assert.IsTrue(await s.UnloadAsync(TimeSpan.FromSeconds(5)));

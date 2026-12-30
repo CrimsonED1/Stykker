@@ -34,7 +34,7 @@
         {
             <div class="media-live" role="status">
                 <b>@live.Result.ModelName</b> · @Strings.MediaStage(live.Stage)@(live.Percent is int p ? $" {p} %" : "") …
-                <span class="muted small">@Strings.MediaElapsed(DateTime.Now - live.Result.Created, Studio.TypicalSeconds(live.Result.Request.ModelId, live.Result.Request.Count))</span>
+                <span class="muted small">@Strings.MediaElapsed(DateTime.Now - live.Result.Created, Studio.TypicalSeconds(live.Result.Request.ModelId, live.Result.Request.Count, live.Result.Kept))</span>
                 <progress max="100" value="@live.Percent" aria-label="@Strings.MediaStage(live.Stage)"></progress>
                 <div class="muted small media-text">@live.Result.Request.Text</div>
             </div>

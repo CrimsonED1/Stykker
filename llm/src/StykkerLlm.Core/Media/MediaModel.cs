@@ -137,6 +137,7 @@ public sealed class MediaResult
     public MediaRequest Request { get; set; } = new();
     public DateTime Created { get; set; }
     public double TookSeconds { get; set; }
+    public bool Kept { get; set; }                // das Modell war schon geladen, die Zeit ist ohne Laden
     public string Status { get; set; } = "running";   // running | done | error | stopped
     public string Error { get; set; } = "";
     public string File { get; set; } = "";

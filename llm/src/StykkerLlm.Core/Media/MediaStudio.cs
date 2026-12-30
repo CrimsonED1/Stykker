@@ -200,11 +200,11 @@ public sealed partial class MediaStudio
         return true;
     }
 
-    // Wie lange die letzten fertigen Aufträge dieses Modells brauchten (Median), null ohne Erfahrung
-    public double? TypicalSeconds(string modelId, int count = 1)
+    // Wie lange die letzten fertigen Aufträge dieses Modells brauchten (Median), null ohne Erfahrung. Mit und ohne geladenes Modell getrennt.
+    public double? TypicalSeconds(string modelId, int count = 1, bool kept = false)
     {
         double[] t;
-        lock (_gate) t = _results.Where(r => r.Status == "done" && r.Request.ModelId == modelId && r.Request.Count == count).Take(5).Select(r => r.TookSeconds).Order().ToArray();
+        lock (_gate) t = _results.Where(r => r.Status == "done" && r.Request.ModelId == modelId && r.Request.Count == count && r.Kept == kept).Take(5).Select(r => r.TookSeconds).Order().ToArray();
         return t.Length == 0 ? null : t[t.Length / 2];
     }
 
@@ -320,7 +320,7 @@ public sealed partial class MediaStudio
             q.Height = Math.Clamp(q.Height, 256, side) / 16 * 16;
 
             var now = DateTime.Now;
-            var r = new MediaResult { Id = $"{now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}", ModelName = m.Name, Family = m.Family, Request = q, Created = now };
+            var r = new MediaResult { Id = $"{now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}", ModelName = m.Name, Family = m.Family, Request = q, Created = now, Kept = _loaded != null };
             dir = Path.Combine(_root, r.Id);
             Directory.CreateDirectory(dir);
             q.Image = m.NeedsImage || (m.TakesTemplate && Upload(q.Image) != null) ? Take(q.Image, dir, "start") : "";
