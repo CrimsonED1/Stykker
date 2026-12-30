@@ -20,7 +20,7 @@ public static class AgentProcess
     // onLine bekommt jede Zeile der Ausgabe (für Live-Anzeigen), der Aufrufer zählt selbst
     public static async Task<AgentProcessOutcome> RunAsync(string exe, IReadOnlyList<string> args, string workDir,
         string eventsFile, string stderrFile, TimeSpan timeout, Action<string>? onLine, CancellationToken ct,
-        IReadOnlyDictionary<string, string>? extraEnv = null)
+        IReadOnlyDictionary<string, string>? extraEnv = null, System.Threading.Channels.ChannelReader<string>? input = null)
     {
         Process? proc = null;
         using var job = OperatingSystem.IsWindows() ? JobObject.Create(0) : null;
@@ -42,9 +42,10 @@ public static class AgentProcess
             if (proc == null) return new AgentProcessOutcome(null, false, true, "did not start");
             job?.Assign(proc);
             try { proc.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
-            proc.StandardInput.Close();   // leere Standardeingabe: EOF sofort
+            if (input == null) proc.StandardInput.Close();   // leere Standardeingabe: EOF sofort
 
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if (input != null) _ = FeedAsync(proc.StandardInput.BaseStream, input, cts.Token);
             cts.CancelAfter(timeout);
             var pumps = Task.WhenAll(
                 PumpLines(proc.StandardOutput, eventsFile, onLine),
@@ -71,6 +72,21 @@ public static class AgentProcess
                 proc.Dispose();
             }
         }
+    }
+
+    // Jede Zeile gleich an den Prozess; EOF, wenn keine mehr kommt
+    private static async Task FeedAsync(Stream stdin, System.Threading.Channels.ChannelReader<string> lines, CancellationToken ct)
+    {
+        try
+        {
+            await using (stdin)
+                await foreach (var line in lines.ReadAllAsync(ct).ConfigureAwait(false))
+                {
+                    await stdin.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct).ConfigureAwait(false);
+                    await stdin.FlushAsync(ct).ConfigureAwait(false);
+                }
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException) { }   // der Prozess ist schon zu Ende
     }
 
     // Zeile für Zeile in die Datei und an onLine. Endet, wenn die Pipe zu ist.

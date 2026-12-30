@@ -753,6 +753,15 @@ public static class ActionApi
                 }
                 case "media.voice.remove":
                     return ctx.Media?.RemoveVoice(req.Arg ?? "") == true ? Ok() : ActionResult.Fail(Strings.MediaVoiceGone);
+                // Arg = Id des Modells: bleibt bis media.unload geladen; „anyway“ = auch bei zu wenig freiem Speicher
+                case "media.load":
+                {
+                    if (ctx.Media == null) return ActionResult.Fail("not available");
+                    var (ok, message) = ctx.Media.Load(req.Arg ?? "", req.Get("anyway") == "true");
+                    return ok ? Ok() : ActionResult.Fail(message);
+                }
+                case "media.unload":
+                    return ctx.Media?.Unload() == true ? Ok() : ActionResult.Fail(ctx.Media?.Running == true ? Strings.MediaBusy : Strings.MediaNotLoaded);
                 case "media.stop":
                     return ctx.Media?.Stop() == true ? Ok() : ActionResult.Fail("nothing is running");
                 case "media.delete":

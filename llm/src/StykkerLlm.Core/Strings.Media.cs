@@ -56,6 +56,16 @@ public static partial class Strings
     public const string MediaName = "Name", MediaNameMissing = "Enter a name.", MediaRename = "Rename", MediaRenameTip = "The name is also used for the downloaded file";
     public const string MediaAll = "All", MediaSearch = "Search results", MediaNoMatch = "No result matches.";
     public static string MediaVersion(int n) => $"Version {n}";
+    // Geladen lassen
+    public const string MediaLoad = "Load", MediaUnload = "Unload", MediaLoadedShort = "Loaded";
+    public const string MediaLoadTip = "Keeps the model on the graphics card, so the next jobs start right away. Without it, the model loads and unloads for every job.";
+    public static string MediaLoadedHint(int minutes) => $"Stays on the graphics card until you unload it or {minutes} minutes have passed without a job.";
+    public static string MediaOtherLoaded(string name) => $"{name} is still loaded. Unload it first.";
+    public const string MediaUnloading = "The model is being unloaded. Try again in a moment.", MediaNotLoaded = "No model is loaded.";
+    public const string MediaCannotKeep = "This model needs too much memory to stay loaded.";
+    public static string MediaKeepEnded(int? code) => $"The loaded model ended unexpectedly (code {code?.ToString(CultureInfo.InvariantCulture) ?? "?"}).";
+    public static string FreeVramMediaLine(string name) => $"• unload {name}";
+
     public const string MediaCreate = "Create", MediaStop = "Stop", MediaAnyway = "Start anyway", MediaDownload = "Download", MediaReuse = "Use again";
     public const string MediaReuseTip = "Put the text, the settings and the model back into the form", MediaDeleteAsk = "Delete this result and its file?";
     public const string MediaEmpty = "Describe an image, a sound, a sentence or a scene. Results appear here and stay saved.";

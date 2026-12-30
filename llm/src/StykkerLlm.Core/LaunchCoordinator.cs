@@ -6,6 +6,7 @@ public sealed class LaunchCoordinator
 {
     private readonly MonitorEngine _engine;
     private readonly IUserPrompt _prompt;
+    public MediaStudio? Media { get; init; }   // „Free VRAM“ entlädt auch das geladene Bild- oder Tonmodell
 
     public LaunchCoordinator(MonitorEngine engine, IUserPrompt prompt)
     {
@@ -253,7 +254,8 @@ public sealed class LaunchCoordinator
         var unloads = servers.Where(s => s.Kind == BackendKind.Ollama && s.Online)
                              .SelectMany(s => s.Models.Select(m => (Server: s, Model: m.Name))).ToList();
         var lmStudio = servers.Where(s => s.Kind == BackendKind.LmStudio && s.Online && s.Models.Count > 0).ToList();
-        if (stops.Count == 0 && unloads.Count == 0)
+        var media = Media is { Running: false, Loaded: { } l } ? l : null;
+        if (stops.Count == 0 && unloads.Count == 0 && media == null)
         {
             await _prompt.InformAsync(Strings.FreeVramTitle, lmStudio.Count > 0 ? Strings.FreeVramOnlyLmStudio : Strings.FreeVramNothing);
             return;
@@ -261,6 +263,7 @@ public sealed class LaunchCoordinator
         var lines = stops.Select(s => Strings.FreeVramStopLine(s.Name, s.Info.Url, s.VramGb))
             .Concat(unloads.Select(u => Strings.FreeVramUnloadLine(u.Model, u.Server.Name)))
             .ToList();
+        if (media != null) lines.Add(Strings.FreeVramMediaLine(media.ModelName));
         if (lmStudio.Count > 0) lines.Add(Strings.FreeVramLmStudioNote);
         if (!await _prompt.ConfirmAsync(Strings.FreeVramTitle, Strings.FreeVramConfirm(string.Join("\n", lines)), warning: true)) return;
 
@@ -273,6 +276,7 @@ public sealed class LaunchCoordinator
         }
         foreach (var (server, model) in unloads)
             if (!await server.UnloadAsync(model)) failed++;
+        if (media != null && Media?.Loaded == media && !await Media.UnloadAsync(TimeSpan.FromSeconds(20))) failed++;
         if (failed > 0) await _prompt.InformAsync(Strings.FreeVramTitle, Strings.FreeVramFailed(failed));
     }
 

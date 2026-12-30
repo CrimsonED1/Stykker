@@ -14,16 +14,18 @@
             {
                 var problem = m.Problem();
                 var live = Studio.Current is { } c && c.Result.Request.ModelId == m.Id ? c : null;
-                <div @key="m.Id" class="pf @(live != null ? "on" : "")" style="--b:var(--acc)">
+                var loaded = Studio.Loaded is { } k && k.ModelId == m.Id ? k : null;
+                <div @key="m.Id" class="pf @(live != null || loaded != null ? "on" : "")" style="--b:var(--acc)">
                     <div class="pf-hd">
                         <span class="ttl" title="@m.Name">
                             <span class="name">@m.Name</span>
-                            <span class="sub @(problem != null ? "warn" : "")">@(live != null ? Progress(live) : problem ?? Strings.MediaReady)</span>
+                            <span class="sub @(problem != null ? "warn" : "")">@(live != null ? Progress(live) : loaded != null ? (loaded.Ready ? Strings.MediaLoadedShort : Strings.MediaStage("loading") + " …") : problem ?? Strings.MediaReady)</span>
                         </span>
                         <span class="chipi">@Strings.MediaKindText(m.Kind)</span>
                     </div>
                     <div class="pf-act">
                         @if (problem == null) { <a class="btn ib txt primary" href="@($"prompt?server={MediaStudio.TargetPrefix}{m.Id}")"><Icon Name="chat" />@Strings.MediaOpenPrompt</a> }
+                        @if (loaded != null && live == null && Web.CanWrite) { <button class="ib txt" @onclick="Unload"><Icon Name="eject" />@Strings.MediaUnload</button> }
                         <a class="btn ib" style="margin-left:auto" href="models#media" title="@Strings.BtnEdit" aria-label="@Strings.BtnEdit"><Icon Name="edit" /></a>
                     </div>
                 </div>
@@ -44,6 +46,12 @@
     public void Dispose() => Studio.Changed -= Refresh;
 
     private static string Progress(MediaLive live) => Strings.MediaStage(live.Stage) + (live.Percent is int p ? $" {p} %" : " …");
+
+    private async Task Unload()
+    {
+        var r = await Web.RunAsync(new ActionRequest { Action = "media.unload" });
+        _msg = r.Ok ? "" : r.Message;
+    }
 
     private async Task Find() => _msg = (await Web.RunAsync(new ActionRequest { Action = "media.find" })).Message;
 }

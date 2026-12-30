@@ -27,6 +27,9 @@ public static class MediaFamily
     // Modelldatei (bis 10 GB) auf dem Weg zur Karte hindurch.
     public static double NeedRamGb(string family) => family switch { WanImage or Ming => 20, ZImage => 14, _ => 0 };
 
+    // Kann zwischen den Aufträgen geladen bleiben. Wan nicht: es füllt schon für einen Film fast den ganzen Arbeitsspeicher.
+    public static bool CanKeep(string family) => family != WanImage;
+
     // Arbeitsspeicher und Auslagerungsdatei zusammen (GB, „Commit“). Geht er aus, stürzen auch andere Programme ab.
     // Gemessen: Wan braucht 38, Ming 32, Z-Image 22.
     public static double NeedCommitGb(string family) => family switch { WanImage => 38, Ming => 32, ZImage => 22, _ => 0 };

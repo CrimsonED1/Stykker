@@ -54,6 +54,7 @@ public sealed partial class MediaStudio
         _models = LoadModels();
         _results = LoadResults();
         _voices = LoadVoices();
+        ReleaseKeepBusy();
     }
 
     public MediaLive? Current { get { lock (_gate) return _live; } }
@@ -245,8 +246,17 @@ public sealed partial class MediaStudio
         if (m.Family == MediaFamily.QwenDesign && q.Voice.Trim().Length == 0) return Strings.MediaNoVoice;
         if (m.NeedsVoice && q.VoiceId.Length > 0 && VoiceOf(q.VoiceId) == null) return Strings.MediaVoiceGone;
         if (m.NeedsVoice && q.VoiceId.Length == 0 && (Upload(q.RefAudio) == null || q.RefText.Trim().Length == 0)) return Strings.MediaNoRef;
+        return CheckCard(m, q.IgnoreMemory);
+    }
+
+    // Ist die Karte frei für dieses Modell?
+    private string? CheckCard(MediaModel m, bool ignoreMemory)
+    {
+        if (_loaded is { } k)
+            return k.Leaving ? Strings.MediaUnloading : k.ModelId != m.Id ? Strings.MediaOtherLoaded(k.ModelName)
+                : OtherBusyFile(m, k) is { } other ? Strings.MediaOtherProgram(other) : null;
         if (m.BusyFiles().FirstOrDefault(File.Exists) is { } busy) return Strings.MediaOtherProgram(busy);
-        if (q.IgnoreMemory) return null;
+        if (ignoreMemory) return null;
         var (vram, ram, commit) = _free();
         if (vram < m.NeedGb) return Strings.MediaNoMemory(m.NeedGb, vram.Value);
         if (ram < MediaFamily.NeedRamGb(m.Family)) return Strings.MediaNoRam(MediaFamily.NeedRamGb(m.Family), ram.Value);
@@ -287,6 +297,7 @@ public sealed partial class MediaStudio
     {
         MediaModel? m;
         MediaLive live;
+        MediaLoaded? kept;
         string dir;
         lock (_gate)
         {
@@ -324,9 +335,10 @@ public sealed partial class MediaStudio
             MediaJson.Write(Path.Combine(dir, "result.json"), r);
             _results.Insert(0, r);
             _live = live = new MediaLive { Result = r, Stage = "starting" };
+            kept = _loaded;   // geladen ist hier nur noch dieses Modell (CheckCard)
         }
         Changed?.Invoke();
-        _job = Task.Run(() => ExecuteAsync(m, live, dir));
+        _job = Task.Run(() => ExecuteAsync(m, live, kept, dir));
         return (live.Result.Id, "");
     }
 
@@ -346,10 +358,18 @@ public sealed partial class MediaStudio
         return true;
     }
 
-    // Beim Ende des Servers: den Auftrag abbrechen und warten, bis er aufgeräumt hat
+    // Beim Ende des Servers: Auftrag abbrechen und entladen
+    public void StopAll()
+    {
+        Stop();
+        Loaded?.Cts.Cancel();
+    }
+
     public async Task StopAndWaitAsync(TimeSpan max)
     {
-        if (Stop()) await Task.WhenAny(_job, Task.Delay(max)).ConfigureAwait(false);
+        var all = Task.WhenAll(_job, Loaded?.Task ?? Task.CompletedTask);
+        StopAll();
+        await Task.WhenAny(all, Task.Delay(max)).ConfigureAwait(false);
     }
 
     // Löscht die Hinweisdatei nur, wenn sie von diesem Auftrag stammt; inzwischen kann ein anderes Programm eine eigene angelegt haben
@@ -362,11 +382,11 @@ public sealed partial class MediaStudio
 
     private static string BusyText(MediaResult r) => "StykkerLLM " + r.Id;
 
-    private async Task ExecuteAsync(MediaModel m, MediaLive live, string dir)
+    private async Task ExecuteAsync(MediaModel m, MediaLive live, MediaLoaded? kept, string dir)
     {
         var r = live.Result;
         var start = System.Diagnostics.Stopwatch.StartNew();
-        var busyFile = m.BusyFiles().FirstOrDefault();
+        var busyFile = kept == null ? m.BusyFiles().FirstOrDefault() : null;   // das geladene Modell hat sie schon angelegt
         try
         {
             if (busyFile != null)
@@ -380,11 +400,12 @@ public sealed partial class MediaStudio
             }
             await File.WriteAllTextAsync(Path.Combine(dir, "job.json"), JsonSerializer.Serialize(new { model = m, request = r.Request }, MediaJson.Options)).ConfigureAwait(false);
             var script = Path.Combine(dir, "media_run.py");
-            await File.WriteAllTextAsync(script, Script()).ConfigureAwait(false);
+            if (kept == null) await File.WriteAllTextAsync(script, Script()).ConfigureAwait(false);
 
             string error = "";
             AppLog.Write($"media job started: {m.Name} ({r.Id})");
-            var outcome = await _run(m, script, dir, TimeLimit(m, r.Request), line =>
+            var limit = TimeLimit(m, r.Request);
+            void OnLine(string line)
             {
                 // Bibliotheken schreiben eigene Zeilen dazwischen: nur unsere JSON-Zeilen zählen
                 if (!line.StartsWith('{')) return;
@@ -397,7 +418,8 @@ public sealed partial class MediaStudio
                     if (J.Str(doc.RootElement, "error") is { } err) error = err;
                 }
                 catch (JsonException) { }
-            }, live.Cts.Token).ConfigureAwait(false);
+            }
+            var outcome = await (kept == null ? _run(m, script, dir, limit, OnLine, live.Cts.Token) : RunLoadedAsync(kept, dir, limit, OnLine, live.Cts.Token)).ConfigureAwait(false);
 
             if (live.Cts.IsCancellationRequested) { r.Status = "stopped"; r.Error = r.Files.Count > 0 ? Strings.MediaStopped : ""; }
             else if (outcome is { TimedOut: false, StartFailed: false, ExitCode: 0 } && r.Files.Count > 0) r.Status = "done";

@@ -143,7 +143,7 @@ public static class LlmServer
         builder.Services.AddSingleton(sp => new ActionContext
         {
             Engine = sp.GetRequiredService<EngineHost>().Engine,
-            Launcher = new LaunchCoordinator(sp.GetRequiredService<EngineHost>().Engine, new RemotePrompt()),
+            Launcher = new LaunchCoordinator(sp.GetRequiredService<EngineHost>().Engine, new RemotePrompt()) { Media = sp.GetRequiredService<MediaStudio>() },
             Access = sp.GetRequiredService<EngineHost>().Access,
             Queue = sp.GetRequiredService<EvalQueue>(),
             AgentRuns = sp.GetRequiredService<AgentRunQueue>(),
@@ -157,7 +157,7 @@ public static class LlmServer
         builder.Services.AddScoped<WebPrompt>();
         builder.Services.AddScoped<ClientDialogs>();   // der offene Client-Dialog (Kopfleiste, Monitor)
         builder.Services.AddScoped<ProxyDialogs>();    // der offene Proxy-Dialog (Kopfleiste, Monitor)
-        builder.Services.AddScoped(sp => new LaunchCoordinator(sp.GetRequiredService<EngineHost>().Engine, sp.GetRequiredService<WebPrompt>()));
+        builder.Services.AddScoped(sp => new LaunchCoordinator(sp.GetRequiredService<EngineHost>().Engine, sp.GetRequiredService<WebPrompt>()) { Media = sp.GetRequiredService<MediaStudio>() });
         builder.Services.AddScoped<ViewerSession>();
         builder.Services.AddScoped<WebActions>();
         builder.Services.AddScoped<Toasts>();
@@ -524,14 +524,14 @@ public static class LlmServer
         // Ausnahme: --stay oder die Einstellung „Keep the server running“ (ein Node-PC ohne Bildschirm).
         var life = app.Services.GetRequiredService<IHostApplicationLifetime>();
         // Sofort beim Stoppsignal: WaitForShutdownAsync kehrt erst zurück, wenn alle Verbindungen zu sind
-        life.ApplicationStopping.Register(() => media.Stop());
+        life.ApplicationStopping.Register(media.StopAll);
         using var lifeTimer = new Timer(_ =>
         {
             try
             {
                 if (stayArg || engineHost.Engine.Settings.KeepServerRunning) return;
                 var now = DateTime.Now;
-                bool busy = engineHost.Queue?.Running == true || engineHost.Benchmarks.Running || media.Running;
+                bool busy = engineHost.Queue?.Running == true || engineHost.Benchmarks.Running || media.Running || media.Loaded != null;
                 if (engineHost.Holds.ShouldStop(now, busy))
                 {
                     AppLog.Write(Strings.ServerAutoStop(engineHost.Holds.Describe(now)));

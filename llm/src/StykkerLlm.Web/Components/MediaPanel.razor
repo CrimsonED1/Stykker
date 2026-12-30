@@ -17,8 +17,16 @@
             {
                 <button class="good" disabled="@(_uploading || _q.Text.Trim().Length == 0)" @onclick="() => Create(false)">@Strings.MediaCreate</button>
             }
-            @if (_msg.Length > 0 && live == null && _memory) { <button @onclick="() => Create(true)">@Strings.MediaAnyway</button> }
+            @if (_msg.Length > 0 && live == null && _memory) { <button @onclick="() => _loadAsked ? Load(true) : Create(true)">@Strings.MediaAnyway</button> }
+            @if (loaded == null && live == null && MediaFamily.CanKeep(Model.Family)) { <button title="@Strings.MediaLoadTip" disabled="@(Model.Problem() != null)" @onclick="() => Load(false)">@Strings.MediaLoad</button> }
+            @if (loaded != null)
+            {
+                <span class="small" role="status"><Icon Name="@(loaded.Ready ? "s-idle" : "s-load")" Class="@(loaded.Ready ? "sm" : "sm spin")" /> @(loaded.ModelId == Model.Id ? "" : loaded.ModelName + ": ")@(loaded.Ready ? Strings.MediaLoadedShort : Strings.MediaStage("loading") + " …")</span>
+                @if (live == null) { <button @onclick="Unload">@Strings.MediaUnload</button> }
+            }
         </div>
+        @if (loaded != null) { <p class="small muted">@Strings.MediaLoadedHint(MediaStudio.KeepMinutes)</p> }
+        else if (_msg.Length == 0 && Studio.LoadError(Model.Id) is { Length: > 0 } failed) { <p class="small warn" role="alert">@failed</p> }
         @if (_msg.Length > 0) { <p class="small @(_uploading ? "muted" : "warn")" role="@(_uploading ? "status" : "alert")">@_msg</p> }
         @if (_note.Length > 0) { <p class="small muted" role="status">@_note</p> }
         @if (live != null)
@@ -266,11 +274,12 @@
     private string _find = "";
     private (string Id, bool Voice)? _form;         // offenes Namensfeld an einem Ergebnis: umbenennen oder Stimme speichern
     private string _formName = "", _voiceName = "";
-    private bool _uploading, _memory;
+    private bool _uploading, _memory, _loadAsked;
     private int _show = 10;
     private Timer? _clock;
 
     private MediaLive? live => Studio.Current;
+    private MediaLoaded? loaded => Studio.Loaded;
     private IReadOnlyList<MediaResult> done => Studio.Results.Where(r => r.Status != "running").ToList();
 
     private IReadOnlyList<MediaResult> shown => done.Where(r => (_kind == null || r.Kind == _kind)
@@ -336,7 +345,19 @@
         var r = await Web.RunAsync(MediaStudio.RunAction(q));
         _msg = r.Ok ? "" : r.Message;
         _memory = !r.Ok && Studio.OnlyMemoryMissing(q);
+        _loadAsked = false;
     }
+
+    private async Task Load(bool ignoreMemory)
+    {
+        _note = "";
+        var r = await Web.RunAsync(new ActionRequest { Action = "media.load", Arg = Model.Id, Values = { ["anyway"] = ignoreMemory ? "true" : "false" } });
+        _msg = r.Ok ? "" : r.Message;
+        _memory = !r.Ok && Studio.OnlyMemoryMissingToLoad(Model.Id);
+        _loadAsked = true;
+    }
+
+    private async Task Unload() => Tell(await Run("media.unload"));
 
     private async Task Upload(InputFileChangeEventArgs e, string field)
     {

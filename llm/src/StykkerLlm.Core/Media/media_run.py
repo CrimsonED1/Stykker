@@ -1,13 +1,16 @@
-"""One job of StykkerLLM's image, sound and video models. Usage: python media_run.py --model <name> job.json
-Runs with the model's own Python. Prints one JSON object per line ({"stage": ...} or {"file": ...}); errors go to stderr."""
-import json, os, socket, subprocess, sys, time, urllib.error, urllib.request
+"""StykkerLLM's image, sound and video models. Runs with the model's own Python.
+One job:        python media_run.py --model <name> job.json
+Stay loaded:    python media_run.py --model <name> --keep load.json   (then one path of a job.json per line on stdin, until it ends)
+Prints one JSON object per line ({"stage": ...} or {"file": ...}); errors go to stderr."""
+import atexit, contextlib, json, os, shutil, socket, subprocess, sys, time, urllib.error, urllib.request
 
 JOB_FILE = os.path.abspath(sys.argv[-1])
 WORK = os.path.dirname(JOB_FILE)
 with open(JOB_FILE, encoding="utf-8") as fh:
     JOB = json.load(fh)
-MODEL, REQ = JOB["model"], JOB["request"]
-SEED = int(REQ["seed"])
+KEEP = "--keep" in sys.argv
+MODEL, REQ = JOB["model"], JOB.get("request") or {}
+SEED = int(REQ.get("seed", 0))
 os.environ["HF_HUB_OFFLINE"] = "1"  # never download anything on its own
 os.environ["USE_HUB_KERNELS"] = "NO"  # transformers would fetch extra kernels for models loaded onto the card
 os.environ["TORCHDYNAMO_DISABLE"] = "1"
@@ -19,9 +22,20 @@ if os.path.isdir(_cache):
 
 def say(**kw):
     print(json.dumps(kw), flush=True)
+    check_stop()
 
 
-def write_wav(samples, rate, name="result.wav", seed=SEED):
+class Stopped(Exception):
+    pass
+
+
+def check_stop():
+    """A loaded model ends its job when this file appears, and stays loaded."""
+    if KEEP and os.path.exists(os.path.join(WORK, "stop")):
+        raise Stopped()
+
+
+def write_wav(samples, rate, name="result.wav", seed=None):
     import wave
     import numpy as np
     x = np.asarray(samples, dtype="float64")
@@ -38,7 +52,7 @@ def write_wav(samples, rate, name="result.wav", seed=SEED):
         w.setsampwidth(2)
         w.setframerate(int(rate))
         w.writeframes((x.T * 32767).round().astype("<i2").tobytes())
-    say(file=name, seed=seed)
+    say(file=name, seed=SEED if seed is None else seed)
 
 
 def moss():
@@ -47,6 +61,10 @@ def moss():
     from moss_soundeffect_v2 import MossSoundEffectPipeline
     pipe = MossSoundEffectPipeline.from_pretrained(MODEL["modelPath"], torch_dtype=torch.bfloat16, device="cuda")
     save_memory(pipe, torch)
+    moss_job(pipe)
+
+
+def moss_job(pipe):
     say(stage="generating")
     count = max(1, int(REQ.get("count", 1)))
     for n in range(count):  # several versions of the same sound, the model loads only once
@@ -83,6 +101,12 @@ def qwen():
     import torch
     from qwen_tts import Qwen3TTSModel
     model = Qwen3TTSModel.from_pretrained(MODEL["modelPath"], device_map="cuda:0", dtype=torch.bfloat16, attn_implementation="sdpa")
+    if KEEP:
+        return lambda: qwen_job(model, torch)
+    qwen_job(model, torch)
+
+
+def qwen_job(model, torch):
     say(stage="generating")
     torch.manual_seed(SEED)
     # About 12.5 tokens are one second: far more than any reading of the text needs, but an end if the model rambles on
@@ -223,9 +247,136 @@ def zimage():
         say(file=name, seed=SEED + n)
 
 
+def moss_kept():
+    """Like moss(), but the text encoder (4 GB) waits in RAM for the next prompt."""
+    import gc
+    import torch
+    from moss_soundeffect_v2 import MossSoundEffectPipeline
+    pipe = MossSoundEffectPipeline.from_pretrained(MODEL["modelPath"], torch_dtype=torch.bfloat16, device="cuda")
+    engine = pipe.engine
+    encoder, decode, encode = engine.text_encoder, engine.vae.decode, engine.prompter.encode_prompt
+
+    def rest():
+        encoder.to("cpu")
+        gc.collect()
+        torch.cuda.empty_cache()
+
+    def job():
+        secs, known = float(REQ["seconds"]), {}
+        full = f"{REQ['text'].strip()} duration: {round(secs, 1):.1f}s"
+        try:
+            encoder.to("cuda")
+            with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+                known[""] = encode("", positive=False, device=engine.device)
+                known[full] = encode(full, positive=True, device=engine.device)
+        finally:
+            rest()
+        engine.prompter.encode_prompt = lambda text, positive=True, device=None: known[text]
+        engine.vae.decode = lambda z: decode(z[:, :, :int(secs * 50) + 12].float())
+        moss_job(pipe)
+
+    rest()
+    return job
+
+
+def zimage_kept():
+    """The transformer stays on the card (12 GB). The text encoder (8 GB) stays in RAM and passes over the card layer by layer."""
+    import gc
+    import torch
+    from accelerate import cpu_offload
+    from diffusers import ZImageImg2ImgPipeline, ZImagePipeline, ZImageTransformer2DModel
+    folder, bf16 = MODEL["modelPath"], torch.bfloat16
+
+    def tidy():
+        gc.collect()
+        torch.cuda.empty_cache()
+
+    # The largest part first: while it loads, its files need the RAM
+    transformer = ZImageTransformer2DModel.from_pretrained(folder, subfolder="transformer", torch_dtype=bf16, device_map="cuda")
+    tidy()
+    pipe = ZImagePipeline.from_pretrained(folder, transformer=None, text_encoder=None, tokenizer=None, torch_dtype=bf16, device_map="cuda")
+    pipe.register_modules(transformer=transformer)
+    pipe.vae.enable_tiling()  # only takes effect above 1024 pixels
+    texts = ZImagePipeline.from_pretrained(folder, transformer=None, vae=None, torch_dtype=bf16)
+    cpu_offload(texts.text_encoder, execution_device=torch.device("cuda"))
+    tidy()
+
+    @contextlib.contextmanager
+    def room():
+        """The pictures need about 3 GB: a third of the transformer steps aside."""
+        aside = list(transformer.layers)[:10]
+        try:
+            for layer in aside:
+                layer.to("cpu")
+            tidy()
+            yield
+        finally:
+            tidy()
+            for layer in aside:
+                layer.to("cuda")
+
+    def job():
+        say(stage="generating")
+        with torch.no_grad():
+            embeds, _ = texts.encode_prompt(REQ["text"], device="cuda", do_classifier_free_guidance=False)
+        embeds = [e.to("cuda") for e in embeds]
+        count, size = max(1, int(REQ.get("count", 1))), (REQ["width"], REQ["height"])
+        steps, more, draw = 9, {}, pipe
+        if REQ["image"]:
+            from PIL import Image, ImageOps
+            with Image.open(os.path.join(WORK, REQ["image"])) as picture:
+                picture = ImageOps.fit(ImageOps.exif_transpose(picture).convert("RGB"), size, Image.LANCZOS)
+            with room(), torch.no_grad():
+                known = pipe.vae.encode(pipe.image_processor.preprocess(picture, height=size[1], width=size[0]).to("cuda", bf16))
+            draw = ZImageImg2ImgPipeline(scheduler=pipe.scheduler, vae=pipe.vae, text_encoder=None, tokenizer=None, transformer=transformer)
+            steps, more = 16, {"image": picture, "strength": REQ["strength"]}
+        runs = max(1, int(steps * REQ["strength"])) if more else steps
+        encode = pipe.vae.encode
+        latents = []
+        try:
+            if more:
+                pipe.vae.encode = lambda _image: known
+            for n in range(count):
+                def progress(_pipe, step, _time, values):
+                    say(percent=min(99, 100 * (n * runs + step + 1) // (count * runs)))
+                    return values
+
+                latents.append(draw(prompt_embeds=embeds, width=size[0], height=size[1], num_inference_steps=steps, guidance_scale=0.0, output_type="latent",
+                                    generator=torch.Generator("cuda").manual_seed(SEED + n), callback_on_step_end=progress, **more).images)
+        finally:
+            pipe.vae.encode = encode
+        with room():
+            for n, latent in enumerate(latents):
+                with torch.no_grad():
+                    image = pipe.vae.decode(latent.to(pipe.vae.dtype) / pipe.vae.config.scaling_factor + pipe.vae.config.shift_factor, return_dict=False)[0]
+                name = "result.png" if count == 1 else f"result-{n + 1}.png"
+                pipe.image_processor.postprocess(image, output_type="pil")[0].save(os.path.join(WORK, name))
+                del image
+                say(file=name, seed=SEED + n)
+
+    return job
+
+
 def ming():
     count = max(1, int(REQ.get("count", 1)))
     comfyui([(ming_graph(f"part{n + 1}", SEED + n), f"part{n + 1}", "result.png" if count == 1 else f"result-{n + 1}.png", SEED + n) for n in range(count)])
+
+
+def ming_kept():
+    """ComfyUI keeps running and holds the model after the first job; its files come from its own folder."""
+    folder, number = WORK, 0
+    comfy = Comfy(folder)
+    atexit.register(comfy.close)
+
+    def job():
+        nonlocal number
+        number += 1
+        count = max(1, int(REQ.get("count", 1)))
+        say(stage="generating")
+        comfy.run([(ming_graph(f"job{number}-{n + 1}", SEED + n), f"job{number}-{n + 1}", "result.png" if count == 1 else f"result-{n + 1}.png", SEED + n)
+                   for n in range(count)])
+
+    return job
 
 
 def wan():
@@ -235,82 +386,103 @@ def wan():
 def comfyui(jobs):
     """Runs the workflows one after the other in one ComfyUI. Each job: workflow, prefix of its file, final name, seed."""
     say(stage="starting")
-    # ComfyUI learns the folders of the files from here, so they may lie anywhere
-    folders = {"diffusion_models": ["modelPath", "lowNoise"], "loras": ["loraHigh", "loraLow"], "text_encoders": ["textEncoder"], "vae": ["vae"]}
-    lines = ["stykker:"]
-    for kind, keys in folders.items():
-        dirs = sorted({os.path.dirname(MODEL[k]).replace("\\", "/") for k in keys if MODEL[k]})
-        if dirs:
-            lines.append(f"  {kind}: |")
-            lines += ["    " + d for d in dirs]
-    paths = os.path.join(WORK, "wan-paths.yaml" if MODEL["family"] == "wan-i2v" else "image-paths.yaml")  # the GPU list reads the kind from this name
-    with open(paths, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines) + "\n")
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    url = f"http://127.0.0.1:{port}"
-    log = open(os.path.join(WORK, "comfyui.log"), "w", encoding="utf-8")
-    comfy = subprocess.Popen([sys.executable, "main.py", "--listen", "127.0.0.1", "--port", str(port), "--disable-auto-launch",
-                              "--disable-api-nodes", "--extra-model-paths-config", paths, "--input-directory", WORK,
-                              "--output-directory", WORK, "--temp-directory", WORK], cwd=MODEL["comfyDir"], stdout=log, stderr=log)
+    comfy = Comfy(WORK)
+    try:
+        say(stage="generating")
+        comfy.run(jobs)
+    finally:
+        comfy.close()
 
-    def call(path, data=None):
+
+class Comfy:
+    def __init__(self, folder):
+        # ComfyUI learns the folders of the files from here, so they may lie anywhere
+        folders = {"diffusion_models": ["modelPath", "lowNoise"], "loras": ["loraHigh", "loraLow"], "text_encoders": ["textEncoder"], "vae": ["vae"]}
+        lines = ["stykker:"]
+        for kind, keys in folders.items():
+            dirs = sorted({os.path.dirname(MODEL[k]).replace("\\", "/") for k in keys if MODEL[k]})
+            if dirs:
+                lines.append(f"  {kind}: |")
+                lines += ["    " + d for d in dirs]
+        paths = os.path.join(folder, "wan-paths.yaml" if MODEL["family"] == "wan-i2v" else "image-paths.yaml")  # the GPU list reads the kind from this name
+        with open(paths, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        self.folder, self.url = folder, f"http://127.0.0.1:{port}"
+        self.log = open(os.path.join(folder, "comfyui.log"), "w", encoding="utf-8")
+        self.process = subprocess.Popen([sys.executable, "main.py", "--listen", "127.0.0.1", "--port", str(port), "--disable-auto-launch",
+                                         "--disable-api-nodes", "--extra-model-paths-config", paths, "--input-directory", folder,
+                                         "--output-directory", folder, "--temp-directory", folder], cwd=MODEL["comfyDir"], stdout=self.log, stderr=self.log)
+        try:
+            for _ in range(180):
+                self.alive()
+                try:
+                    self.call("/system_stats")
+                    return
+                except (OSError, ValueError):
+                    time.sleep(1)
+            raise RuntimeError("ComfyUI did not answer within 3 minutes.")
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        self.process.kill()
+        self.log.close()
+
+    def call(self, path, data=None):
         body = json.dumps(data).encode() if data is not None else None
-        with urllib.request.urlopen(urllib.request.Request(url + path, body, {"Content-Type": "application/json"}), timeout=30) as r:
-            return json.load(r)
+        with urllib.request.urlopen(urllib.request.Request(self.url + path, body, {"Content-Type": "application/json"}), timeout=30) as r:
+            return json.loads(r.read() or b"null")
 
-    def alive():
-        if comfy.poll() is not None:
+    def alive(self):
+        if self.process.poll() is not None:
             raise RuntimeError("ComfyUI ended early. See comfyui.log.")
 
-    try:
-        for _ in range(180):
-            alive()
-            try:
-                call("/system_stats")
-                break
-            except (OSError, ValueError):
-                time.sleep(1)
-        else:
-            raise RuntimeError("ComfyUI did not answer within 3 minutes.")
-        say(stage="generating")
+    def run(self, jobs):
         for number, (graph, prefix, name, seed) in enumerate(jobs):
             if number:
                 say(percent=100 * number // len(jobs))
             try:
-                job = call("/prompt", {"prompt": graph})["prompt_id"]
+                job = self.call("/prompt", {"prompt": graph})["prompt_id"]
             except urllib.error.HTTPError as e:
                 raise RuntimeError("ComfyUI refused the job: " + e.read().decode("utf-8", "replace")[:1200])
+            stopping = False
             while True:
-                alive()
+                self.alive()
                 try:
-                    done = call("/history/" + job).get(job)
+                    done = self.call("/history/" + job).get(job)
                 except (OSError, ValueError):  # busy with the card, ask again
                     done = None
                 status = (done or {}).get("status", {})
+                if stopping and done:
+                    raise Stopped()
                 if status.get("status_str") == "error":
                     why = [m[1].get("exception_message", "") for m in status.get("messages", []) if m[0] == "execution_error"]
                     raise RuntimeError("ComfyUI: " + ("; ".join(why).strip() or "the job failed. See comfyui.log."))
                 if status.get("completed"):
                     break
-                time.sleep(2)
-            made = sorted(f for f in os.listdir(WORK) if f.startswith(prefix + "_") and f.endswith(os.path.splitext(name)[1]))
+                try:
+                    check_stop()
+                except Stopped:  # wait until ComfyUI has really ended the job
+                    if not stopping:
+                        with contextlib.suppress(OSError, ValueError):
+                            self.call("/interrupt", {})
+                    stopping = True
+                time.sleep(2 if not KEEP else 0.5)
+            made = sorted(f for f in os.listdir(self.folder) if f.startswith(prefix + "_") and f.endswith(os.path.splitext(name)[1]))
             if not made:
                 raise RuntimeError("ComfyUI finished without a file.")
-            os.replace(os.path.join(WORK, made[-1]), os.path.join(WORK, name))
+            shutil.move(os.path.join(self.folder, made[-1]), os.path.join(WORK, name))
             say(file=name, seed=seed)
-    finally:
-        comfy.kill()
-        log.close()
 
 
-try:
-    {"moss-sound": moss, "qwen-voice-design": qwen, "qwen-voice-clone": qwen, "wan-i2v": wan,
-     "z-image": zimage, "ming-image": ming}[MODEL["family"]]()
-except Exception as e:
+def explain(e):
     import traceback
     traceback.print_exc()
+    sys.stderr.flush()
     text = f"{type(e).__name__}: {e}" if not isinstance(e, RuntimeError) else str(e)
     # Libraries often hide the real reason behind "Could not import module ...": name the first one, too
     first = e
@@ -318,5 +490,48 @@ except Exception as e:
         first = first.__cause__ or first.__context__
     if first is not e and str(first) and str(first) not in text:
         text += f" (cause: {type(first).__name__}: {first})"
-    say(error=text)
+    return text
+
+
+def keep():
+    """Loads once and then does one job after the other. Stopped or failed jobs leave the model loaded."""
+    global WORK, REQ, SEED
+    home = WORK
+    say(stage="loading")
+    job = {"moss-sound": moss_kept, "qwen-voice-design": qwen, "qwen-voice-clone": qwen, "z-image": zimage_kept, "ming-image": ming_kept}[MODEL["family"]]()
+    say(loaded=True)
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            return
+        path = line.decode("utf-8").strip()
+        if not path:
+            continue
+        end = {"done": True}
+        try:
+            WORK = os.path.dirname(path)
+            with open(path, encoding="utf-8") as fh:
+                REQ = json.load(fh)["request"]
+            SEED = int(REQ["seed"])
+            job()
+        except Stopped:
+            pass
+        except Exception as e:
+            end["error"] = explain(e)
+        WORK = home
+        if "torch" in sys.modules:
+            import gc
+            gc.collect()
+            sys.modules["torch"].cuda.empty_cache()
+        say(**end)
+
+
+try:
+    if KEEP:
+        keep()
+    else:
+        {"moss-sound": moss, "qwen-voice-design": qwen, "qwen-voice-clone": qwen, "wan-i2v": wan,
+         "z-image": zimage, "ming-image": ming}[MODEL["family"]]()
+except Exception as e:
+    say(error=explain(e))
     sys.exit(1)

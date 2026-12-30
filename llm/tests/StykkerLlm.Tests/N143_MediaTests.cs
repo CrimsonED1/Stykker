@@ -430,6 +430,174 @@ public class N143_MediaTests
         Assert.AreEqual("stopped", Studio(Makes()).Results.Single().Status);
     }
 
+    // ── Geladen lassen ──
+
+    // Ein Modell, das geladen bleibt: Zeile hinein (job.json), Datei heraus. „fail“ und „hang“ im Text steuern den Ausgang.
+    private sealed class Kept
+    {
+        public int Loads, Jobs;
+        public string? LoadProblem;
+
+        public async Task<AgentProcessOutcome> Run(MediaModel m, string script, string dir, System.Threading.Channels.ChannelReader<string> jobs, Action<string> onLine, CancellationToken ct)
+        {
+            Loads++;
+            Assert.IsTrue(File.Exists(script) && File.Exists(Path.Combine(dir, "load.json")));
+            onLine("{\"stage\":\"loading\"}");
+            if (LoadProblem != null) { onLine($"{{\"error\":\"{LoadProblem}\"}}"); return new AgentProcessOutcome(1, false, false, ""); }
+            onLine("{\"loaded\":true}");
+            try
+            {
+                await foreach (var file in jobs.ReadAllAsync(ct))
+                {
+                    Jobs++;
+                    var to = Path.GetDirectoryName(file)!;
+                    var text = File.ReadAllText(file);
+                    onLine("{\"stage\":\"generating\"}");
+                    if (text.Contains("hang")) await Task.Delay(Timeout.Infinite, ct);
+                    while (text.Contains("slow") && !File.Exists(Path.Combine(to, "stop"))) await Task.Delay(10, ct);
+                    if (text.Contains("slow")) { onLine("{\"done\":true}"); continue; }
+                    if (text.Contains("fail")) { onLine("{\"done\":true,\"error\":\"no idea\"}"); continue; }
+                    File.WriteAllText(Path.Combine(to, "result.wav"), "RIFF");
+                    onLine("{\"file\":\"result.wav\"}");
+                    onLine("{\"done\":true}");
+                }
+            }
+            catch (OperationCanceledException) { }
+            return new AgentProcessOutcome(null, false, false, "");
+        }
+    }
+
+    private MediaStudio KeepStudio(Kept kept, TimeSpan? time = null, double vram = 15) =>
+        new(new AppPaths(Path.Combine(_dir, "data")), () => (vram, 30, 50), (_, _, _, _, _, _) => throw new InvalidOperationException("nicht einzeln starten"))
+        { Keep = kept.Run, KeepTime = time ?? TimeSpan.FromHours(1), KeepCheck = TimeSpan.FromMilliseconds(20), StopGrace = TimeSpan.FromMilliseconds(300) };
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (int i = 0; i < 250 && !done(); i++) await Task.Delay(20);
+        Assert.IsTrue(done());
+    }
+
+    [TestMethod]
+    public async Task Loaded_DoesManyJobs_StopAndErrorsLeaveItLoaded_UnloadFreesTheCard()
+    {
+        var kept = new Kept();
+        var s = KeepStudio(kept);
+        var m = Sound();
+        m.BusyFile = Path.Combine(_dir, "RUNNING");
+        var other = Sound();
+        s.SaveModel(m);
+        s.SaveModel(other);
+        Assert.AreEqual((true, ""), s.Load(m.Id, false));
+        await Until(() => s.Loaded?.Ready == true);
+        Assert.IsTrue(File.Exists(m.BusyFile), "andere Programme sehen, dass die Karte belegt ist");
+
+        Assert.AreEqual("done", (await Finish(s, new MediaRequest { ModelId = m.Id, Text = "one" })).Status);
+        var failed = await Finish(s, new MediaRequest { ModelId = m.Id, Text = "fail" });
+        Assert.AreEqual(("error", "no idea"), (failed.Status, failed.Error));
+        Assert.IsNotNull(s.Start(new MediaRequest { ModelId = m.Id, Text = "slow" }).Id);
+        await Until(() => kept.Jobs == 3);
+        Assert.IsFalse(s.Unload(), "erst Stop, dann entladen");
+        s.Stop();
+        await Until(() => !s.Running);
+        Assert.AreEqual("stopped", s.Results[0].Status);
+        Assert.AreEqual("done", (await Finish(s, new MediaRequest { ModelId = m.Id, Text = "two" })).Status);
+        Assert.AreEqual((1, 4), (kept.Loads, kept.Jobs));
+
+        Assert.AreEqual(Strings.MediaOtherLoaded(m.Name), s.Start(new MediaRequest { ModelId = other.Id, Text = "x" }).Message);
+        Assert.IsTrue(await s.UnloadAsync(TimeSpan.FromSeconds(5)));
+        Assert.IsNull(s.Loaded);
+        Assert.AreEqual("", s.LoadError(m.Id));
+        Assert.IsFalse(File.Exists(m.BusyFile));
+    }
+
+    [TestMethod]
+    public async Task Loaded_StopUnloadsAModelThatDoesNotAnswer()
+    {
+        var kept = new Kept();
+        var s = KeepStudio(kept);
+        var m = Sound();
+        s.SaveModel(m);
+        s.Load(m.Id, false);
+        Assert.IsNotNull(s.Start(new MediaRequest { ModelId = m.Id, Text = "hang" }).Id);
+        await Until(() => kept.Jobs == 1);
+        s.Stop();
+        await Until(() => !s.Running && s.Loaded == null);
+        Assert.AreEqual("stopped", s.Results[0].Status);
+    }
+
+    [TestMethod]
+    public async Task Loaded_UnloadsItself_AfterAPauseOrForAnotherProgram()
+    {
+        var s = KeepStudio(new Kept(), TimeSpan.FromMilliseconds(50));
+        var m = Sound();
+        s.SaveModel(m);
+        s.Load(m.Id, false);
+        await Until(() => s.Loaded == null);
+
+        s = KeepStudio(new Kept());
+        m.BusyFile = Path.Combine(_dir, "MINE") + ";" + Path.Combine(_dir, "OTHER");
+        s.SaveModel(m);
+        s.Load(m.Id, false);
+        await Until(() => s.Loaded?.Ready == true);
+        await Task.Delay(100);
+        Assert.IsNotNull(s.Loaded, "die eigene Hinweisdatei zählt nicht");
+        Touch("OTHER");
+        await Until(() => s.Loaded == null);
+        Assert.IsTrue(File.Exists(Path.Combine(_dir, "OTHER")));
+    }
+
+    [TestMethod]
+    public async Task Load_SaysWhyItFailed_AndChecksTheMemory()
+    {
+        var s = KeepStudio(new Kept { LoadProblem = "out of memory" });
+        var m = Sound();
+        var video = Sound();
+        video.Family = MediaFamily.WanImage;
+        s.SaveModel(m);
+        s.SaveModel(video);
+        Assert.AreEqual((false, Strings.MediaCannotKeep), s.Load(video.Id, false));
+        Assert.IsTrue(s.Load(m.Id, false).Ok);
+        await Until(() => s.Loaded == null);
+        Assert.AreEqual("out of memory", s.LoadError(m.Id));
+
+        s = KeepStudio(new Kept(), vram: 3);
+        Assert.AreEqual((false, Strings.MediaNoMemory(10, 3)), s.Load(m.Id, false));
+        Assert.IsTrue(s.OnlyMemoryMissingToLoad(m.Id));
+        Assert.IsTrue(s.Load(m.Id, true).Ok);
+        await Until(() => s.Loaded?.Ready == true);
+        await s.StopAndWaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsNull(s.Loaded);
+    }
+
+    [TestMethod]
+    public void AfterACrashWithALoadedModel_TheBusyFileIsRemoved()
+    {
+        var busy = Path.Combine(_dir, "RUNNING");
+        File.WriteAllText(busy, "StykkerLLM loaded");
+        Directory.CreateDirectory(Path.Combine(_dir, "data", "media"));
+        File.WriteAllText(Path.Combine(_dir, "data", "media", "loaded.json"), System.Text.Json.JsonSerializer.Serialize(busy));
+        Studio(Makes());
+        Assert.IsFalse(File.Exists(busy));
+    }
+
+    // Das echte Starten: jede Zeile kommt gleich an, am Ende schließt die Eingabe
+    [TestMethod]
+    public async Task Process_GetsItsJobsAsLines()
+    {
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("nur mit cmd");
+        var jobs = System.Threading.Channels.Channel.CreateUnbounded<string>();
+        var got = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var run = AgentProcess.RunAsync("powershell.exe", new[] { "-NoProfile", "-Command", "while (($l = [Console]::In.ReadLine()) -ne $null) { \"got $l\" }" }, _dir,
+            Path.Combine(_dir, "o"), Path.Combine(_dir, "e"), Timeout.InfiniteTimeSpan, got.Enqueue, CancellationToken.None, null, jobs.Reader);
+        jobs.Writer.TryWrite("one");
+        for (int i = 0; i < 1000 && got.IsEmpty; i++) await Task.Delay(20);
+        CollectionAssert.AreEqual(new[] { "got one" }, got.ToArray());
+        jobs.Writer.TryWrite("two");
+        jobs.Writer.Complete();
+        Assert.AreEqual(0, (await run).ExitCode);
+        CollectionAssert.AreEqual(new[] { "got one", "got two" }, got.ToArray());
+    }
+
     [TestMethod]
     [DataRow("StykkerLLM 20260101-120000-abcdef", false)]
     [DataRow("another program", true)]
