@@ -137,7 +137,8 @@ public static class LlmServer
         builder.Services.AddSingleton(sp =>
         {
             var engine = sp.GetRequiredService<EngineHost>().Engine;
-            return new MediaStudio(paths, () => (engine.Gpu?.FreeGb, engine.Sys is { } s ? s.RamTotalGb - s.RamUsedGb : null));
+            return new MediaStudio(paths, () => (engine.Gpu?.FreeGb, engine.Sys is { } s ? s.RamTotalGb - s.RamUsedGb : null,
+                engine.Sys is { CommitLimitGb: > 0 } c ? c.CommitLimitGb - c.CommitUsedGb : null));
         });
         builder.Services.AddSingleton(sp => new ActionContext
         {

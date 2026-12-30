@@ -163,30 +163,62 @@ def ming_graph(name, seed):
 
 
 def zimage():
+    """One part after the other, each straight onto the card: together they fill the RAM of a 32 GB PC completely."""
     say(stage="loading")
+    import gc
     import torch
-    from diffusers import ZImageImg2ImgPipeline, ZImagePipeline
-    template = bool(REQ["image"])
-    pipe = (ZImageImg2ImgPipeline if template else ZImagePipeline).from_pretrained(MODEL["modelPath"], torch_dtype=torch.bfloat16)
-    pipe.enable_model_cpu_offload()
+    from diffusers import ZImageImg2ImgPipeline, ZImagePipeline, ZImageTransformer2DModel
+    folder, bf16 = MODEL["modelPath"], torch.bfloat16
+
+    def tidy():
+        gc.collect()
+        torch.cuda.empty_cache()
+
+    # 1. The text, then drop the text encoder (8 GB)
+    pipe = ZImagePipeline.from_pretrained(folder, transformer=None, vae=None, torch_dtype=bf16, device_map="cuda")
+    with torch.no_grad():
+        embeds, _ = pipe.encode_prompt(REQ["text"], device="cuda", do_classifier_free_guidance=False)
+    del pipe
+    tidy()
+
+    # 2. The template, while the card is still empty
+    kind = ZImageImg2ImgPipeline if REQ["image"] else ZImagePipeline
+    pipe = kind.from_pretrained(folder, transformer=None, text_encoder=None, tokenizer=None, torch_dtype=bf16, device_map="cuda")
     count, size = max(1, int(REQ.get("count", 1))), (REQ["width"], REQ["height"])
     steps, more = 9, {}
-    if template:
+    if REQ["image"]:
         from PIL import Image, ImageOps
         with Image.open(os.path.join(WORK, REQ["image"])) as picture:
-            more = {"image": ImageOps.fit(ImageOps.exif_transpose(picture).convert("RGB"), size, Image.LANCZOS), "strength": REQ["strength"]}
-        steps = 16
-    runs = max(1, int(steps * REQ["strength"])) if template else steps  # a template skips the first steps
+            picture = ImageOps.fit(ImageOps.exif_transpose(picture).convert("RGB"), size, Image.LANCZOS)
+        with torch.no_grad():
+            known = pipe.vae.encode(pipe.image_processor.preprocess(picture, height=size[1], width=size[0]).to("cuda", bf16))
+        pipe.vae.encode = lambda _image: known
+        steps, more = 16, {"image": picture, "strength": REQ["strength"]}
+        tidy()
+    runs = max(1, int(steps * REQ["strength"])) if more else steps  # a template skips the first steps
+
+    # 3. All versions, still as latents
+    pipe.register_modules(transformer=ZImageTransformer2DModel.from_pretrained(folder, subfolder="transformer", torch_dtype=bf16, device_map="cuda"))
+    tidy()
     say(stage="generating")
+    latents = []
     for n in range(count):
         def progress(_pipe, step, _time, values):
             say(percent=min(99, 100 * (n * runs + step + 1) // (count * runs)))
             return values
 
-        picture = pipe(prompt=REQ["text"], width=size[0], height=size[1], num_inference_steps=steps, guidance_scale=0.0,
-                       generator=torch.Generator("cuda").manual_seed(SEED + n), callback_on_step_end=progress, **more).images[0]
+        latents.append(pipe(prompt_embeds=embeds, width=size[0], height=size[1], num_inference_steps=steps, guidance_scale=0.0, output_type="latent",
+                            generator=torch.Generator("cuda").manual_seed(SEED + n), callback_on_step_end=progress, **more).images)
+
+    # 4. The pictures need the room of the transformer
+    pipe.register_modules(transformer=None)
+    tidy()
+    pipe.vae.enable_tiling()  # only takes effect above 1024 pixels
+    for n, latent in enumerate(latents):
+        with torch.no_grad():
+            image = pipe.vae.decode(latent.to(pipe.vae.dtype) / pipe.vae.config.scaling_factor + pipe.vae.config.shift_factor, return_dict=False)[0]
         name = "result.png" if count == 1 else f"result-{n + 1}.png"
-        picture.save(os.path.join(WORK, name))
+        pipe.image_processor.postprocess(image, output_type="pil")[0].save(os.path.join(WORK, name))
         say(file=name, seed=SEED + n)
 
 

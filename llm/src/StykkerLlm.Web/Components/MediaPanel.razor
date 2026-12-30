@@ -378,7 +378,8 @@
         bool video = target.NeedsImage;
         _q = new MediaRequest { ModelId = target.Id, Voice = _q.Voice, Text = video ? "" : r.Request.Text, Seconds = video ? 5 : 4 };
         _names.Clear();
-        _msg = _note = "";
+        _msg = "";
+        _note = video ? Strings.MediaMotionHint : "";
         // Das Seitenverhältnis des Bildes, so weit das Modell es kann; beim Video nur die kleinen Größen, die großen rechnen sehr lange
         double shape = (double)r.Request.Width / r.Request.Height;
         Size = Sizes(target.Family).Take(video ? 3 : 9).MinBy(s => { var p = s.Split('x'); return Math.Abs(Math.Log(double.Parse(p[0], CultureInfo.InvariantCulture) / double.Parse(p[1], CultureInfo.InvariantCulture) / shape)); })!;

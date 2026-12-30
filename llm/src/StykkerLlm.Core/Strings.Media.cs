@@ -38,6 +38,8 @@ public static partial class Strings
         $"This model needs about {need.ToString("0.#", CultureInfo.InvariantCulture)} GB of free graphics memory, {free.ToString("0.0", CultureInfo.InvariantCulture)} GB are free. Stop a model server first, or start anyway (slow).";
     public static string MediaNoRam(double need, double free) =>
         $"This model needs about {need.ToString("0", CultureInfo.InvariantCulture)} GB of free RAM, {free.ToString("0.0", CultureInfo.InvariantCulture)} GB are free. Close other programs first, or start anyway (slow).";
+    public static string MediaNoCommit(double need, double free) =>
+        $"This model needs about {need.ToString("0", CultureInfo.InvariantCulture)} GB of free RAM and page file together, {free.ToString("0.0", CultureInfo.InvariantCulture)} GB are free. Close other programs first. If you start anyway, other programs may crash.";
     public const string MediaBusy = "Another job is still running.", MediaGone = "This model is no longer saved.";
     public const string MediaInterrupted = "The server ended before this was finished.";
     public static string MediaFailed(int? code) => $"The model's program ended with an error (code {code?.ToString(CultureInfo.InvariantCulture) ?? "?"}). Details are in error.log next to the result.";
@@ -57,10 +59,11 @@ public static partial class Strings
     public const string MediaReuseTip = "Put the text, the settings and the model back into the form", MediaDeleteAsk = "Delete this result and its file?";
     public const string MediaEmpty = "Describe an image, a sound, a sentence or a scene. Results appear here and stay saved.";
     public const string MediaInputImage = "Describe the image, in English works best … (Ctrl+Enter starts)";
-    public const string MediaTemplate = "Template image (optional)", MediaTemplateHint = "It is cropped to the size below.", MediaTemplateRemove = "Without a template";
+    public const string MediaTemplate = "Template image (optional)", MediaTemplateHint = "It is cropped to the size below. A change of 40 % keeps the shapes, 70 % makes something clearly different.", MediaTemplateRemove = "Without a template";
     public const string MediaStrengthTip = "Low keeps the shapes of the template, high only its rough layout";
     public static string MediaStrength(double s) => $"Change: {(s * 100).ToString("0", CultureInfo.InvariantCulture)} %";
     public const string MediaToVideo = "Make a video", MediaToVideoTip = "Take this image as the start image of a video", MediaToTemplate = "Use as template", MediaToTemplateTip = "Make a new image from this one";
+    public const string MediaMotionHint = "Now describe the motion, for example: “The spaceship flies past the camera with glowing engines, the camera follows it.”";
     public const string MediaMingHint = "Best at interfaces, icons and text in the image. Put text in quotation marks. Smaller sizes look worse.", MediaZHint = "Best at photo-like scenes. Large sizes take several minutes.";
     public const string MediaInputSound = "Describe the sound, in English works best … (Ctrl+Enter starts)";
     public const string MediaInputSpeech = "The text to speak … (Ctrl+Enter starts)", MediaInputVideo = "What happens in the video … (Ctrl+Enter starts)";

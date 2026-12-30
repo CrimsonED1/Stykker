@@ -144,6 +144,25 @@ public class N143_MediaTests
         Assert.AreEqual("image/png", MediaStudio.ContentType("result.png"));
     }
 
+    // Ohne Arbeitsspeicher und Auslagerungsdatei stürzen auch fremde Programme ab: lieber vorher fragen
+    [TestMethod]
+    [DataRow(MediaFamily.ZImage, 13.0, 50.0, "14 GB of free RAM,")]
+    [DataRow(MediaFamily.ZImage, 20.0, 15.0, "16 GB of free RAM and page file")]
+    [DataRow(MediaFamily.Ming, 20.0, 31.0, "32 GB of free RAM and page file")]
+    public void Images_NeedFreeRamAndPageFile(string family, double ram, double commit, string message)
+    {
+        var s = Studio(Makes(), ram: ram, commit: commit);
+        var m = Sound();
+        m.Family = family;
+        if (family == MediaFamily.Ming) { m.ModelPath = Touch("design"); m.TextEncoder = Touch("te"); m.Vae = Touch("vae"); Touch("comfy", "main.py"); m.ComfyDir = Path.Combine(_dir, "comfy"); }
+        s.SaveModel(m);
+        var q = new MediaRequest { ModelId = m.Id, Text = "x" };
+        var (id, text) = s.Start(q);
+        Assert.IsNull(id);
+        StringAssert.Contains(text, message);
+        Assert.IsTrue(s.OnlyMemoryMissing(q), "„Start anyway“ bleibt möglich");
+    }
+
     [TestMethod]
     public async Task FindAgain_CompletesWhatWasMissing_AndKeepsTheRest()
     {
@@ -165,7 +184,7 @@ public class N143_MediaTests
     public async Task Find_SaysWhenTheTimeWasNotEnough()
     {
         Directory.CreateDirectory(Path.Combine(_dir, "disk"));
-        var s = new MediaStudio(new AppPaths(Path.Combine(_dir, "data")), () => (15, 30), Makes()) { SearchTime = TimeSpan.Zero };
+        var s = new MediaStudio(new AppPaths(Path.Combine(_dir, "data")), () => (15, 30, 50), Makes()) { SearchTime = TimeSpan.Zero };
         Assert.AreEqual((0, 0, true), await s.FindAsync(new[] { Path.Combine(_dir, "disk") }));
     }
 
@@ -191,7 +210,7 @@ public class N143_MediaTests
         return new AgentProcessOutcome(code, false, false, "");
     };
 
-    private MediaStudio Studio(MediaStudio.Runner run, double? vram = 15, double? ram = 30) => new(new AppPaths(Path.Combine(_dir, "data")), () => (vram, ram), run);
+    private MediaStudio Studio(MediaStudio.Runner run, double? vram = 15, double? ram = 30, double? commit = 50) => new(new AppPaths(Path.Combine(_dir, "data")), () => (vram, ram, commit), run);
 
     private static async Task<MediaResult> Finish(MediaStudio s, MediaRequest q)
     {
@@ -268,7 +287,7 @@ public class N143_MediaTests
         var m = Sound();
         m.Python = Path.Combine(_dir, "python.cmd");
         File.WriteAllText(m.Python, "@echo off\r\necho [%USERNAME%]>result.wav\r\necho {\"file\":\"result.wav\"}\r\n");
-        var s = new MediaStudio(new AppPaths(Path.Combine(_dir, "data")), () => (null, null));
+        var s = new MediaStudio(new AppPaths(Path.Combine(_dir, "data")), () => (null, null, null));
         s.SaveModel(m);
         var r = await Finish(s, new MediaRequest { ModelId = m.Id, Text = "x" });
         Assert.AreEqual("done", r.Status, r.Error);

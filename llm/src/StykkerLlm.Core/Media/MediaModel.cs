@@ -23,8 +23,13 @@ public static class MediaFamily
     // Rechnet über ComfyUI statt mit einem eigenen Paket
     public static bool UsesComfy(string family) => family is WanImage or Ming;
 
-    // Freier Arbeitsspeicher (GB): bei Wan liegen die Teile, die gerade nicht rechnen, dort
-    public static double NeedRamGb(string family) => family == WanImage ? 20 : 0;
+    // Freier Arbeitsspeicher (GB): bei Wan und Ming liegen die Teile, die gerade nicht rechnen, dort. Bei Z-Image geht jede
+    // Modelldatei (bis 10 GB) auf dem Weg zur Karte hindurch.
+    public static double NeedRamGb(string family) => family switch { WanImage or Ming => 20, ZImage => 14, _ => 0 };
+
+    // Arbeitsspeicher und Auslagerungsdatei zusammen (GB, „Commit“). Geht er aus, stürzen auch andere Programme ab.
+    // Gemessen: Wan braucht 38, Ming 32.
+    public static double NeedCommitGb(string family) => family switch { WanImage => 38, Ming => 32, ZImage => 16, _ => 0 };
 }
 
 // Ein gespeichertes Bild-, Ton- oder Videomodell (media-models.json). Es hat keinen Server: für jeden Auftrag startet StykkerLLM

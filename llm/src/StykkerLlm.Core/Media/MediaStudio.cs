@@ -30,7 +30,7 @@ public sealed partial class MediaStudio
     internal delegate Task<AgentProcessOutcome> Runner(MediaModel model, string script, string dir, TimeSpan timeout, Action<string> onLine, CancellationToken ct);
 
     private readonly string _root, _modelsFile;
-    private readonly Func<(double? Vram, double? Ram)> _free;
+    private readonly Func<(double? Vram, double? Ram, double? Commit)> _free;
     private readonly Runner _run;
     private readonly object _gate = new();
     private readonly List<MediaModel> _models;
@@ -43,9 +43,9 @@ public sealed partial class MediaStudio
     public event Action? Changed;
     public event Action<MediaResult>? Finished;   // fertig oder gescheitert, nicht wenn jemand abbricht
 
-    public MediaStudio(AppPaths paths, Func<(double? Vram, double? Ram)> free) : this(paths, free, RunPythonAsync) { }
+    public MediaStudio(AppPaths paths, Func<(double? Vram, double? Ram, double? Commit)> free) : this(paths, free, RunPythonAsync) { }
 
-    internal MediaStudio(AppPaths paths, Func<(double? Vram, double? Ram)> free, Runner run)
+    internal MediaStudio(AppPaths paths, Func<(double? Vram, double? Ram, double? Commit)> free, Runner run)
     {
         _root = Path.Combine(paths.Root, "media");
         _modelsFile = Path.Combine(paths.Root, "media-models.json");
@@ -247,9 +247,10 @@ public sealed partial class MediaStudio
         if (m.NeedsVoice && q.VoiceId.Length == 0 && (Upload(q.RefAudio) == null || q.RefText.Trim().Length == 0)) return Strings.MediaNoRef;
         if (m.BusyFiles().FirstOrDefault(File.Exists) is { } busy) return Strings.MediaOtherProgram(busy);
         if (q.IgnoreMemory) return null;
-        var (vram, ram) = _free();
+        var (vram, ram, commit) = _free();
         if (vram < m.NeedGb) return Strings.MediaNoMemory(m.NeedGb, vram.Value);
         if (ram < MediaFamily.NeedRamGb(m.Family)) return Strings.MediaNoRam(MediaFamily.NeedRamGb(m.Family), ram.Value);
+        if (commit < MediaFamily.NeedCommitGb(m.Family)) return Strings.MediaNoCommit(MediaFamily.NeedCommitGb(m.Family), commit.Value);
         return null;
     }
 
