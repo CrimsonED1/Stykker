@@ -213,6 +213,9 @@ def qwen_image_graph(name, seed, images):
         "images": n("VAEDecode", samples=["sample", 0], vae=["vae", 0]),
         "save": n("SaveImage", images=["images", 0], filename_prefix=name),
     }
+    if not REQ.get("transparent"):  # the model always paints an alpha channel, slightly see-through even when nobody asked
+        g["solid"] = n("SplitImageWithAlpha", image=["images", 0])
+        g["save"]["inputs"]["images"] = ["solid", 0]
     for i, file in enumerate(images, 1):
         g[f"image{i}"] = n("LoadImage", image=file)
         g["pos"]["inputs"][f"images.image_{i}"] = [f"image{i}", 0]

@@ -201,11 +201,19 @@ public sealed partial class MediaStudio
     }
 
     // Wie lange die letzten fertigen Aufträge dieses Modells brauchten (Median), null ohne Erfahrung. Mit und ohne geladenes Modell getrennt.
+    // Derselbe Auftrag noch einmal kommt bei geladenem Modell fertig aus dem Speicher: zählt nicht.
     public double? TypicalSeconds(string modelId, int count = 1, bool kept = false)
     {
         double[] t;
-        lock (_gate) t = _results.Where(r => r.Status == "done" && r.Request.ModelId == modelId && r.Request.Count == count && r.Kept == kept).Take(5).Select(r => r.TookSeconds).Order().ToArray();
+        lock (_gate) t = _results.Where(r => r.Status == "done" && r.Request.ModelId == modelId && r.Request.Count == count && r.Kept == kept && !Repeats(r)).Take(5).Select(r => r.TookSeconds).Order().ToArray();
         return t.Length == 0 ? null : t[t.Length / 2];
+    }
+
+    private bool Repeats(MediaResult r)
+    {
+        static object Key(MediaRequest q) => (q.ModelId, q.Text, q.Seed, q.Width, q.Height, q.Count, (q.Voice, q.VoiceId, q.Transparent));
+        return r.Kept && r.Request.Image.Length == 0   // ob es dieselbe Vorlage war, sagt ihr Name nicht
+            && _results.SkipWhile(x => x.Id != r.Id).Skip(1).Any(x => x.Kept && x.Status == "done" && x.Request.Image.Length == 0 && Key(x.Request).Equals(Key(r.Request)));
     }
 
     // ── Aufträge ──

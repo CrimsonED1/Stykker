@@ -188,12 +188,13 @@ public class N143_MediaTests
     [DataRow(MediaFamily.ZImage, 13.0, 50.0, "14 GB of free RAM,")]
     [DataRow(MediaFamily.ZImage, 20.0, 21.0, "22 GB of free RAM and page file")]
     [DataRow(MediaFamily.Ming, 20.0, 31.0, "32 GB of free RAM and page file")]
+    [DataRow(MediaFamily.QwenImage, 20.0, 38.0, "39 GB of free RAM and page file")]
     public void Images_NeedFreeRamAndPageFile(string family, double ram, double commit, string message)
     {
         var s = Studio(Makes(), ram: ram, commit: commit);
         var m = Sound();
         m.Family = family;
-        if (family == MediaFamily.Ming) { m.ModelPath = Touch("design"); m.TextEncoder = Touch("te"); m.Vae = Touch("vae"); Touch("comfy", "main.py"); m.ComfyDir = Path.Combine(_dir, "comfy"); }
+        if (MediaFamily.UsesComfy(family)) { m.ModelPath = Touch("design"); m.TextEncoder = Touch("te"); m.Vae = Touch("vae"); Touch("comfy", "main.py"); m.ComfyDir = Path.Combine(_dir, "comfy"); }
         s.SaveModel(m);
         var q = new MediaRequest { ModelId = m.Id, Text = "x" };
         var (id, text) = s.Start(q);
@@ -543,6 +544,11 @@ public class N143_MediaTests
         Assert.AreEqual((1, 4), (kept.Loads, kept.Jobs));
         Assert.IsNotNull(s.TypicalSeconds(m.Id, kept: true));
         Assert.IsNull(s.TypicalSeconds(m.Id), "Zeiten mit und ohne Laden mischen sich nicht");
+
+        // Derselbe Auftrag noch einmal ist sofort fertig und sagt nichts über die übliche Dauer
+        foreach (var x in s.Results) x.TookSeconds = 50;
+        for (int i = 0; i < 3; i++) (await Finish(s, new MediaRequest { ModelId = m.Id, Text = "same", Seed = 7 })).TookSeconds = i == 0 ? 50 : 1;
+        Assert.AreEqual(50, s.TypicalSeconds(m.Id, kept: true));
 
         Assert.AreEqual(Strings.MediaOtherLoaded(m.Name), s.Start(new MediaRequest { ModelId = other.Id, Text = "x" }).Message);
         Assert.IsTrue(await s.UnloadAsync(TimeSpan.FromSeconds(5)));

@@ -31,8 +31,8 @@ public static class MediaFamily
     public static bool CanKeep(string family) => family != WanImage;
 
     // Arbeitsspeicher und Auslagerungsdatei zusammen (GB, „Commit“). Geht er aus, stürzen auch andere Programme ab.
-    // Gemessen: Wan braucht 38, Ming 32, Z-Image 22. Qwen-Image ist aus den Dateigrößen (17 GB) geschätzt.
-    public static double NeedCommitGb(string family) => family switch { WanImage => 38, Ming => 32, ZImage or QwenImage => 22, _ => 0 };
+    // Gemessen: Wan braucht 38, Ming 32, Z-Image 22, Qwen-Image bis 34 (beim Ändern eines Bildes, mit 5 Reserve).
+    public static double NeedCommitGb(string family) => family switch { WanImage => 38, Ming => 32, ZImage => 22, QwenImage => 39, _ => 0 };
 }
 
 // Ein gespeichertes Bild-, Ton- oder Videomodell (media-models.json). Es hat keinen Server: für jeden Auftrag startet StykkerLLM
