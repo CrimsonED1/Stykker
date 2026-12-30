@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   was opened while everything else went on. They now follow every measurement; the same goes for pending device requests.
 
 ## Added
+- **Queue for images, sounds and videos:** *Add to queue* takes more prompts while one runs, each with its own model, number and settings.
+  The list shows what waits, single jobs can be removed, and *Stop* ends only the running one. It goes on after a restart, starting with
+  the job that was running. The same model stays loaded between jobs. When memory is missing, the job waits and says why, with *Start anyway*.
 - **Image, sound and video models:** *Models* and the monitor (below the saved profiles) find Z-Image-Turbo, Ming-Image, Qwen-Image 2.1 Turbo, MOSS-SoundEffect, Qwen3-TTS (describe or
   copy a voice) and Wan 2.2 (image to video) on the drives and save them. On the *Prompt* page they stand in the same
   list as the language models; results play right there, stay saved, can be downloaded or used again. One job at a time,

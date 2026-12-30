@@ -64,6 +64,7 @@ public static partial class Strings
     public const string MediaLoad = "Load", MediaUnload = "Unload", MediaLoadedShort = "Loaded";
     public const string MediaLoadTip = "Keeps the model on the graphics card, so the next jobs start right away. Without it, the model loads and unloads for every job.";
     public static string MediaLoadedHint(int minutes) => $"Stays on the graphics card until you unload it or {minutes} minutes have passed without a job.";
+    public const string MediaLoadedQueue = "Loaded for the queue. Leaves the graphics card after the last job that needs it.";
     public static string MediaOtherLoaded(string name) => $"{name} is still loaded. Unload it first.";
     public const string MediaUnloading = "The model is being unloaded. Try again in a moment.", MediaNotLoaded = "No model is loaded.";
     public const string MediaCannotKeep = "This model needs too much memory to stay loaded.";

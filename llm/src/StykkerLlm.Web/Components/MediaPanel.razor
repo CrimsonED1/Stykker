@@ -155,11 +155,11 @@
             @if (loaded != null && live == null) { <button @onclick="Unload">@Strings.MediaUnload</button> }
             @CreateButton
         </div>
-        @if (_msg.Length > 0 && live == null && _memory) { <button @onclick="() => _loadAsked ? Load(true) : Create(true)">@Strings.MediaAnyway</button> }
+        @if (_msg.Length > 0 && live == null && _memory) { <button @onclick="() => Load(true)">@Strings.MediaAnyway</button> }
         @if (_msg.Length > 0) { <p class="small @(_uploading ? "muted" : "warn")" role="@(_uploading ? "status" : "alert")">@_msg</p> }
         @if (loaded != null)
         {
-            <p class="small muted" role="status"><Icon Name="@(loaded.Ready ? "s-idle" : "s-load")" Class="@(loaded.Ready ? "sm" : "sm spin")" /> @(loaded.ModelId == Model.Id ? "" : loaded.ModelName + ": ")@(loaded.Ready ? Strings.MediaLoadedHint(MediaStudio.KeepMinutes) : Strings.MediaStage("loading") + " …")</p>
+            <p class="small muted" role="status"><Icon Name="@(loaded.Ready ? "s-idle" : "s-load")" Class="@(loaded.Ready ? "sm" : "sm spin")" /> @(loaded.ModelId == Model.Id ? "" : loaded.ModelName + ": ")@(loaded.Ready ? loaded.ByQueue ? Strings.MediaLoadedQueue : Strings.MediaLoadedHint(MediaStudio.KeepMinutes) : Strings.MediaStage("loading") + " …")</p>
         }
         else if (_msg.Length == 0 && Studio.LoadError(Model.Id) is { Length: > 0 } failed) { <p class="small warn" role="alert">@failed</p> }
         @if (live != null && live.Result.Kind != MediaKind.Image)
@@ -313,7 +313,7 @@
     private (string Id, string File) _from;         // aus welchem Ergebnis die Vorlage stammt
     private (MediaRequest Q, Dictionary<string, string> Names, (string, string) From)? _undo;   // das Formular vor „Reuse prompt“ oder „Use this image“
     private string _voiceName = "";
-    private bool _uploading, _memory, _loadAsked, _opts, _search, _restored;   // _opts: Einstellungen am Handy aufgeklappt
+    private bool _uploading, _memory, _opts, _search, _restored;   // _opts: Einstellungen am Handy aufgeklappt
     private int _show = 24;
     private string _said = "", _draft = "";   // Meldung in der Großansicht; der zuletzt gesicherte Entwurf
     private CancellationTokenSource? _saving;
@@ -364,8 +364,8 @@
     private RenderFragment CreateButton => __builder =>
     {
         if (live != null) { <button class="bad" @onclick="@(() => Run("media.stop"))">@Strings.MediaStop</button> }
-        if (live != null || queue.Count > 0) { <button class="good" title="@Strings.MediaQueueTip" disabled="@(_uploading || _q.Text.Trim().Length == 0)" @onclick="() => Create(false)">@Strings.MediaQueueAdd</button> }
-        else { <button class="good" disabled="@(_uploading || _q.Text.Trim().Length == 0)" @onclick="() => Create(false)">@(Model.Kind is MediaKind.Sound or MediaKind.Image ? Strings.MediaCreateCount(_q.Count) : Strings.MediaCreate)</button> }
+        if (live != null || queue.Count > 0) { <button class="good" title="@Strings.MediaQueueTip" disabled="@(_uploading || _q.Text.Trim().Length == 0)" @onclick="Create">@Strings.MediaQueueAdd</button> }
+        else { <button class="good" disabled="@(_uploading || _q.Text.Trim().Length == 0)" @onclick="Create">@(Model.Kind is MediaKind.Sound or MediaKind.Image ? Strings.MediaCreateCount(_q.Count) : Strings.MediaCreate)</button> }
     };
 
     private RenderFragment Tile(MediaResult r, MediaVersion v, bool caption) => __builder =>
@@ -509,27 +509,25 @@
 
     private async Task Key(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter" && e.CtrlKey && !_uploading) await Create(false);
+        if (e.Key == "Enter" && e.CtrlKey && !_uploading) await Create();
     }
 
     private Task<ActionResult> Run(string action, string? arg = null) => Web.RunAsync(new ActionRequest { Action = action, Arg = arg });
 
-    private async Task Create(bool ignoreMemory)
+    private async Task Create()
     {
         _note = "";
         _undo = null;
         var q = _q.Copy();
-        q.IgnoreMemory = ignoreMemory;
+        q.IgnoreMemory = false;   // „Reuse prompt“ bringt es von einem erzwungenen Auftrag mit
         var action = MediaStudio.RunAction(q);
         action.Values["queue"] = "true";
         var r = await Web.RunAsync(action);
         _msg = r.Ok ? "" : r.Message;
-        _memory = !r.Ok && Studio.OnlyMemoryMissing(q);
-        _loadAsked = false;
-        _opts = !r.Ok && !_memory && Missing;
+        _memory = false;   // fehlt nur Speicher, wartet der Auftrag in der Liste, mit „Start anyway“ dort
+        _opts = !r.Ok && Missing;
         if (!r.Ok) return;
         _note = r.Message;   // nur, wenn er sich angestellt hat
-        q.IgnoreMemory = false;
         History.Add(new PromptEntry { When = DateTime.Now, Target = MediaStudio.TargetPrefix + q.ModelId, TargetName = Model.Name, Text = q.Text.Trim(), Kind = Model.Kind, Media = q, ResultId = r.Data ?? "" });
     }
 
@@ -539,7 +537,6 @@
         var r = await Web.RunAsync(new ActionRequest { Action = "media.load", Arg = Model.Id, Values = { ["anyway"] = ignoreMemory ? "true" : "false" } });
         _msg = r.Ok ? "" : r.Message;
         _memory = !r.Ok && Studio.OnlyMemoryMissingToLoad(Model.Id);
-        _loadAsked = true;
     }
 
     private async Task ClearQueue()

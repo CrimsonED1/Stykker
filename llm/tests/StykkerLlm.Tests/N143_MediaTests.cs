@@ -514,7 +514,9 @@ public class N143_MediaTests
         for (int i = 0; i < 100 && !File.Exists(m.BusyFile); i++) await Task.Delay(20);
         await s.StopAndWaitAsync(TimeSpan.FromSeconds(5));
         Assert.IsFalse(File.Exists(m.BusyFile));
-        Assert.AreEqual("stopped", Studio(Makes()).Results.Single().Status);
+        var again = Studio(Makes());
+        Assert.AreEqual("x", again.Queue.Single().Request.Text, "er stellt sich wieder an");
+        Assert.AreEqual(0, again.Results.Count, "und steht nicht auch noch als abgebrochen da");
     }
 
     // ── Geladen lassen ──

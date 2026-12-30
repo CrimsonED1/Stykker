@@ -27,6 +27,7 @@ public sealed partial class MediaStudio
     private string _waiting = "";          // warum der erste noch nicht läuft
     private DateTime _waitingSince;
     private bool _told, _closing;
+    private string _last = "";             // das Modell des letzten Auftrags, bis die Liste leer ist
     private Timer? _queueTimer;
 
     public event Action? Settled;          // ein Auftrag ist zu Ende, und keiner wartet mehr
@@ -40,10 +41,20 @@ public sealed partial class MediaStudio
         try
         {
             if (File.Exists(_queueFile))
-                return (JsonSerializer.Deserialize<List<MediaQueued>>(File.ReadAllText(_queueFile), MediaJson.Options) ?? new())
-                    .Where(q => q is { Request.Text: not null } && IdPattern().IsMatch(q.Id) && _results.All(r => r.Id != q.Id)).ToList();
+            {
+                var list = (JsonSerializer.Deserialize<List<MediaQueued>>(File.ReadAllText(_queueFile), MediaJson.Options) ?? new())
+                    .Where(q => q is { Request.Text: not null } && IdPattern().IsMatch(q.Id)).ToList();
+                // Der Server endete, bevor ExecuteAsync das leere Ergebnis eines wieder angestellten Auftrags wegräumte
+                foreach (var r in _results.Where(r => r.Status == "stopped" && r.Files.Count == 0 && list.Any(q => q.Id == r.Id)).ToList()) Forget(r);
+                return list.Where(q => _results.All(r => r.Id != q.Id)).ToList();
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { AppLog.Write($"media-queue.json: {ex.Message}"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // Unlesbare Liste zur Seite legen statt sie beim nächsten Speichern zu überschreiben
+            AppLog.Write($"media-queue.json: {ex.Message}");
+            try { File.Copy(_queueFile, _queueFile + ".broken", overwrite: true); } catch { }
+        }
         return new();
     }
 
@@ -56,18 +67,22 @@ public sealed partial class MediaStudio
     // Nach dem Start des Servers: was vom letzten Mal wartet, geht weiter, sobald die Karte gemessen ist
     public void StartQueue()
     {
-        lock (_gate) _queueTimer ??= new Timer(_ => Pump(), null, QueueCheck, QueueCheck);
+        lock (_gate) _queueTimer ??= new Timer(_ =>
+        {
+            try { Pump(); }
+            catch (Exception ex) { AppLog.Error("media queue", ex); }   // im Timer würde sie den Server beenden
+        }, null, QueueCheck, QueueCheck);
     }
 
-    // Sofort starten, wenn nichts läuft und nichts wartet, sonst hinten anstellen
+    // Sofort starten, wenn nichts läuft, nichts wartet und die Karte frei ist, sonst hinten anstellen
     public (string? Id, string Message, bool Queued) Submit(MediaRequest request)
     {
         lock (_gate)
         {
-            if (_live != null || _queue.Count > 0)
+            if (_models.FirstOrDefault(x => x.Id == request.ModelId) is not { } m) return (null, Strings.MediaGone, false);
+            if (CheckInput(m, request) is { } problem) return (null, problem, false);
+            if (_closing || _live != null || _queue.Count > 0 || CheckCard(m, request.IgnoreMemory) != null)
             {
-                if (_models.FirstOrDefault(x => x.Id == request.ModelId) is not { } m) return (null, Strings.MediaGone, false);
-                if (CheckInput(m, request) is { } problem) return (null, problem, false);
                 if (_queue.Count >= MaxQueue) return (null, Strings.MediaQueueFull(MaxQueue), false);
                 var item = new MediaQueued { Id = NewId(DateTime.Now), ModelName = m.Name, Family = m.Family, Request = request.Copy(), Added = DateTime.Now };
                 _queue.Add(item);
@@ -85,8 +100,10 @@ public sealed partial class MediaStudio
     {
         lock (_gate)
         {
+            var first = _queue.FirstOrDefault();
             if (_queue.RemoveAll(q => id.Length == 0 || q.Id == id) == 0) return false;
-            _waiting = "";
+            if (_queue.FirstOrDefault() != first) _waiting = "";   // sonst wartet der erste weiter, auch die Uhr für Stuck
+            if (_queue.Count == 0 && _live == null) _last = "";
             SaveQueue();
         }
         Changed?.Invoke();
@@ -118,10 +135,10 @@ public sealed partial class MediaStudio
         }
     }
 
-    // Die Vorlagen wartender Aufträge räumt SaveUploadAsync nicht weg
+    // Die Vorlagen wartender Aufträge und des laufenden (er kann sich wieder anstellen) räumt SaveUploadAsync nicht weg
     private bool IsQueuedUpload(string name)
     {
-        lock (_gate) return _queue.Any(q => q.Request.Image == name || q.Request.EndImage == name || q.Request.RefAudio == name);
+        lock (_gate) return _queue.Select(q => q.Request).Append(_live?.Asked).Any(q => q != null && (q.Image == name || q.EndImage == name || q.RefAudio == name));
     }
 
     // Den nächsten starten, wenn die Karte frei ist. Kommt nach jedem Auftrag, nach dem Entladen und alle QueueCheck.
@@ -158,8 +175,9 @@ public sealed partial class MediaStudio
                 }
                 else
                 {
-                    // Braucht der übernächste dasselbe Modell, bleibt es dazwischen geladen
-                    if (_loaded == null && MediaFamily.CanKeep(m!.Family) && _queue.Count > 1 && _queue[1].Request.ModelId == m.Id) LoadLocked(m).ByQueue = true;
+                    // Brauchte der vorige oder braucht der übernächste dasselbe Modell, bleibt es dazwischen geladen. Ein einzelner Auftrag
+                    // nicht: geladen zu bleiben kostet bei manchen Modellen mehr Arbeitsspeicher.
+                    if (_loaded == null && MediaFamily.CanKeep(m!.Family) && (_last == m.Id || _queue.Count > 1 && _queue[1].Request.ModelId == m.Id)) LoadLocked(m).ByQueue = true;
                     try
                     {
                         after = Begin(m!, next.Request, next.Id);
@@ -195,14 +213,48 @@ public sealed partial class MediaStudio
         _results.Insert(0, r);
         try { MediaJson.Write(Path.Combine(_root, r.Id, "result.json"), r); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Write($"media result not saved: {ex.Message}"); }
-        return () => { Finished?.Invoke(r); AfterJob(); };
+        bool last = IsLast();
+        return () => { Finished?.Invoke(r); AfterJob(last); };
     }
 
-    private void AfterJob()
+    // Ist mit dem Auftrag, der gerade endet, die Liste leer? Im selben lock wie sein Ende, sonst käme Settled doppelt.
+    private bool IsLast()
     {
-        bool last;
-        lock (_gate) last = _queue.Count == 0 && _live == null;
+        if (_queue.Count > 0) return false;
+        _last = "";
+        return true;
+    }
+
+    private void AfterJob(bool last)
+    {
         if (last) Settled?.Invoke();
         Pump();
+    }
+
+    // Beim Ende des Servers stellt sich der laufende Auftrag mit dem, was noch fehlt, vorn an (unter _gate). Kommt noch einmal, wenn er
+    // wirklich zu Ende ist: bis dahin kann eine weitere Fassung fertig geworden sein.
+    private void Requeue(MediaLive live)
+    {
+        _queue.RemoveAll(q => q.Id == live.Requeued);
+        live.Requeued = "";
+        int ready = live.Result.Files.Count, rest = live.Result.Request.Count - ready;
+        if (rest > 0)
+        {
+            var q = live.Asked.Copy();
+            q.Count = rest;
+            if (q.Seed >= 0) q.Seed += ready;   // jede Fassung zählt den Seed um eins weiter
+            // Noch nichts fertig: derselbe Auftrag, seine Nummer bleibt (auch für „Recent“)
+            live.Requeued = ready == 0 ? live.Result.Id : NewId(DateTime.Now);
+            _queue.Insert(0, new MediaQueued { Id = live.Requeued, ModelName = live.Result.ModelName, Family = live.Result.Family, Request = q, Added = DateTime.Now });
+        }
+        SaveQueue();
+    }
+
+    // Ein leeres Ergebnis, dessen Auftrag wieder wartet
+    private void Forget(MediaResult r)
+    {
+        _results.Remove(r);
+        try { Directory.Delete(Path.Combine(_root, r.Id), recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Write($"media result not deleted: {ex.Message}"); }
     }
 }

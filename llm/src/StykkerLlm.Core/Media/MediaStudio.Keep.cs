@@ -11,7 +11,7 @@ public sealed class MediaLoaded
     public bool Ready { get; internal set; }   // false = lädt noch
     public DateTime LastUsed { get; internal set; } = DateTime.Now;
 
-    internal bool ByQueue;                     // nur für die Warteschlange geladen: danach wieder entladen
+    public bool ByQueue { get; internal set; } // nur für die Warteschlange geladen: danach wieder entladen
     internal bool Leaving;                     // wird gerade entladen, nimmt nichts mehr an
     internal string BusyFile = "", Error = "";
     internal readonly Channel<string> Jobs = Channel.CreateUnbounded<string>();
@@ -201,7 +201,10 @@ public sealed partial class MediaStudio
             k.Jobs.Writer.TryWrite(Path.Combine(dir, "job.json"));
             var first = await Task.WhenAny(job.Task, stop.Task, Task.Delay(timeout, over.Token)).ConfigureAwait(false);
             if (first == job.Task) return await job.Task.ConfigureAwait(false);
-            if (first == stop.Task)
+            // Nur für die Liste geladen, und der nächste braucht es nicht: gleich beenden statt auf das Ende eines Schritts zu warten
+            bool needed;
+            lock (_gate) needed = !k.ByQueue || _queue.Count > 0 && _queue[0].Request.ModelId == k.ModelId;
+            if (first == stop.Task && needed)
             {
                 await File.WriteAllTextAsync(Path.Combine(dir, "stop"), "").ConfigureAwait(false);
                 if (await Task.WhenAny(job.Task, Task.Delay(StopGrace, over.Token)).ConfigureAwait(false) == job.Task) return await job.Task.ConfigureAwait(false);

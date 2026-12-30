@@ -86,6 +86,8 @@ public class N145_QueueAndHistoryTests
         CollectionAssert.AreEqual(new[] { "1", "2", "3", "4", "5" }, _ran.ToArray());
         Assert.AreEqual(1, _loads, "2, 3 und 4 teilen sich ein geladenes Modell");
         Assert.AreEqual(5, finished);
+        await Task.Delay(100);
+        Assert.AreEqual(1, settled, "genau einmal");
         Assert.AreEqual("done", s.Results.Single(r => r.Id == ids[0].Id).Status, "die Nummer in der Schlange ist die des Ergebnisses");
         Assert.AreEqual(3, s.Results.Single(r => r.Id == ids[3].Id).Request.Count);
     }
@@ -162,6 +164,111 @@ public class N145_QueueAndHistoryTests
         var r = s.Results.Single(x => x.Id == gone);
         Assert.AreEqual(("error", Strings.MediaGone), (r.Status, r.Error));
         Assert.AreEqual("error", Studio().Results.Single(x => x.Id == gone).Status, "auch nach einem Neustart");
+    }
+
+    [TestMethod]
+    public async Task TheSameModelStaysLoaded_EvenIfTheNextJobComesLate()
+    {
+        var s = Studio();
+        s.SaveModel(Model("a"));
+        s.Submit(Ask("a", "1"));
+        s.Submit(Ask("a", "2"));
+        _go.Release();
+        await Until(() => _ran.Count == 2, "2 rechnet, und keiner wartet mehr");
+        Assert.IsTrue(s.Loaded!.ByQueue);
+        s.Submit(Ask("a", "3"));
+        _go.Release(2);
+        await Until(() => !s.Running && s.Queue.Count == 0 && s.Loaded == null, "fertig und entladen");
+        Assert.AreEqual(1, _loads, "3 nimmt das Modell von 2");
+
+        s.Submit(Ask("a", "4"));
+        _go.Release();
+        await Until(() => _ran.Count == 4 && !s.Running, "4");
+        Assert.AreEqual(1, _loads, "ein einzelner Auftrag lädt nicht zum Behalten");
+    }
+
+    [TestMethod]
+    public async Task TheFirstJob_AlsoWaitsForMemory()
+    {
+        var s = Studio();
+        s.SaveModel(Model("a"));
+        _vram = 3;
+        var (id, _, queued) = s.Submit(Ask("a", "1"));
+        Assert.IsTrue(queued && id != null, "angestellt statt abgelehnt");
+        await Until(() => s.QueueWaiting.Length > 0, "sagt warum");
+        StringAssert.Contains(s.QueueWaiting, "3.0 GB");
+        _vram = 15;
+        _go.Release();
+        await Until(() => s.Results.Any(r => r.Id == id && r.Status == "done"), "läuft, sobald Platz ist");
+    }
+
+    [TestMethod]
+    public async Task RemovingALaterJob_DoesNotRestartTheStuckClock()
+    {
+        var s = Studio();
+        s.SaveModel(Model("a"));
+        _vram = 3;
+        int stuck = 0;
+        s.Stuck += _ => Interlocked.Increment(ref stuck);
+        s.Submit(Ask("a", "1"));
+        var (second, _, _) = s.Submit(Ask("a", "2"));
+        await Until(() => stuck == 1, "gemeldet");
+        Assert.IsTrue(s.RemoveQueued(second!));
+        await Task.Delay(100);
+        Assert.AreEqual(1, stuck, "derselbe wartet noch: nicht noch einmal melden");
+        s.StopAll();
+    }
+
+    [TestMethod]
+    public async Task Restart_GoesOnWithTheMissingVersions_AndTheirSeeds()
+    {
+        var s = new MediaStudio(Paths, () => (15, 30, 50), async (_, _, dir, _, onLine, ct) =>
+        {
+            await File.WriteAllTextAsync(Path.Combine(dir, "result-1.png"), "PNG", CancellationToken.None);
+            onLine("{\"file\":\"result-1.png\",\"seed\":100}");
+            _ran.Enqueue("1");
+            try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { }
+            return new AgentProcessOutcome(null, false, false, "");
+        });
+        s.SaveModel(Model("a"));
+        var q = Ask("a", "x", 3);
+        q.Seed = 100;
+        var (id, _, _) = s.Submit(q);
+        await Until(() => _ran.Count == 1, "die erste ist fertig");
+        await s.StopAndWaitAsync(TimeSpan.FromSeconds(5));
+        var again = Studio();
+        Assert.AreEqual((2, 101L), (again.Queue.Single().Request.Count, again.Queue.Single().Request.Seed), "nicht noch einmal dasselbe Bild");
+        Assert.AreEqual(1, again.Results.Single(r => r.Id == id).Files.Count, "die fertige bleibt");
+    }
+
+    [TestMethod]
+    public async Task Restart_KeepsTheNumberOfAJobWithoutResults_AndLeavesNoStoppedCard()
+    {
+        var s = Studio();
+        s.SaveModel(Model("a"));
+        var (id, _, _) = s.Submit(Ask("a", "x"));
+        await Until(() => _ran.Count == 1, "läuft");
+        await s.StopAndWaitAsync(TimeSpan.FromSeconds(5));
+        await Until(() => !s.Running, "zu Ende");
+        Assert.AreEqual(0, s.Results.Count);
+
+        // Endet der Server, bevor er aufgeräumt hat, holt der nächste Start es nach
+        var dir = Path.Combine(Paths.Root, "media", id!);
+        MediaJson.Write(Path.Combine(dir, "result.json"), new MediaResult { Id = id!, Status = "running", Family = MediaFamily.ZImage, Request = Ask("a", "x"), Created = DateTime.Now });
+        var again = Studio();
+        Assert.AreEqual(id, again.Queue.Single().Id);
+        Assert.AreEqual(0, again.Results.Count);
+        Assert.IsFalse(Directory.Exists(dir));
+    }
+
+    [TestMethod]
+    public void ABrokenQueueFile_IsKeptAside()
+    {
+        Directory.CreateDirectory(Paths.Root);
+        var file = Path.Combine(Paths.Root, "media-queue.json");
+        File.WriteAllText(file, "[ kaputt");
+        Assert.AreEqual(0, Studio().Queue.Count);
+        Assert.AreEqual("[ kaputt", File.ReadAllText(file + ".broken"));
     }
 
     [TestMethod]

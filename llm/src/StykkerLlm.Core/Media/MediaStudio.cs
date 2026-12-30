@@ -10,6 +10,7 @@ public sealed class MediaLive
     public string Stage { get; set; } = "";   // starting | loading | generating
     public int? Percent { get; set; }         // nur bei Modellen, die ihre Schritte melden
     internal MediaRequest Asked { get; init; } = new();   // wie er bestellt wurde, mit den Namen der Uploads
+    internal string Requeued = "";                         // beim Ende des Servers wieder angestellt, unter dieser Nummer
     internal CancellationTokenSource Cts { get; } = new();
 }
 
@@ -365,7 +366,7 @@ public sealed partial class MediaStudio
         q.Height = Math.Clamp(q.Height, 256, side) / 16 * 16;
 
         var now = DateTime.Now;
-        var r = new MediaResult { Id = id, ModelName = m.Name, Family = m.Family, Request = q, Created = now, Kept = _loaded != null };
+        var r = new MediaResult { Id = id, ModelName = m.Name, Family = m.Family, Request = q, Created = now, Kept = _loaded?.Ready == true };
         var dir = Path.Combine(_root, r.Id);
         Directory.CreateDirectory(dir);
         q.Image = m.NeedsImage || (m.TakesTemplate && Upload(q.Image) != null) ? Take(q.Image, dir, "start") : "";
@@ -379,6 +380,7 @@ public sealed partial class MediaStudio
         else (q.RefAudio, q.VoiceId) = (m.NeedsVoice ? Take(q.RefAudio, dir, "voice") : "", "");
         MediaJson.Write(Path.Combine(dir, "result.json"), r);
         _results.Insert(0, r);
+        _last = m.Id;
         var live = _live = new MediaLive { Result = r, Stage = "starting", Asked = request.Copy() };
         var kept = _loaded;   // geladen ist hier nur noch dieses Modell (CheckCard)
         return () => _job = Task.Run(() => ExecuteAsync(m, live, kept, dir));
@@ -407,13 +409,7 @@ public sealed partial class MediaStudio
         {
             // Die Liste geht nach dem nächsten Start weiter, und was gerade rechnet, stellt sich mit dem fehlenden Rest vorn an.
             // Nach einem Absturz nicht: vielleicht war es dieser Auftrag.
-            if (!_closing && _live is { Cts.IsCancellationRequested: false } live && live.Asked.Count - live.Result.Files.Count is > 0 and var rest)
-            {
-                var q = live.Asked.Copy();
-                q.Count = rest;
-                _queue.Insert(0, new MediaQueued { Id = NewId(DateTime.Now), ModelName = live.Result.ModelName, Family = live.Result.Family, Request = q, Added = DateTime.Now });
-                SaveQueue();
-            }
+            if (!_closing && _live is { Cts.IsCancellationRequested: false } live) Requeue(live);
             _closing = true;
         }
         _queueTimer?.Dispose();
@@ -501,11 +497,21 @@ public sealed partial class MediaStudio
             try { MediaJson.Write(Path.Combine(dir, "result.json"), r); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Write($"media result not saved: {ex.Message}"); }
             bool stopped = live.Cts.IsCancellationRequested;
-            lock (_gate) _live = null;
+            bool last;
+            lock (_gate)
+            {
+                if (live.Requeued.Length > 0)
+                {
+                    Requeue(live);
+                    if (r.Files.Count == 0) Forget(r);   // er kommt nach dem Start wieder, nicht auch noch als „Stopped“
+                }
+                _live = null;
+                last = IsLast();
+            }
             live.Cts.Dispose();
             Changed?.Invoke();
             if (!stopped) Finished?.Invoke(r);
-            AfterJob();
+            AfterJob(last);
         }
     }
 
